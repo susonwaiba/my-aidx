@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/sidebar'
 import { ChatStateProvider } from '@/components/chat-provider/chat-provider'
 import { Button } from '@/components/ui/button'
-import { PenBoxIcon } from 'lucide-react'
+import { PenBoxIcon, SearchIcon, ShareIcon } from 'lucide-react'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { UserDropdown } from '@/components/user-dropdown/user-dropdown'
 
@@ -40,6 +40,16 @@ export function ChatLayout(props: ChatLayoutProps) {
               <RenderSidebarTrigger />
             </div>
             <div className="flex items-center gap-1">
+              <Link to="/share">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  title="Share"
+                >
+                  <ShareIcon className="w-4 h-4" />
+                </Button>
+              </Link>
               <ThemeToggle />
               <UserDropdown />
             </div>
@@ -62,6 +72,11 @@ export function RenderSidebarTrigger() {
   return (
     <>
       <SidebarTrigger className="h-9 w-9" size="icon" title="Toggle sidebar" />
+      <Link to="/search">
+        <Button type="button" variant="ghost" size="icon" title="Search">
+          <SearchIcon className="w-4 h-4" />
+        </Button>
+      </Link>
       <Link to="/">
         <Button type="button" variant="ghost" size="icon" title="New chat">
           <PenBoxIcon className="w-4 h-4" />

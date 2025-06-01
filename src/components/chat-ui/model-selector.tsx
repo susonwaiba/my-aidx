@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { BrainIcon, Settings2Icon, SettingsIcon, XIcon } from 'lucide-react'
+import { BrainIcon, Settings2Icon, WrenchIcon, XIcon } from 'lucide-react'
 
 interface ModelSelectorProps {
   isLoading?: boolean
@@ -173,7 +173,7 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                         <BrainIcon className="size-4" />
                       ) : null}
                       {model?.features?.modes ? (
-                        <SettingsIcon className="size-4" />
+                        <WrenchIcon className="size-4" />
                       ) : null}
                       {model?.features?.tools ? (
                         <Settings2Icon className="size-4" />

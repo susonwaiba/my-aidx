@@ -48,6 +48,16 @@ export function ChatSidebar() {
                   size="icon"
                   title="Toggle sidebar"
                 />
+                <Link to="/search">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    title="Search"
+                  >
+                    <SearchIcon className="w-4 h-4" />
+                  </Button>
+                </Link>
                 <Link to="/">
                   <Button
                     type="button"
@@ -73,17 +83,6 @@ export function ChatSidebar() {
                   >
                     <SquarePenIcon />
                     <span>New chat</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild>
-                  <Link
-                    to={'/search'}
-                    className={`${location.pathname === '/search' ? 'bg-accent' : ''}`}
-                  >
-                    <SearchIcon />
-                    <span>Search</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
