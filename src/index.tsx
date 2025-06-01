@@ -1,35 +1,42 @@
-import { serve } from "bun";
-import index from "./index.html";
+import { serve } from 'bun'
+import index from './index.html'
+import { apiRoutes } from './api/apiRoutes'
 
 const server = serve({
   routes: {
     // Serve index.html for all unmatched routes.
-    "/*": index,
-
-    "/api/hello": {
-      async GET(req) {
-        return Response.json({
-          message: "Hello, world!",
-          method: "GET",
-        });
+    '/*': index,
+    // Health checks
+    '/api/health': new Response('OK'),
+    '/api/ready': new Response('Ready', {
+      headers: {
+        // Pass custom headers
+        'X-Ready': '1',
       },
-      async PUT(req) {
-        return Response.json({
-          message: "Hello, world!",
-          method: "PUT",
-        });
+    }),
+    // API routes
+    ...apiRoutes,
+  },
+  // fetch() {
+  //   return new Response(`404!`, {
+  //     status: 404,
+  //     headers: {
+  //       'Content-Type': 'text/plain',
+  //     },
+  //   })
+  // },
+  // Global error handler
+  error(error) {
+    console.error(error)
+    return new Response(`Internal Error: ${error.message}`, {
+      status: 500,
+      headers: {
+        'Content-Type': 'text/plain',
       },
-    },
-
-    "/api/hello/:name": async (req) => {
-      const name = req.params.name;
-      return Response.json({
-        message: `Hello, ${name}!`,
-      });
-    },
+    })
   },
 
-  development: process.env.NODE_ENV !== "production",
-});
+  development: process.env.NODE_ENV !== 'production',
+})
 
-console.log(`🚀 Server running at ${server.url}`);
+console.log(`🚀 Server running at ${server.url}`)

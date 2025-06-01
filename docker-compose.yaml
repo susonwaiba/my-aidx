@@ -1,0 +1,10 @@
+services:
+  postgres:
+    image: postgres
+    environment:
+      - POSTGRES_PASSWORD=root
+      - POSTGRES_DB=tests
+    ports:
+      - 5432:5432
+  redis:
+    image: redis:alpine

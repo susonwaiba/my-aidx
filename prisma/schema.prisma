@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+model User {
+  id             String           @id @default(uuid())
+  status         Status           @default(ACTIVE)
+  firstName      String?
+  lastName       String?
+  email          String           @unique
+  passwordHash   String
+  roles          UserRole[]       @default([USER])
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+  deletedAt      DateTime?
+  Project        Project[]
+  Chat           Chat[]
+  Message        Message[]
+  CoderUser      CoderUser[]
+  CoderWorkspace CoderWorkspace[]
+  TikToken       TikToken[]
+}
+
+model Project {
+  id             String           @id @default(uuid())
+  User           User             @relation(fields: [userId], references: [id])
+  userId         String
+  name           String
+  description    String?
+  systemPrompt   String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+  deletedAt      DateTime?
+  Chat           Chat[]
+  Message        Message[]
+  CoderWorkspace CoderWorkspace[]
+}
+
+model Chat {
+  id               String          @id @default(uuid())
+  User             User            @relation(fields: [userId], references: [id])
+  userId           String
+  Project          Project?        @relation(fields: [projectId], references: [id])
+  projectId        String?
+  CoderWorkspace   CoderWorkspace? @relation(fields: [coderWorkspaceId], references: [id])
+  coderWorkspaceId String?
+  title            String
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @default(now()) @updatedAt
+  deletedAt        DateTime?
+  Message          Message[]
+}
+
+model Message {
+  id              String    @id @default(uuid())
+  User            User      @relation(fields: [userId], references: [id])
+  userId          String
+  Project         Project?  @relation(fields: [projectId], references: [id])
+  projectId       String?
+  Chat            Chat      @relation(fields: [chatId], references: [id])
+  chatId          String
+  content         String
+  role            String
+  model           String
+  rawToolCallJson String?
+  tokenUsage      Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+  deletedAt       DateTime?
+}
+
+model TikToken {
+  id               String    @id @default(uuid())
+  User             User      @relation(fields: [userId], references: [id])
+  userId           String
+  type             String
+  model            String
+  entityType       String?
+  entityId         String?
+  promptTokens     Int       @default(0)
+  completionTokens Int       @default(0)
+  totalTokens      Int       @default(0)
+  rawUsageJson     String
+  rawLogJson       String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+  deletedAt        DateTime?
+}
+
+model CoderOrganization {
+  id          String    @id @default(uuid())
+  remoteId    String
+  displayName String?
+  name        String
+  description String?
+  icon        String?
+  isDefault   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
+  deletedAt   DateTime?
+}
+
+model CoderUser {
+  id              String    @id @default(uuid())
+  User            User      @relation(fields: [userId], references: [id])
+  userId          String
+  avatarUrl       String?
+  remoteId        String
+  remoteStatus    String
+  username        String
+  email           String
+  loginType       String
+  organizationIds String?
+  roles           String?
+  themePreference String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+  deletedAt       DateTime?
+}
+
+model CoderWorkspace {
+  id                      String    @id @default(uuid())
+  User                    User      @relation(fields: [userId], references: [id])
+  userId                  String
+  Project                 Project   @relation(fields: [projectId], references: [id])
+  projectId               String
+  remoteId                String
+  name                    String
+  orgId                   String?
+  orgName                 String?
+  ownerId                 String?
+  ownerName               String?
+  ownerAvatarUrl          String?
+  templateActiveVersionId String?
+  templateDisplayName     String?
+  templateIcon            String?
+  templateId              String?
+  templateName            String?
+  lastUsedAt              DateTime?
+  rawJson                 String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @default(now()) @updatedAt
+  deletedAt               DateTime?
+  Chat                    Chat[]
+}

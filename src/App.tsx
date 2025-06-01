@@ -1,36 +1,26 @@
-import "./index.css";
-import { APITester } from "./APITester";
+import { Route, Routes } from 'react-router'
+import { ChatPage } from '@/pages/chat-page/chat-page'
+import { NotFoundPage } from '@/pages/not-found-page/not-found-page'
+import { ChatLayout } from '@/components/chat-layout/chat-layout'
+import { ThemeProvider } from '@/components/theme-provider/theme-provider'
+import { Toaster } from '@/components/ui/sonner'
 
-import logo from "./logo.svg";
-import reactLogo from "./react.svg";
+import './globals.css'
 
 export function App() {
   return (
-    <div className="max-w-7xl mx-auto p-8 text-center relative z-10">
-      <div className="flex justify-center items-center gap-8 mb-8">
-        <img
-          src={logo}
-          alt="Bun Logo"
-          className="h-24 p-6 transition-all duration-300 hover:drop-shadow-[0_0_2em_#646cffaa] scale-120"
-        />
-        <img
-          src={reactLogo}
-          alt="React Logo"
-          className="h-24 p-6 transition-all duration-300 hover:drop-shadow-[0_0_2em_#61dafbaa] animate-[spin_20s_linear_infinite]"
-        />
-      </div>
-
-      <h1 className="text-5xl font-bold my-4 leading-tight">Bun + React</h1>
-      <p>
-        Edit{" "}
-        <code className="bg-[#1a1a1a] px-2 py-1 rounded font-mono">
-          src/App.tsx
-        </code>{" "}
-        and save to test HMR
-      </p>
-      <APITester />
-    </div>
-  );
+    <ThemeProvider defaultTheme="dark" storageKey="ui-theme">
+      <Routes>
+        <Route element={<ChatLayout />}>
+          <Route index element={<ChatPage />} />
+          <Route path="c/new" element={<ChatPage />} />
+          <Route path="c/:id" element={<ChatPage />} />
+          <Route path="p/:pid/c/new" element={<ChatPage />} />
+          <Route path="p/:pid/c/:id" element={<ChatPage />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+      <Toaster />
+    </ThemeProvider>
+  )
 }
-
-export default App;

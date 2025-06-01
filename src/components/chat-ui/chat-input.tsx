@@ -1,0 +1,94 @@
+import { useSidebar } from '@/components/ui/sidebar'
+import ModelSelector from '@/components/chat-ui/model-selector'
+import { useEffect, useRef, useState } from 'react'
+import ToolSelector from './tool-selector'
+
+export type ChatInputProps = {
+  initialInput?: string
+  externalTextareaRef?: React.RefObject<HTMLTextAreaElement>
+  isLoading?: boolean
+  onSubmit?: (input: string) => void
+}
+
+export function ChatInput({
+  initialInput,
+  externalTextareaRef,
+  isLoading,
+  onSubmit,
+}: ChatInputProps) {
+  const { state: sidebarState, isMobile } = useSidebar()
+  const [input, setInput] = useState(initialInput ?? '')
+  const internalTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const textareaRef = externalTextareaRef || internalTextareaRef
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (textarea) {
+      textarea.style.height = 'auto'
+      const newHeight = Math.min(textarea.scrollHeight, 400) // Max height of 400px
+      textarea.style.height = `${newHeight}px`
+    }
+  }, [input, textareaRef])
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter') {
+      if (e.shiftKey) {
+        // Allow new line with Shift+Enter
+        return
+      }
+      // Send message with Enter
+      e.preventDefault()
+      handleSubmit(e)
+    }
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!input.trim() || isLoading) return
+    onSubmit?.(input.trim())
+    setInput('')
+  }
+
+  // Update input when initialInput changes
+  useEffect(() => {
+    setInput(initialInput ?? '')
+  }, [initialInput])
+
+  return (
+    <div
+      className={`fixed bottom-0 left-${sidebarState === 'expanded' && !isMobile ? '(--sidebar-width)' : '0'} z-10 px-4 bg-background`}
+      style={{
+        width:
+          sidebarState === 'expanded' && !isMobile
+            ? 'calc(100% - var(--sidebar-width))'
+            : '100%',
+      }}
+    >
+      <div className="max-w-3xl mx-auto border-t border-l border-r border-border rounded-tl-lg rounded-tr-lg">
+        <div className="p-4">
+          <textarea
+            data-slot="textarea"
+            className="w-full outline-0 ring-0 resize-none min-h-[44px] max-h-[400px] overflow-y-auto"
+            ref={textareaRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Type your message here."
+            rows={1}
+            disabled={isLoading}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-1 px-2">
+          <div className="flex items-center gap-1">
+            <ModelSelector isLoading={false} />
+            <ToolSelector isLoading={false} />
+          </div>
+        </div>
+        <p className="text-center text-zinc-300 dark:text-zinc-700 text-xs pb-2">
+          AI can make mistakes. Please verify the information.
+        </p>
+      </div>
+    </div>
+  )
+}
