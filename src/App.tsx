@@ -13,6 +13,8 @@ export function App() {
       <Routes>
         <Route element={<ChatLayout />}>
           <Route index element={<ChatPage />} />
+          <Route path="search" element={<ChatPage />} />
+          <Route path="projects" element={<ChatPage />} />
           <Route path="c/new" element={<ChatPage />} />
           <Route path="c/:id" element={<ChatPage />} />
           <Route path="p/:pid/c/new" element={<ChatPage />} />

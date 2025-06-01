@@ -53,7 +53,7 @@ export default function ToolSelector({ isLoading }: ToolSelectorProps) {
             </div>
             <div className="text-sm py-2 hidden md:block">Tools</div>
             {state.selectedTools?.length !== 0 ? (
-              <div className="bg-blue-100 dark:bg-blue-50/20 rounded-full px-1.5 text-xs text-center">
+              <div className="bg-primary/20 rounded-full px-1.5 text-xs text-center">
                 {state.selectedTools?.length}
               </div>
             ) : null}
@@ -89,7 +89,7 @@ export default function ToolSelector({ isLoading }: ToolSelectorProps) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="text-xs text-blue-400 hover:text-blue-500 dark:text-blue-500 dark:hover:text-blue-400 cursor-pointer"
+                  className="text-xs text-primary/80 hover:text-primary cursor-pointer"
                   onClick={() => {
                     dispatch({
                       type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
@@ -101,7 +101,7 @@ export default function ToolSelector({ isLoading }: ToolSelectorProps) {
                 </button>
                 <button
                   type="button"
-                  className="text-xs text-blue-400 hover:text-blue-500 dark:text-blue-500 dark:hover:text-blue-400 cursor-pointer"
+                  className="text-xs text-primary/80 hover:text-primary cursor-pointer"
                   onClick={() => {
                     dispatch({
                       type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
@@ -132,7 +132,7 @@ export default function ToolSelector({ isLoading }: ToolSelectorProps) {
                       : 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 p-2">
+                  <div className="flex items-start justify-between gap-2 p-2">
                     <div className="grow">
                       <span>{tool.name}</span>
                       {tool?.description ? (

@@ -1,7 +1,9 @@
 import { useSidebar } from '@/components/ui/sidebar'
 import ModelSelector from '@/components/chat-ui/model-selector'
 import { useEffect, useRef, useState } from 'react'
-import ToolSelector from './tool-selector'
+import ToolSelector from '@/components/chat-ui/tool-selector'
+import { SendIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export type ChatInputProps = {
   initialInput?: string
@@ -57,7 +59,7 @@ export function ChatInput({
 
   return (
     <div
-      className={`fixed bottom-0 left-${sidebarState === 'expanded' && !isMobile ? '(--sidebar-width)' : '0'} z-10 px-4 bg-background`}
+      className={`fixed bottom-0 z-10 px-4 ${sidebarState === 'expanded' && !isMobile ? 'right-0 ml-(--sidebar-width)' : 'left-0 ml-0'} bg-background transition-all duration-300`}
       style={{
         width:
           sidebarState === 'expanded' && !isMobile
@@ -83,6 +85,14 @@ export function ChatInput({
           <div className="flex items-center gap-1">
             <ModelSelector isLoading={false} />
             <ToolSelector isLoading={false} />
+          </div>
+          <div>
+            <Button variant="ghost" className="rounded-full">
+              <div className="flex items-center gap-2">
+                <SendIcon className="size-4" />
+                <span>Send</span>
+              </div>
+            </Button>
           </div>
         </div>
         <p className="text-center text-zinc-300 dark:text-zinc-700 text-xs pb-2">
