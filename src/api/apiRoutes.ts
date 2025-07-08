@@ -1,37 +1,47 @@
-import { login, logout } from "@/api/routes/session/session";
+import { logoutRoute } from '@/api/routes/session/logout-route'
+import { loginRoute } from '@/api/routes/session/login-route'
+import { profileRoute } from '@/api/routes/session/profile-route'
+import { refreshTokenRoute } from '@/api/routes/session/refresh-token-route'
+import { chatsRoute } from '@/api/routes/chats/chats-route'
 
 export const apiRoutes = {
-  "/api/login": login,
-
-  "/api/logout": logout,
-
-  "/api/hello": {
+  '/api/login': loginRoute,
+  '/api/refresh-token': refreshTokenRoute,
+  '/api/logout': logoutRoute,
+  '/api/profile': profileRoute,
+  '/api/chats': chatsRoute,
+  '/api/hello': {
     async GET(req: Request) {
       return Response.json({
-        message: "Hello, world!",
-        method: "GET",
-      });
+        message: 'Hello, world!',
+        method: 'GET',
+      })
     },
     async PUT(req: Request) {
       return Response.json({
-        message: "Hello, world!",
-        method: "PUT",
-      });
+        message: 'Hello, world!',
+        method: 'PUT',
+      })
     },
   },
 
-  "/api/hello/:name": async (req: Request & { params: { name: string } }) => {
-    const params = req.params;
-    const name = params['name'] as string;
+  '/api/hello/:name': async (req: Request & { params: { name: string } }) => {
+    const params = req.params
+    const name = params['name'] as string
     return Response.json({
       message: `Hello, ${name}!`,
-    });
+    })
   },
 
-  "/api/*": async () => {
-    return Response.json({
-      status: 404,
-      message: `404: Route not found.`,
-    });
+  '/api/*': async () => {
+    return Response.json(
+      {
+        status: 404,
+        message: `Route not found`,
+      },
+      {
+        status: 404,
+      }
+    )
   },
 }

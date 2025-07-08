@@ -17,17 +17,29 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Link } from 'react-router'
 import { Separator } from '@/components/ui/separator'
+import { useAuth } from '@/auth-provider'
 
 export function UserDropdown() {
+  const { currentUser } = useAuth()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon">
-          <UserCircleIcon className="w-4 h-4" />
+          <UserCircleIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>susonwaiba@gmail.com</DropdownMenuLabel>
+        <DropdownMenuLabel>
+          <div className="flex flex-col items-center gap-2">
+            <UserCircleIcon className="size-8 text-gray-500 dark:text-gray-400" />
+            <div className="flex flex-col">
+              <p className="text-lg font-bold text-center">
+                {`${currentUser?.firstName} ${currentUser?.lastName}`}
+              </p>
+              <p>{currentUser?.email}</p>
+            </div>
+          </div>
+        </DropdownMenuLabel>
         <Separator className="my-2" />
         <Link to="/profile">
           <DropdownMenuItem>
@@ -41,10 +53,10 @@ export function UserDropdown() {
             <span>Settings</span>
           </DropdownMenuItem>
         </Link>
-        <Link to="/help">
+        <Link to="/keyboard-shortcuts">
           <DropdownMenuItem>
             <HelpCircleIcon className="w-4 h-4" />
-            <span>Help</span>
+            <span>Keyboard shortcuts</span>
           </DropdownMenuItem>
         </Link>
         <Link to="/command">
@@ -67,12 +79,12 @@ export function UserDropdown() {
           </DropdownMenuItem>
         </Link>
         <Separator className="my-2" />
-        <Link to="/logout">
+        <a href="/api/logout">
           <DropdownMenuItem>
             <LogOutIcon className="w-4 h-4" />
             <span>Logout</span>
           </DropdownMenuItem>
-        </Link>
+        </a>
       </DropdownMenuContent>
     </DropdownMenu>
   )

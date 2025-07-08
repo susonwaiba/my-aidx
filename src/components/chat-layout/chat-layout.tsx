@@ -1,5 +1,5 @@
-import { ReactElement } from 'react'
-import { Link, Outlet, useParams } from 'react-router'
+import { ReactElement, useEffect } from 'react'
+import { Link, Navigate, Outlet, useParams, useSearchParams } from 'react-router'
 import { ChatSidebar } from '@/components/chat-sidebar/chat-sidebar'
 import { ThemeToggle } from '@/components/theme-provider/theme-toggle'
 import {
@@ -7,11 +7,12 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { ChatStateProvider } from '@/components/chat-provider/chat-provider'
+import { ChatStateProvider, useChatContext } from '@/components/chat-provider/chat-provider'
 import { Button } from '@/components/ui/button'
 import { PenBoxIcon, SearchIcon, ShareIcon } from 'lucide-react'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { UserDropdown } from '@/components/user-dropdown/user-dropdown'
+import { useAuth } from '@/auth-provider'
 
 const INITIAL_MODEL = LLM_CONFIGS[Object.keys(LLM_CONFIGS)[0]].id
 
@@ -19,8 +20,56 @@ export type ChatLayoutProps = {
   children?: ReactElement | ReactElement[]
 }
 
-export function ChatLayout(props: ChatLayoutProps) {
+function ChatLayoutContent() {
   const params = useParams()
+  const [searchParams] = useSearchParams()
+  const { state, fetchChatMessages } = useChatContext()
+
+  // Get chatId from either route params or search params
+  const chatId = params.chatId || searchParams.get('chatId')
+
+  // Load messages when chatId changes
+  useEffect(() => {
+    if (chatId && chatId !== state.currentChatId) {
+      fetchChatMessages(chatId)
+    }
+  }, [chatId, state.currentChatId, fetchChatMessages])
+
+  return (
+    <SidebarProvider>
+      <ChatSidebar />
+      <main className="grow-1">
+        <div className="sticky top-0 left-0 w-full flex items-center justify-between px-3 py-2">
+          <div className="flex items-center gap-1">
+            <RenderSidebarTrigger />
+          </div>
+          <div className="flex items-center gap-1">
+            <Link to="/share">
+              <Button type="button" variant="ghost" size="icon" title="Share">
+                <ShareIcon className="w-4 h-4" />
+              </Button>
+            </Link>
+            <ThemeToggle />
+            <UserDropdown />
+          </div>
+        </div>
+        <Outlet />
+      </main>
+    </SidebarProvider>
+  )
+}
+
+export function ChatLayout() {
+  const { isAuthenticated, isPending } = useAuth()
+  const params = useParams()
+  const [searchParams] = useSearchParams()
+
+  if (!isAuthenticated && !isPending) {
+    return <Navigate to="/login" replace />
+  }
+
+  // Get chatId from either route params or search params
+  const chatId = params.chatId || searchParams.get('chatId')
 
   return (
     <ChatStateProvider
@@ -28,44 +77,19 @@ export function ChatLayout(props: ChatLayoutProps) {
         selectedModel: INITIAL_MODEL,
         selectedMode: undefined,
         selectedTools: [],
-        currentChatId: params.chatId ?? undefined,
+        currentChatId: chatId ?? undefined,
         currentProjectId: params.projectId ?? undefined,
       }}
     >
-      <SidebarProvider>
-        <ChatSidebar />
-        <main className="grow-1">
-          <div className="sticky top-0 left-0 w-full flex items-center justify-between px-3 py-2">
-            <div className="flex items-center gap-1">
-              <RenderSidebarTrigger />
-            </div>
-            <div className="flex items-center gap-1">
-              <Link to="/share">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title="Share"
-                >
-                  <ShareIcon className="w-4 h-4" />
-                </Button>
-              </Link>
-              <ThemeToggle />
-              <UserDropdown />
-            </div>
-          </div>
-          {props?.children}
-          <Outlet />
-        </main>
-      </SidebarProvider>
+      <ChatLayoutContent />
     </ChatStateProvider>
   )
 }
 
 export function RenderSidebarTrigger() {
-  const { state: sidebarState } = useSidebar()
+  const { state: sidebarState, isMobile } = useSidebar()
 
-  if (sidebarState === 'expanded') {
+  if (sidebarState === 'expanded' && !isMobile) {
     return null
   }
 

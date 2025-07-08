@@ -1,0 +1,122 @@
+import { openai } from '@/api/lib/llm/openai'
+import {
+  ChatCompletionSystemMessageParam,
+  ChatCompletionMessageParam,
+  ChatCompletionChunk,
+  ChatCompletionMessageToolCall,
+  ChatCompletionDeveloperMessageParam,
+} from 'openai/resources/chat'
+import { CreateCompletionProps } from '@/api/lib/llm/completion'
+
+const NEWER_MODEL_INITIALS: string[] = []
+
+export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
+  const messages: Array<ChatCompletionMessageParam> = [
+    ...(props.messages || []),
+  ]
+  if (props.systemPrompt) {
+    let systemRole = 'system'
+    for (const newerModel of NEWER_MODEL_INITIALS) {
+      if (props.model?.startsWith(newerModel)) {
+        systemRole = 'developer'
+      }
+    }
+    if (systemRole === 'developer') {
+      messages.unshift({
+        role: systemRole,
+        content: props.systemPrompt,
+      } as ChatCompletionDeveloperMessageParam)
+    } else if (systemRole === 'system') {
+      messages.unshift({
+        role: systemRole,
+        content: props.systemPrompt,
+      } as ChatCompletionSystemMessageParam)
+    }
+  }
+  if (props.debug) {
+    console.log('messages:', JSON.stringify(messages))
+    if (props.tools?.length) {
+      console.log('tools:', JSON.stringify(props.tools))
+    }
+  }
+
+  const completion = await openai.chat.completions.create({
+    model: props.model,
+    messages,
+    stream: true,
+    max_tokens: props.max_tokens || 8000,
+    temperature: 0.7,
+    // reasoning_effort: THINKING_MODELS?.includes(props.model)
+    //   ? "low"
+    //   : undefined,
+    tools: props.tools,
+  })
+
+  let finalText = ''
+  const finalToolCalls: Record<
+    number,
+    ChatCompletionChunk.Choice.Delta.ToolCall
+  > = {}
+  for await (const part of completion) {
+    if (props.debug && Number(props.debug) >= 2) {
+      console.log('completion -> part:', JSON.stringify(part))
+    }
+    const text = part.choices[0]?.delta?.content || ''
+    if (text) {
+      finalText += text
+      if (props?.onMessage) {
+        props?.onMessage({
+          message: {
+            role: 'assistant',
+            content: text,
+          },
+        })
+      }
+    }
+    const toolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> =
+      part.choices[0]?.delta?.tool_calls || []
+    for (const toolCall of toolCalls) {
+      const { index } = toolCall
+
+      if (!finalToolCalls[index]) {
+        finalToolCalls[index] = toolCall
+      }
+
+      if (!finalToolCalls[index]?.function) {
+        finalToolCalls[index]['function'] = {}
+      }
+      if (!finalToolCalls[index]?.function?.arguments) {
+        finalToolCalls[index]['function']['arguments'] =
+          toolCall?.function?.arguments
+      } else if (
+        toolCall?.function?.arguments &&
+        finalToolCalls[index].function.arguments !==
+          toolCall?.function?.arguments
+      ) {
+        finalToolCalls[index].function.arguments +=
+          toolCall?.function?.arguments
+      }
+    }
+  }
+  if (props.onToolsCall && Object.keys(finalToolCalls).length > 0) {
+    props.onToolsCall({
+      tools: Object.values(finalToolCalls),
+    })
+  }
+  if (props?.onFinalMessage) {
+    await props?.onFinalMessage({
+      message: {
+        role: 'assistant',
+        content: finalText,
+        tool_calls: Object.values(
+          finalToolCalls
+        ) as Array<ChatCompletionMessageToolCall>,
+      },
+    })
+  }
+  if (props.debug) {
+    console.log('completion -> finalText:', finalText)
+    console.log('completion -> finalToolCalls:', JSON.stringify(finalToolCalls))
+  }
+  return finalText
+}

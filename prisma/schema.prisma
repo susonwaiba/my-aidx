@@ -84,6 +84,7 @@ model Message {
   content         String
   role            String
   model           String
+  rawResponseJson String?
   rawToolCallJson String?
   tokenUsage      Int       @default(0)
   createdAt       DateTime  @default(now())

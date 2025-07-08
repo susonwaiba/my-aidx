@@ -57,6 +57,7 @@ CREATE TABLE "Message" (
     "content" TEXT NOT NULL,
     "role" TEXT NOT NULL,
     "model" TEXT NOT NULL,
+    "rawResponseJson" TEXT,
     "rawToolCallJson" TEXT,
     "tokenUsage" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

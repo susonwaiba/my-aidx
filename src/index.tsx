@@ -1,6 +1,8 @@
 import { serve } from 'bun'
+import { apiRoutes } from '@/api/apiRoutes'
+import { handleServerErrorResponse } from '@/lib/errors'
 import index from './index.html'
-import { apiRoutes } from './api/apiRoutes'
+import { env } from '@/env'
 
 const server = serve({
   routes: {
@@ -28,15 +30,19 @@ const server = serve({
   // Global error handler
   error(error) {
     console.error(error)
-    return new Response(`Internal Error: ${error.message}`, {
-      status: 500,
-      headers: {
-        'Content-Type': 'text/plain',
-      },
-    })
+    const res = handleServerErrorResponse(error)
+    return (
+      res ??
+      new Response(`Internal Error: ${error.message}`, {
+        status: 500,
+        headers: {
+          'Content-Type': 'text/plain',
+        },
+      })
+    )
   },
 
-  development: process.env.NODE_ENV !== 'production',
+  development: env.NODE_ENV !== 'production',
 })
 
 console.log(`🚀 Server running at ${server.url}`)

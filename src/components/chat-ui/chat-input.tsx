@@ -69,33 +69,40 @@ export function ChatInput({
     >
       <div className="bg-border/50 backdrop-blur-md max-w-3xl mx-auto border-t border-l border-r border-border/50 rounded-tl-lg rounded-tr-lg p-1">
         <div className="bg-background border-t border-l border-r border-border/50 rounded-tl-lg rounded-tr-lg">
-          <div className="p-4">
-            <textarea
-              data-slot="textarea"
-              className="w-full outline-0 ring-0 resize-none min-h-[44px] max-h-[400px] overflow-y-auto"
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Type your message here."
-              rows={1}
-              disabled={isLoading}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-1 px-2">
-            <div className="flex items-center gap-1">
-              <ModelSelector isLoading={false} />
-              <ToolSelector isLoading={false} />
+          <form onSubmit={handleSubmit}>
+            <div className="p-4">
+              <textarea
+                data-slot="textarea"
+                className="w-full outline-0 ring-0 resize-none min-h-[44px] max-h-[400px] overflow-y-auto"
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Type your message here."
+                rows={1}
+                disabled={isLoading}
+              />
             </div>
-            <div>
-              <Button variant="ghost" className="rounded-full">
-                <div className="flex items-center gap-2">
-                  <SendIcon className="size-4" />
-                  <span>Send</span>
-                </div>
-              </Button>
+            <div className="flex items-center justify-between gap-1 px-2">
+              <div className="flex items-center gap-1">
+                <ModelSelector isLoading={isLoading} />
+                <ToolSelector isLoading={isLoading} />
+              </div>
+              <div>
+                <Button 
+                  type="submit"
+                  variant="ghost" 
+                  className="rounded-full"
+                  disabled={isLoading || !input.trim()}
+                >
+                  <div className="flex items-center gap-2">
+                    <SendIcon className="size-4" />
+                    <span>Send</span>
+                  </div>
+                </Button>
+              </div>
             </div>
-          </div>
+          </form>
           <p className="text-center text-zinc-300 dark:text-zinc-700 text-xs pb-2">
             AI can make mistakes. Please verify the information.
           </p>

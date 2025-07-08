@@ -8,12 +8,15 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { BrowserRouter } from "react-router";
+import { AuthProvider } from "@/auth-provider";
 
 function start() {
   const root = createRoot(document.getElementById("root")!);
   root.render(
     <BrowserRouter>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

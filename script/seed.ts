@@ -1,6 +1,6 @@
-import { db } from "@/api/lib/db"
-import { Prisma } from "@generated/prisma"
-import bcrypt from "bcryptjs"
+import { db } from '@/api/lib/db'
+import { Prisma } from '@generated/prisma'
+import bcrypt from 'bcryptjs'
 
 async function execute() {
   console.log('Info: seeding database')
@@ -17,7 +17,7 @@ async function seedUsers() {
       email: 'susonwaiba@gmail.com',
       passwordHash: user1PasswordHash,
       roles: ['ADMIN'],
-    }
+    },
   ]
   for (const user of userList) {
     const alreadyExists = await db.user.findFirst({
@@ -37,10 +37,13 @@ async function seedUsers() {
   console.log('Info: done seeding users')
 }
 
-execute().then(() => {
-  console.log('Info: done')
-  process.exit(0)
-}).catch((error) => {
-  console.log('Error: final ->', error)
-  process.exit(1)
-})
+execute()
+  .then(() => {
+    console.log('Info: done')
+    process.exit(0)
+  })
+  .catch((error) => {
+    console.log('Error: final ->', error)
+    process.exit(1)
+  })
+

@@ -4,9 +4,12 @@ import {
   createContext,
   useEffect,
   useReducer,
+  useCallback,
+  useContext,
 } from 'react'
 import type { Chat, Message } from '@generated/prisma'
 import type { Project } from '@generated/prisma'
+import { requestGet } from '@/lib/requestHelper'
 
 export type ChatState = {
   messages: Message[] | undefined
@@ -21,6 +24,8 @@ export type ChatState = {
   currentProject: Project | undefined
   currentChatId: string | undefined
   currentProjectId: string | undefined
+  sidebarChats: Chat[]
+  isSidebarLoading: boolean
 }
 
 const initialChatState: ChatState = {
@@ -36,6 +41,8 @@ const initialChatState: ChatState = {
   currentProject: undefined,
   currentChatId: undefined,
   currentProjectId: undefined,
+  sidebarChats: [],
+  isSidebarLoading: true,
 }
 
 export const CHAT_STATE_ACTION = {
@@ -55,6 +62,8 @@ export const CHAT_STATE_ACTION = {
   RESET_MESSAGES: 'RESET_MESSAGES',
   SET_CURRENT_CHAT_ID: 'SET_CURRENT_CHAT_ID',
   SET_CURRENT_PROJECT_ID: 'SET_CURRENT_PROJECT_ID',
+  SET_SIDEBAR_CHATS: 'SET_SIDEBAR_CHATS',
+  SET_SIDEBAR_LOADING: 'SET_SIDEBAR_LOADING',
 } as const
 
 export type ChatStateActionSetState = {
@@ -136,6 +145,16 @@ export type ChatStateActionSetCurrentProjectId = {
   payload: string | undefined
 }
 
+export type ChatStateActionSetSidebarChats = {
+  type: typeof CHAT_STATE_ACTION.SET_SIDEBAR_CHATS
+  payload: Chat[]
+}
+
+export type ChatStateActionSetSidebarLoading = {
+  type: typeof CHAT_STATE_ACTION.SET_SIDEBAR_LOADING
+  payload: boolean
+}
+
 export type ChatStateAction =
   | ChatStateActionSetState
   | ChatStateActionSetMessages
@@ -153,6 +172,8 @@ export type ChatStateAction =
   | ChatStateActionResetMessages
   | ChatStateActionSetCurrentChatId
   | ChatStateActionSetCurrentProjectId
+  | ChatStateActionSetSidebarChats
+  | ChatStateActionSetSidebarLoading
 
 const chatStateReducer = (
   state: ChatState,
@@ -280,6 +301,18 @@ const chatStateReducer = (
         currentProjectId: action.payload,
       }
     }
+    case CHAT_STATE_ACTION.SET_SIDEBAR_CHATS: {
+      return {
+        ...state,
+        sidebarChats: action.payload,
+      }
+    }
+    case CHAT_STATE_ACTION.SET_SIDEBAR_LOADING: {
+      return {
+        ...state,
+        isSidebarLoading: action.payload,
+      }
+    }
     default: {
       return state
     }
@@ -290,6 +323,22 @@ export const ChatContext = createContext<ChatState>(initialChatState)
 export const ChatDispatchContext = createContext<Dispatch<ChatStateAction>>(
   () => {}
 )
+
+export type ChatContextValue = {
+  state: ChatState
+  dispatch: Dispatch<ChatStateAction>
+  refreshSidebarChats: () => Promise<void>
+  handleUserSubmit: (input: string) => Promise<void>
+  fetchChatMessages: (chatId: string) => Promise<void>
+}
+
+export const ChatContextWithActions = createContext<ChatContextValue>({
+  state: initialChatState,
+  dispatch: () => {},
+  refreshSidebarChats: async () => {},
+  handleUserSubmit: async () => {},
+  fetchChatMessages: async () => {},
+})
 
 export type ChatStateProviderProps = {
   initialState?: Partial<ChatState>
@@ -305,6 +354,247 @@ export function ChatStateProvider({
     ...initialState,
   })
 
+  const fetchChats = useCallback(async () => {
+    console.log('fetching chats---------------------------------->')
+    try {
+      dispatch({ type: CHAT_STATE_ACTION.SET_SIDEBAR_LOADING, payload: true })
+      const response = await requestGet({ path: '/chats' })
+      console.log('chats response---------------------------------->', response)
+      if (response && Array.isArray(response)) {
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_SIDEBAR_CHATS,
+          payload: response,
+        })
+      }
+    } catch (error) {
+      console.error('Error fetching chats:', error)
+    } finally {
+      dispatch({ type: CHAT_STATE_ACTION.SET_SIDEBAR_LOADING, payload: false })
+    }
+  }, [])
+
+  const fetchChatMessages = useCallback(async (chatId: string) => {
+    console.log(
+      'fetching chat messages---------------------------------->',
+      chatId
+    )
+    try {
+      dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: true })
+      const response = await requestGet({
+        path: '/chats',
+        params: { chatId },
+      })
+      console.log(
+        'chat messages response---------------------------------->',
+        response
+      )
+      if (response && response.messages) {
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_MESSAGES,
+          payload: response.messages,
+        })
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
+          payload: response,
+        })
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
+          payload: chatId,
+        })
+        if (response.projectId) {
+          dispatch({
+            type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
+            payload: response.projectId,
+          })
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching chat messages:', error)
+    } finally {
+      dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+    }
+  }, [])
+
+  const refreshSidebarChats = useCallback(async () => {
+    await fetchChats()
+  }, [fetchChats])
+
+  const handleUserSubmit = useCallback(
+    async (input: string) => {
+      if (!input.trim()) return
+
+      // Set loading state
+      dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: true })
+
+      // Add user message immediately for better UX
+      const userMessage = {
+        id: `temp-${Date.now()}`,
+        content: input.trim(),
+        role: 'user' as const,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        userId: '0', // Will be set by the server
+        chatId: state.currentChatId || '',
+        projectId: state.currentProjectId || null,
+        model: state.selectedModel || process.env.DEFAULT_MODEL_NAME || '',
+        tokenUsage: 0,
+        rawResponseJson: null,
+        rawToolCallJson: null,
+        deletedAt: null,
+      }
+      dispatch({ type: CHAT_STATE_ACTION.APPEND_MESSAGE, payload: userMessage })
+
+      try {
+        const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+        const url = `${API_BASE_URL}/chats`
+
+        const response = await fetch(url, {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            message: input,
+            model: state.selectedModel || process.env.DEFAULT_MODEL_NAME,
+            chatId: state.currentChatId,
+            projectId: state.currentProjectId,
+          }),
+        })
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`)
+        }
+
+        const reader = response.body?.getReader()
+        if (!reader) {
+          throw new Error('No response body')
+        }
+
+        const decoder = new TextDecoder()
+        let buffer = ''
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const data = JSON.parse(line.slice(6))
+
+                switch (data.type) {
+                  case 'newChat':
+                    // Handle new chat creation
+                    dispatch({
+                      type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
+                      payload: data.chat,
+                    })
+                    dispatch({
+                      type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
+                      payload: data.chat.id,
+                    })
+                    // Refresh sidebar chats to include the new chat
+                    refreshSidebarChats()
+                    break
+
+                  case 'message':
+                    // Handle complete message
+                    if (data.message) {
+                      // Skip messages with undefined content (these are sent by server to avoid sending full content)
+                      if (data.message.content === undefined) {
+                        break
+                      }
+
+                      // If this is a user message, it might be replacing our temporary one
+                      if (data.message.role === 'user') {
+                        // Remove the temporary message and add the real one
+                        const currentMessages = state.messages || []
+                        const filteredMessages = currentMessages.filter(
+                          (msg) => !msg.id.startsWith('temp-')
+                        )
+                        dispatch({
+                          type: CHAT_STATE_ACTION.SET_MESSAGES,
+                          payload: [...filteredMessages, data.message],
+                        })
+                      } else {
+                        dispatch({
+                          type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+                          payload: data.message,
+                        })
+                      }
+                    }
+                    break
+
+                  case 'message_stream':
+                    // Handle streaming message content
+                    if (data.message) {
+                      // Skip messages with undefined content
+                      if (data.message.content === undefined) {
+                        break
+                      }
+
+                      // If this is the first assistant message, add it to the list
+                      if (data.message.role === 'assistant') {
+                        const currentMessages = state.messages || []
+                        const hasAssistantMessage = currentMessages.some(
+                          (msg) =>
+                            msg.role === 'assistant' &&
+                            msg.id === data.message.id
+                        )
+                        if (!hasAssistantMessage) {
+                          dispatch({
+                            type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+                            payload: data.message,
+                          })
+                        } else {
+                          dispatch({
+                            type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
+                            payload: data.message,
+                          })
+                        }
+                      } else {
+                        dispatch({
+                          type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
+                          payload: data.message,
+                        })
+                      }
+                    }
+                    break
+
+                  case 'end':
+                    // Handle end of stream
+                    dispatch({
+                      type: CHAT_STATE_ACTION.SET_LOADING,
+                      payload: false,
+                    })
+                    break
+                }
+              } catch (error) {
+                console.error('Error parsing SSE data:', error)
+              }
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error submitting chat:', error)
+        dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+      }
+    },
+    [
+      state.selectedModel,
+      state.currentChatId,
+      state.currentProjectId,
+      state.messages,
+      dispatch,
+      refreshSidebarChats,
+    ]
+  )
+
   useEffect(() => {
     if (initialState) {
       dispatch({
@@ -314,11 +604,33 @@ export function ChatStateProvider({
     }
   }, [initialState])
 
+  useEffect(() => {
+    fetchChats()
+  }, [fetchChats])
+
+  const contextValue: ChatContextValue = {
+    state,
+    dispatch,
+    refreshSidebarChats,
+    handleUserSubmit,
+    fetchChatMessages,
+  }
+
   return (
     <ChatContext.Provider value={state}>
       <ChatDispatchContext.Provider value={dispatch}>
-        {children}
+        <ChatContextWithActions.Provider value={contextValue}>
+          {children}
+        </ChatContextWithActions.Provider>
       </ChatDispatchContext.Provider>
     </ChatContext.Provider>
   )
+}
+
+export function useChatContext() {
+  const context = useContext(ChatContextWithActions)
+  if (!context) {
+    throw new Error('useChatContext must be used within a ChatStateProvider')
+  }
+  return context
 }

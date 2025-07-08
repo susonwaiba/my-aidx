@@ -10,30 +10,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { Link, NavLink, useLocation } from 'react-router'
-import { Button } from '../ui/button'
-
-// Menu items.
-const items = [
-  {
-    title: 'Chat title 0',
-    url: '/c/chat-0',
-  },
-]
-for (let i = 0; i < 50; i++) {
-  items.push({
-    title: `Chat title ${i + 1}`,
-    url: `/c/chat-${i + 1}`,
-  })
-}
+import { Link, useLocation } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { useChatContext } from '@/components/chat-provider/chat-provider'
 
 export function ChatSidebar() {
   const { state: sidebarState } = useSidebar()
   const location = useLocation()
+  const { state: { sidebarChats, isSidebarLoading } } = useChatContext()
 
   return (
     <Sidebar>
@@ -104,18 +91,32 @@ export function ChatSidebar() {
           <SidebarGroupLabel>Chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <Link
-                      to={item.url}
-                      className={`${location.pathname === item.url ? 'bg-accent' : ''}`}
-                    >
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
+              {isSidebarLoading ? (
+                <SidebarMenuItem>
+                  <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
+                    <span>Loading chats...</span>
+                  </div>
                 </SidebarMenuItem>
-              ))}
+              ) : sidebarChats.length === 0 ? (
+                <SidebarMenuItem>
+                  <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
+                    <span>No chats yet</span>
+                  </div>
+                </SidebarMenuItem>
+              ) : (
+                sidebarChats.map((chat) => (
+                  <SidebarMenuItem key={chat.id}>
+                    <SidebarMenuButton asChild>
+                      <Link
+                        to={`/c/${chat.id}`}
+                        className={`${location.pathname === `/c/${chat.id}` ? 'bg-accent' : ''}`}
+                      >
+                        <span>{chat.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
