@@ -12,9 +12,23 @@ interface MarkdownRendererProps {
   className?: string
 }
 
+// Function to preprocess markdown content
+const preprocessMarkdown = (content: string): string => {
+  return content
+    // Convert bullet points (•) to proper markdown list items
+    .replace(/^[ \t]*•[ \t]+/gm, '- ')
+    // Convert other bullet point variations
+    .replace(/^[ \t]*[•▪▫◦‣⁃][ \t]+/gm, '- ')
+    // Ensure proper spacing for list items
+    .replace(/^[ \t]*-[ \t]+/gm, '- ')
+}
+
 export function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
   const [copiedCode, setCopiedCode] = React.useState<string | null>(null)
   const { theme } = useTheme()
+
+  // Preprocess the content
+  const processedContent = preprocessMarkdown(content)
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -174,7 +188,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
           ),
         }}
       >
-        {content}
+        {processedContent}
       </ReactMarkdown>
     </div>
   )
