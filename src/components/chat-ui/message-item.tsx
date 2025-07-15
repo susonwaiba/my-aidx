@@ -112,10 +112,10 @@ export function MessageItem({
           animationDelay: `${index * 50}ms`,
         }}
       >
-        <div className="group max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-primary text-gray-200">
+        <div className="group max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700">
           {renderMessageContent()}
           <div className="flex items-center justify-between mt-2 gap-2">
-            <div className="text-xs text-primary-foreground/70">
+            <div className="text-xs text-gray-600 dark:text-gray-400">
               {formatTime(message.createdAt)}
             </div>
             {renderActionButtons()}

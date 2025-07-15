@@ -2,8 +2,10 @@ import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import remarkGfm from 'remark-gfm'
 import { Copy, Check } from 'lucide-react'
+import { useTheme } from '@/components/theme-provider/theme-provider'
 
 interface MarkdownRendererProps {
   content: string
@@ -12,6 +14,7 @@ interface MarkdownRendererProps {
 
 export function MarkdownRenderer({ content, className = '' }: MarkdownRendererProps) {
   const [copiedCode, setCopiedCode] = React.useState<string | null>(null)
+  const { theme } = useTheme()
 
   const copyToClipboard = async (text: string) => {
     try {
@@ -22,6 +25,14 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
       console.error('Failed to copy text: ', err)
     }
   }
+
+  // Choose theme based on current mode
+  // For system theme, we need to check if the document has the 'dark' class
+  const isDarkMode = theme === 'dark' || (theme === 'system' && document.documentElement.classList.contains('dark'))
+  const syntaxTheme = isDarkMode ? oneDark : oneLight
+
+  // Debug logging
+  console.log('MarkdownRenderer theme:', { theme, isDarkMode, hasDarkClass: document.documentElement.classList.contains('dark') })
 
   return (
     <div className={`prose prose-sm dark:prose-invert max-w-none ${className}`}>
@@ -75,7 +86,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
                   
                   {/* Code block */}
                   <SyntaxHighlighter
-                    style={oneDark}
+                    style={syntaxTheme}
                     language={language}
                     PreTag="div"
                     className="rounded-b-lg border-x border-b border-border/50"
