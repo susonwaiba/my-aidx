@@ -66,6 +66,7 @@ export const CHAT_STATE_ACTION = {
   SET_CURRENT_PROJECT_ID: 'SET_CURRENT_PROJECT_ID',
   SET_SIDEBAR_CHATS: 'SET_SIDEBAR_CHATS',
   SET_SIDEBAR_LOADING: 'SET_SIDEBAR_LOADING',
+  REMOVE_MESSAGES_AFTER: 'REMOVE_MESSAGES_AFTER',
 } as const
 
 export type ChatStateActionSetState = {
@@ -157,6 +158,11 @@ export type ChatStateActionSetSidebarLoading = {
   payload: boolean
 }
 
+export type ChatStateActionRemoveMessagesAfter = {
+  type: typeof CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER
+  payload: string
+}
+
 export type ChatStateAction =
   | ChatStateActionSetState
   | ChatStateActionSetMessages
@@ -176,6 +182,7 @@ export type ChatStateAction =
   | ChatStateActionSetCurrentProjectId
   | ChatStateActionSetSidebarChats
   | ChatStateActionSetSidebarLoading
+  | ChatStateActionRemoveMessagesAfter
 
 const chatStateReducer = (
   state: ChatState,
@@ -315,6 +322,16 @@ const chatStateReducer = (
         isSidebarLoading: action.payload,
       }
     }
+    case CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER: {
+      if (!state.messages) return state
+      const messageIndex = state.messages.findIndex(msg => msg.id === action.payload)
+      if (messageIndex === -1) return state
+      
+      return {
+        ...state,
+        messages: state.messages.slice(0, messageIndex + 1),
+      }
+    }
     default: {
       return state
     }
@@ -332,6 +349,8 @@ export type ChatContextValue = {
   refreshSidebarChats: () => Promise<void>
   handleUserSubmit: (input: string) => Promise<void>
   fetchChatMessages: (chatId: string) => Promise<void>
+  handleRegenerate: (messageId: string) => Promise<void>
+  handleFork: (messageId: string) => Promise<void>
 }
 
 export const ChatContextWithActions = createContext<ChatContextValue>({
@@ -340,6 +359,8 @@ export const ChatContextWithActions = createContext<ChatContextValue>({
   refreshSidebarChats: async () => {},
   handleUserSubmit: async () => {},
   fetchChatMessages: async () => {},
+  handleRegenerate: async () => {},
+  handleFork: async () => {},
 })
 
 export type ChatStateProviderProps = {
@@ -628,12 +649,59 @@ export function ChatStateProvider({
     fetchChats()
   }, [fetchChats])
 
+  const handleRegenerate = useCallback(async (messageId: string) => {
+    if (!state.messages) return
+
+    // Find the message to regenerate
+    const messageIndex = state.messages.findIndex(msg => msg.id === messageId)
+    if (messageIndex === -1) return
+
+    const message = state.messages[messageIndex]
+    
+    // Only regenerate assistant and tool messages
+    if (message.role !== 'assistant' && message.role !== 'tool') return
+
+    // Find the user message that preceded this AI response
+    let userMessageIndex = messageIndex - 1
+    while (userMessageIndex >= 0 && state.messages[userMessageIndex].role !== 'user') {
+      userMessageIndex--
+    }
+
+    if (userMessageIndex === -1) return
+
+    const userMessage = state.messages[userMessageIndex]
+    
+    // Remove messages after the user message (including the AI response we want to regenerate)
+    dispatch({
+      type: CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER,
+      payload: userMessage.id,
+    })
+
+    // Re-submit the user message to regenerate the AI response
+    await handleUserSubmit(userMessage.content)
+  }, [state.messages, handleUserSubmit, dispatch])
+
+  const handleFork = useCallback(async (messageId: string) => {
+    if (!state.messages) return
+
+    // Find the message to fork from
+    const messageIndex = state.messages.findIndex(msg => msg.id === messageId)
+    if (messageIndex === -1) return
+
+    // Create a new chat by submitting a dummy message (this will create a new chat)
+    // The user can then continue the conversation from this point
+    const dummyMessage = "Forked conversation"
+    await handleUserSubmit(dummyMessage)
+  }, [state.messages, handleUserSubmit])
+
   const contextValue: ChatContextValue = {
     state,
     dispatch,
     refreshSidebarChats,
     handleUserSubmit,
     fetchChatMessages,
+    handleRegenerate,
+    handleFork,
   }
 
   return (

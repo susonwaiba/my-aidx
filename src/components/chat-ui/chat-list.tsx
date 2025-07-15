@@ -1,10 +1,20 @@
 import { useChatContext } from '../chat-provider/chat-provider'
 import { useEffect, useRef, useState } from 'react'
+import { Copy, RotateCcw, GitBranch } from 'lucide-react'
 
 export function ChatList() {
-  const { state } = useChatContext()
+  const { state, handleRegenerate, handleFork } = useChatContext()
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [showLoading, setShowLoading] = useState(false)
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      // You could add a toast notification here
+    } catch (error) {
+      console.error('Failed to copy text:', error)
+    }
+  }
 
   console.log('ChatList -> messages:', state.messages)
 
@@ -148,53 +158,147 @@ export function ChatList() {
                   animationDelay: `${index * 50}ms`,
                 }}
               >
-                <div
-                  className={`max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 ${
-                    message.role === 'user'
-                      ? 'bg-primary text-primary-foreground'
-                      : message.role === 'assistant'
-                        ? 'bg-muted text-foreground border border-border/50'
-                        : message.role === 'tool'
-                          ? 'bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-100 border border-blue-200 dark:border-blue-800'
-                          : 'bg-muted text-foreground border border-border/50'
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    {message.role === 'assistant' && (
-                      <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <span className="text-xs font-medium text-primary">
-                          AI
-                        </span>
+                {message.role === 'user' ? (
+                  <div
+                    className="group max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-primary text-primary-foreground"
+                  >
+                    <div className="whitespace-pre-wrap break-words">
+                      {message.content || ''}
+                    </div>
+                    <div className="flex items-center justify-between mt-2 gap-2">
+                      <div className="text-xs text-primary-foreground/70">
+                        {formatTime(message.createdAt)}
                       </div>
-                    )}
-                    {message.role === 'tool' && (
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <button
+                          onClick={() => copyToClipboard(message.content || '')}
+                          className="p-1 hover:bg-primary-foreground/20 rounded transition-colors"
+                          title="Copy message"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : message.role === 'assistant' ? (
+                  <div className="group max-w-[80%]">
+                    <div className="whitespace-pre-wrap break-words text-foreground">
+                      {message.content || ''}
+                    </div>
+                    <div className="flex items-center justify-between mt-2 gap-2">
+                      <div className="text-xs text-muted-foreground">
+                        {formatTime(message.createdAt)}
+                      </div>
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <button
+                          onClick={() => copyToClipboard(message.content || '')}
+                          className="p-1 hover:bg-muted rounded transition-colors"
+                          title="Copy message"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleRegenerate(messageId)}
+                          className="p-1 hover:bg-muted rounded transition-colors"
+                          title="Regenerate"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleFork(messageId)}
+                          className="p-1 hover:bg-muted rounded transition-colors"
+                          title="Fork conversation"
+                        >
+                          <GitBranch className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : message.role === 'tool' ? (
+                  <div
+                    className="max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-100 border border-blue-200 dark:border-blue-800"
+                  >
+                    <div className="flex items-start gap-2">
                       <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center flex-shrink-0 mt-0.5">
                         <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
                           🔧
                         </span>
                       </div>
-                    )}
-                    <div className="flex-1">
-                      <div className="whitespace-pre-wrap break-words">
-                        {message.content || ''}
-                      </div>
-                      {message.role === 'tool' && (
+                      <div className="flex-1">
+                        <div className="whitespace-pre-wrap break-words">
+                          {message.content || ''}
+                        </div>
                         <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
                           Tool execution result
                         </div>
-                      )}
-                      <div
-                        className={`text-xs mt-2 ${
-                          message.role === 'user'
-                            ? 'text-primary-foreground/70'
-                            : 'text-muted-foreground'
-                        }`}
-                      >
-                        {formatTime(message.createdAt)}
+                        <div className="flex items-center justify-between mt-2 group">
+                          <div className="text-xs text-muted-foreground">
+                            {formatTime(message.createdAt)}
+                          </div>
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                            <button
+                              onClick={() => copyToClipboard(message.content || '')}
+                              className="p-1 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors"
+                              title="Copy message"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={() => handleRegenerate(messageId)}
+                              className="p-1 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors"
+                              title="Regenerate"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={() => handleFork(messageId)}
+                              className="p-1 hover:bg-blue-200 dark:hover:bg-blue-800 rounded transition-colors"
+                              title="Fork conversation"
+                            >
+                              <GitBranch className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div
+                    className="max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-muted text-foreground border border-border/50"
+                  >
+                    <div className="whitespace-pre-wrap break-words">
+                      {message.content || ''}
+                    </div>
+                    <div className="flex items-center justify-between mt-2 group">
+                      <div className="text-xs text-muted-foreground">
+                        {formatTime(message.createdAt)}
+                      </div>
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <button
+                          onClick={() => copyToClipboard(message.content || '')}
+                          className="p-1 hover:bg-muted-foreground/20 rounded transition-colors"
+                          title="Copy message"
+                        >
+                          <Copy className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleRegenerate(messageId)}
+                          className="p-1 hover:bg-muted-foreground/20 rounded transition-colors"
+                          title="Regenerate"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                        <button
+                          onClick={() => handleFork(messageId)}
+                          className="p-1 hover:bg-muted-foreground/20 rounded transition-colors"
+                          title="Fork conversation"
+                        >
+                          <GitBranch className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )
           })
