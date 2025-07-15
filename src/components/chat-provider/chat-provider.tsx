@@ -6,10 +6,12 @@ import {
   useReducer,
   useCallback,
   useContext,
+  useRef,
 } from 'react'
 import type { Chat, Message } from '@generated/prisma'
 import type { Project } from '@generated/prisma'
 import { requestGet } from '@/lib/requestHelper'
+import { useNavigate } from 'react-router'
 
 export type ChatState = {
   messages: Message[] | undefined
@@ -353,6 +355,8 @@ export function ChatStateProvider({
     ...initialChatState,
     ...initialState,
   })
+  const navigate = useNavigate()
+  const messagesRef = useRef<Message[] | undefined>(state.messages)
 
   const fetchChats = useCallback(async () => {
     console.log('fetching chats---------------------------------->')
@@ -498,6 +502,8 @@ export function ChatStateProvider({
                       type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
                       payload: data.chat.id,
                     })
+                    // Navigate to the new chat URL
+                    navigate(`/c/${data.chat.id}`)
                     // Refresh sidebar chats to include the new chat
                     refreshSidebarChats()
                     break
@@ -513,7 +519,7 @@ export function ChatStateProvider({
                       // If this is a user message, it might be replacing our temporary one
                       if (data.message.role === 'user') {
                         // Remove the temporary message and add the real one
-                        const currentMessages = state.messages || []
+                        const currentMessages = messagesRef.current || []
                         const filteredMessages = currentMessages.filter(
                           (msg) => !msg.id.startsWith('temp-')
                         )
@@ -538,29 +544,38 @@ export function ChatStateProvider({
                         break
                       }
 
-                      // If this is the first assistant message, add it to the list
-                      if (data.message.role === 'assistant') {
-                        const currentMessages = state.messages || []
-                        const hasAssistantMessage = currentMessages.some(
-                          (msg) =>
-                            msg.role === 'assistant' &&
-                            msg.id === data.message.id
-                        )
-                        if (!hasAssistantMessage) {
-                          dispatch({
-                            type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-                            payload: data.message,
-                          })
-                        } else {
-                          dispatch({
-                            type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
-                            payload: data.message,
-                          })
-                        }
-                      } else {
+                      // Add missing fields for streaming messages
+                      const streamingMessage = {
+                        ...data.message,
+                        id: data.message.id || `stream-${Date.now()}-${Math.random()}`,
+                        createdAt: data.message.createdAt || new Date(),
+                        updatedAt: data.message.updatedAt || new Date(),
+                        userId: data.message.userId || '0',
+                        chatId: data.message.chatId || state.currentChatId || '',
+                        projectId: data.message.projectId || state.currentProjectId || null,
+                        model: data.message.model || state.selectedModel || '',
+                        tokenUsage: data.message.tokenUsage || 0,
+                        rawResponseJson: data.message.rawResponseJson || null,
+                        rawToolCallJson: data.message.rawToolCallJson || null,
+                        deletedAt: data.message.deletedAt || null,
+                      }
+
+                      // For streaming messages, we need to check if we have a message of the same role
+                      // and either append a new one or update the last one
+                      const currentMessages = messagesRef.current || []
+                      const lastMessage = currentMessages[currentMessages.length - 1]
+                      
+                      // If the last message is of the same role, update it
+                      if (lastMessage && lastMessage.role === streamingMessage.role) {
                         dispatch({
                           type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
-                          payload: data.message,
+                          payload: streamingMessage,
+                        })
+                      } else {
+                        // Otherwise, append a new message
+                        dispatch({
+                          type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+                          payload: streamingMessage,
                         })
                       }
                     }
@@ -589,11 +604,16 @@ export function ChatStateProvider({
       state.selectedModel,
       state.currentChatId,
       state.currentProjectId,
-      state.messages,
       dispatch,
       refreshSidebarChats,
+      navigate,
     ]
   )
+
+  // Update messages ref when state.messages changes
+  useEffect(() => {
+    messagesRef.current = state.messages
+  }, [state.messages])
 
   useEffect(() => {
     if (initialState) {

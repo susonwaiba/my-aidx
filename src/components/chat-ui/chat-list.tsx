@@ -5,6 +5,8 @@ export function ChatList() {
   const { state } = useChatContext()
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
+  console.log('ChatList -> messages:', state.messages)
+
   // Auto-scroll to bottom when new messages are added
   useEffect(() => {
     if (state.shouldAutoScroll) {
@@ -53,7 +55,7 @@ export function ChatList() {
 
   return (
     <div className="flex-1 overflow-y-auto pb-26">
-      <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+      <div className="max-w-3xl mx-auto px-4 py-6 space-y-6 pt-16">
         {state.messages
           .filter(
             (message) =>
@@ -61,19 +63,22 @@ export function ChatList() {
               message.content !== undefined &&
               message.content !== null
           )
-          .map((message) => {
+          .map((message, index) => {
             // Additional validation to ensure message has required properties
-            if (!message.id || !message.role) {
+            if (!message.role) {
               return null
             }
+            
+            // Use index as fallback ID for streaming messages that don't have IDs
+            const messageId = message.id || `temp-${index}`
 
-            return (
-              <div
-                key={message.id}
-                className={`flex ${
-                  message.role === 'user' ? 'justify-end' : 'justify-start'
-                } animate-in fade-in duration-200`}
-              >
+                          return (
+                <div
+                  key={messageId}
+                  className={`flex ${
+                    message.role === 'user' ? 'justify-end' : 'justify-start'
+                  } animate-in fade-in duration-200`}
+                >
                 <div
                   className={`max-w-[80%] rounded-lg px-4 py-3 shadow-sm ${
                     message.role === 'user'

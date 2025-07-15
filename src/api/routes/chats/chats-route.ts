@@ -139,6 +139,7 @@ export const chatsRoute = {
                       })
                     : [],
                   onMessage: async ({ message }) => {
+                    console.log('Streaming message to client:', message)
                     controller.enqueue(
                       encoder.encode(
                         `data: ${JSON.stringify({

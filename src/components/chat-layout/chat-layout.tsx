@@ -26,7 +26,7 @@ function ChatLayoutContent() {
   const { state, fetchChatMessages } = useChatContext()
 
   // Get chatId from either route params or search params
-  const chatId = params.chatId || searchParams.get('chatId')
+  const chatId = params.id || searchParams.get('chatId')
 
   // Load messages when chatId changes
   useEffect(() => {
@@ -69,7 +69,7 @@ export function ChatLayout() {
   }
 
   // Get chatId from either route params or search params
-  const chatId = params.chatId || searchParams.get('chatId')
+  const chatId = params.id || searchParams.get('chatId')
 
   return (
     <ChatStateProvider
