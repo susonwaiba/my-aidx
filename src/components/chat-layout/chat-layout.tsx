@@ -39,7 +39,7 @@ function ChatLayoutContent() {
     <SidebarProvider>
       <ChatSidebar />
       <main className="grow-1">
-        <div className="sticky top-0 left-0 w-full flex items-center justify-between px-3 py-2">
+        <div className="sticky top-0 left-0 w-full flex items-center justify-between px-3 py-2 z-50 bg-background/60 backdrop-blur-sm">
           <div className="flex items-center gap-1">
             <RenderSidebarTrigger />
           </div>
