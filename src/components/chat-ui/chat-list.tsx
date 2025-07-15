@@ -1,11 +1,23 @@
 import { useChatContext } from '../chat-provider/chat-provider'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export function ChatList() {
   const { state } = useChatContext()
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const [showLoading, setShowLoading] = useState(false)
 
   console.log('ChatList -> messages:', state.messages)
+
+  // Smooth loading indicator transition
+  useEffect(() => {
+    if (state.isLoading) {
+      // Small delay to prevent flickering
+      const timer = setTimeout(() => setShowLoading(true), 100)
+      return () => clearTimeout(timer)
+    } else {
+      setShowLoading(false)
+    }
+  }, [state.isLoading])
 
   // Auto-scroll to bottom when new messages are added
   useEffect(() => {
@@ -72,15 +84,18 @@ export function ChatList() {
             // Use index as fallback ID for streaming messages that don't have IDs
             const messageId = message.id || `temp-${index}`
 
-                          return (
+            return (
+              <div
+                key={messageId}
+                className={`flex ${
+                  message.role === 'user' ? 'justify-end' : 'justify-start'
+                } animate-in fade-in-0 slide-in-from-bottom-2 duration-500 ease-out`}
+                style={{
+                  animationDelay: `${index * 50}ms`,
+                }}
+              >
                 <div
-                  key={messageId}
-                  className={`flex ${
-                    message.role === 'user' ? 'justify-end' : 'justify-start'
-                  } animate-in fade-in duration-200`}
-                >
-                <div
-                  className={`max-w-[80%] rounded-lg px-4 py-3 shadow-sm ${
+                  className={`max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 ${
                     message.role === 'user'
                       ? 'bg-primary text-primary-foreground'
                       : message.role === 'assistant'
@@ -131,10 +146,10 @@ export function ChatList() {
           })
           .filter(Boolean)}
 
-        {/* Loading indicator */}
-        {state.isLoading && (
-          <div className="flex justify-start">
-            <div className="max-w-[80%] rounded-lg px-4 py-3 bg-muted text-foreground">
+        {/* Loading indicator with smooth transition */}
+        {showLoading && (
+          <div className="flex justify-start animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out">
+            <div className="max-w-[80%] rounded-lg px-4 py-3 bg-muted text-foreground border border-border/50 shadow-sm">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                   <span className="text-xs font-medium text-primary">AI</span>
