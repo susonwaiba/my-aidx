@@ -1,15 +1,19 @@
 import { useAuth } from '@/auth-provider'
 import { ProfileForm } from '@/components/profile/profile-form'
 import { SettingsForm } from '@/components/settings/settings-form'
-import { requestPut } from '@/lib/requestHelper'
+import { PromptsList } from '@/components/prompts/prompts-list'
+import { requestPut, requestGet, requestPost, requestDelete } from '@/lib/requestHelper'
 import { ProfileFormSchema } from '@/lib/zod/profile-schema'
 import { SettingsFormSchema } from '@/lib/zod/settings-schema'
+import { PromptFormSchema } from '@/lib/zod/prompt-schema'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useTransition } from 'react'
+import { useTransition, useState, useEffect } from 'react'
 import { useParams, useNavigate, Navigate } from 'react-router'
 
 export function AccountPage() {
   const [isPending, startTransition] = useTransition()
+  const [prompts, setPrompts] = useState<any[]>([])
+  const [isLoadingPrompts, setIsLoadingPrompts] = useState(false)
   const { tab } = useParams()
   const navigate = useNavigate()
   const {
@@ -19,7 +23,7 @@ export function AccountPage() {
   } = useAuth()
 
   // Validate tab parameter and redirect if invalid
-  if (tab && !['profile', 'settings'].includes(tab)) {
+  if (tab && !['profile', 'settings', 'prompts'].includes(tab)) {
     return <Navigate to="/account/profile" replace />
   }
 
@@ -85,6 +89,75 @@ export function AccountPage() {
     })
   }
 
+  // Prompts handlers
+  const loadPrompts = async () => {
+    setIsLoadingPrompts(true)
+    try {
+      const res = await requestGet({ path: '/prompts' })
+      if (res) {
+        setPrompts(res)
+      }
+    } catch (error) {
+      console.error('Failed to load prompts:', error)
+    } finally {
+      setIsLoadingPrompts(false)
+    }
+  }
+
+  const onCreatePrompt = async (data: PromptFormSchema) => {
+    startTransition(async () => {
+      try {
+        const res = await requestPost({
+          path: '/prompts',
+          data: data,
+        })
+        if (res) {
+          await loadPrompts()
+        }
+      } catch (error) {
+        console.error('Failed to create prompt:', error)
+      }
+    })
+  }
+
+  const onEditPrompt = async (id: string, data: PromptFormSchema) => {
+    startTransition(async () => {
+      try {
+        const res = await requestPut({
+          path: '/prompts',
+          data: { id, ...data },
+        })
+        if (res) {
+          await loadPrompts()
+        }
+      } catch (error) {
+        console.error('Failed to update prompt:', error)
+      }
+    })
+  }
+
+  const onDeletePrompt = async (id: string) => {
+    startTransition(async () => {
+      try {
+        const res = await requestDelete({
+          path: `/prompts?promptId=${id}`,
+        })
+        if (res) {
+          await loadPrompts()
+        }
+      } catch (error) {
+        console.error('Failed to delete prompt:', error)
+      }
+    })
+  }
+
+  // Load prompts when tab is active
+  useEffect(() => {
+    if (activeTab === 'prompts') {
+      loadPrompts()
+    }
+  }, [activeTab])
+
   const handleTabChange = (value: string) => {
     navigate(`/account/${value}`)
   }
@@ -111,9 +184,10 @@ export function AccountPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="prompts">Prompts</TabsTrigger>
           </TabsList>
           
           <TabsContent value="profile" className="mt-6">
@@ -130,6 +204,25 @@ export function AccountPage() {
               isPending={isPending}
               formData={settingsFormData}
             />
+          </TabsContent>
+
+          <TabsContent value="prompts" className="mt-6">
+            {isLoadingPrompts ? (
+              <div className="flex items-center justify-center p-8">
+                <div className="text-center">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+                  <p className="text-muted-foreground">Loading prompts...</p>
+                </div>
+              </div>
+            ) : (
+              <PromptsList
+                prompts={prompts}
+                onCreate={onCreatePrompt}
+                onEdit={onEditPrompt}
+                onDelete={onDeletePrompt}
+                isPending={isPending}
+              />
+            )}
           </TabsContent>
         </Tabs>
       </div>

@@ -41,6 +41,7 @@ model User {
   CoderUser      CoderUser[]
   CoderWorkspace CoderWorkspace[]
   TikToken       TikToken[]
+  Prompt         Prompt[]
 }
 
 model Project {
@@ -170,4 +171,14 @@ model CoderWorkspace {
   updatedAt               DateTime  @default(now()) @updatedAt
   deletedAt               DateTime?
   Chat                    Chat[]
+}
+
+model Prompt {
+  id        String   @id @default(uuid())
+  User      User     @relation(fields: [userId], references: [id])
+  userId    String
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 }
