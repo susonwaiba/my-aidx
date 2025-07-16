@@ -2,8 +2,9 @@ import { useSidebar } from '@/components/ui/sidebar'
 import ModelSelector from '@/components/chat-ui/model-selector'
 import { useEffect, useRef, useState } from 'react'
 import ToolSelector from '@/components/chat-ui/tool-selector'
-import { SendIcon } from 'lucide-react'
+import { SendIcon, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useChatContext } from '@/components/chat-provider/chat-provider'
 
 export type ChatInputProps = {
   initialInput?: string
@@ -19,6 +20,7 @@ export function ChatInput({
   onSubmit,
 }: ChatInputProps) {
   const { state: sidebarState, isMobile } = useSidebar()
+  const { handleStopGeneration } = useChatContext()
   const [input, setInput] = useState(initialInput ?? '')
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null)
   const textareaRef = externalTextareaRef || internalTextareaRef
@@ -52,6 +54,11 @@ export function ChatInput({
     setInput('')
   }
 
+  const handleStop = (e: React.FormEvent) => {
+    e.preventDefault()
+    handleStopGeneration()
+  }
+
   // Update input when initialInput changes
   useEffect(() => {
     setInput(initialInput ?? '')
@@ -69,7 +76,7 @@ export function ChatInput({
     >
       <div className="bg-border/50 backdrop-blur-md max-w-3xl mx-auto border-t border-l border-r border-border/50 rounded-tl-lg rounded-tr-lg p-1">
         <div className="bg-background border-t border-l border-r border-border/50 rounded-tl-lg rounded-tr-lg">
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={isLoading ? handleStop : handleSubmit}>
             <div className="p-4">
               <textarea
                 data-slot="textarea"
@@ -93,11 +100,20 @@ export function ChatInput({
                   type="submit"
                   variant="ghost" 
                   className="rounded-full"
-                  disabled={isLoading || !input.trim()}
+                  disabled={isLoading ? false : !input.trim()}
                 >
                   <div className="flex items-center gap-2">
-                    <SendIcon className="size-4" />
-                    <span>Send</span>
+                    {isLoading ? (
+                      <>
+                        <Square className="size-4" />
+                        <span>Stop</span>
+                      </>
+                    ) : (
+                      <>
+                        <SendIcon className="size-4" />
+                        <span>Send</span>
+                      </>
+                    )}
                   </div>
                 </Button>
               </div>

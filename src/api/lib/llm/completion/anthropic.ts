@@ -1,7 +1,7 @@
 import {
   ContentBlockParam,
   MessageStreamParams,
-} from '@anthropic-ai/sdk/src/resources/index.js'
+} from '@anthropic-ai/sdk/resources'
 import { anthropic } from '@/api/lib/llm/anthropic'
 import {
   ChatCompletionChunk,
@@ -69,74 +69,100 @@ export const createAnthropicCompletion = async (
   }
   const finalToolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> = []
   let finalText = ''
-  await anthropic.messages
-    .stream({
-      model: props.model as any,
-      system: props.systemPrompt,
-      messages,
-      stream: true,
-      max_tokens: props.max_tokens || 16000,
-      temperature: 0.7,
-      tools,
-      // betas: [
-      //   // "token-efficient-tools-2025-02-19",
-      //   "computer-use-2025-01-24",
-      // ],
-    } as MessageStreamParams)
-    .on('text', (text: string) => {
-      if (props.debug && Number(props.debug) >= 2) {
-        console.log('claude -> on -> text:', text)
-      }
-      if (text) {
-        finalText += text
-        if (props?.onMessage) {
-          props?.onMessage({
-            message: {
-              role: 'assistant',
-              content: text,
-            },
-          })
+  
+  // Check for cancellation periodically
+  const checkCancellation = () => {
+    if (props.abortSignal?.aborted) {
+      throw new Error('AbortError')
+    }
+  }
+  
+  try {
+    await anthropic.messages
+      .stream({
+        model: props.model as any,
+        system: props.systemPrompt,
+        messages,
+        stream: true,
+        max_tokens: props.max_tokens || 16000,
+        temperature: 0.7,
+        tools,
+        // betas: [
+        //   // "token-efficient-tools-2025-02-19",
+        //   "computer-use-2025-01-24",
+        // ],
+      } as MessageStreamParams)
+      .on('text', (text: string) => {
+        checkCancellation()
+        if (props.debug && Number(props.debug) >= 2) {
+          console.log('claude -> on -> text:', text)
         }
-      }
-    })
-    .on('finalMessage', (message) => {
-      if (props.debug) {
-        console.log('claude -> on -> finalMessage:', JSON.stringify(message))
-      }
-      if (message?.content) {
-        for (const messageContentIndex in message.content) {
-          const messageContent = message.content[messageContentIndex]
-          if (messageContent?.type === 'tool_use') {
-            const openAiToolCall: ChatCompletionChunk.Choice.Delta.ToolCall = {
-              id: messageContent.id,
-              index: Number(messageContentIndex),
-              type: 'function',
-              function: {
-                name: messageContent.name,
+        if (text) {
+          finalText += text
+          if (props?.onMessage) {
+            props?.onMessage({
+              message: {
+                role: 'assistant',
+                content: text,
               },
-            }
-            if (
-              messageContent.input &&
-              Object.keys(messageContent.input).length > 0
-            ) {
-              if (!openAiToolCall['function']) {
-                openAiToolCall['function'] = {}
-              }
-              openAiToolCall['function']['arguments'] = JSON.stringify(
-                messageContent.input
-              )
-            }
-            finalToolCalls.push(openAiToolCall)
+            })
           }
         }
-        if (finalToolCalls.length > 0 && props.onToolsCall) {
-          props.onToolsCall({
-            tools: finalToolCalls,
-          })
+      })
+      .on('message', (message) => {
+        checkCancellation()
+        if (props.debug) {
+          console.log('claude -> on -> finalMessage:', JSON.stringify(message))
         }
-      }
+        if (message?.content) {
+          for (const messageContentIndex in message.content) {
+            const messageContent = message.content[messageContentIndex]
+            if (messageContent?.type === 'tool_use') {
+              const openAiToolCall: ChatCompletionChunk.Choice.Delta.ToolCall = {
+                id: messageContent.id,
+                index: Number(messageContentIndex),
+                type: 'function',
+                function: {
+                  name: messageContent.name,
+                },
+              }
+              if (
+                messageContent.input &&
+                Object.keys(messageContent.input).length > 0
+              ) {
+                if (!openAiToolCall['function']) {
+                  openAiToolCall['function'] = {}
+                }
+                openAiToolCall['function']['arguments'] = JSON.stringify(
+                  messageContent.input
+                )
+              }
+              finalToolCalls.push(openAiToolCall)
+            }
+          }
+          if (finalToolCalls.length > 0 && props.onToolsCall) {
+            props.onToolsCall({
+              tools: finalToolCalls,
+            })
+          }
+        }
+      })
+      .done()
+  } catch (error) {
+    if (error instanceof Error && error.message === 'AbortError') {
+      console.log('Anthropic completion was cancelled, saving partial content')
+      // Don't re-throw, we want to save the partial content
+    } else {
+      throw error
+    }
+  }
+  
+  if (props.onToolsCall && Object.keys(finalToolCalls).length > 0) {
+    props.onToolsCall({
+      tools: finalToolCalls,
     })
-    .done()
+  }
+  
   if (props?.onFinalMessage) {
     await props?.onFinalMessage({
       message: {

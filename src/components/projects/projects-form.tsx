@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ProjectFormSchema, projectFormSchema } from '@/lib/zod/project-schema'
+import { useEffect } from 'react'
 
 interface ProjectsFormProps {
   onSubmit: (data: ProjectFormSchema) => void
@@ -34,6 +35,20 @@ export function ProjectsForm({
       systemPrompt: '',
     },
   })
+
+  // Reset form when formData changes (for edit mode)
+  useEffect(() => {
+    if (formData) {
+      form.reset(formData)
+    } else {
+      // Reset to empty values for create mode
+      form.reset({
+        name: '',
+        description: '',
+        systemPrompt: '',
+      })
+    }
+  }, [formData, form])
 
   return (
     <Form {...form}>

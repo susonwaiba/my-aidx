@@ -6,6 +6,7 @@ import { chatsRoute } from '@/api/routes/chats/chats-route'
 import { chatsForkRoute } from '@/api/routes/chats/chats-fork-route'
 import { promptsRoute } from '@/api/routes/prompts/prompts-route'
 import { projectsRoute } from '@/api/routes/projects/projects-route'
+import { messagesRoute } from '@/api/routes/messages/messages-route'
 
 export const apiRoutes = {
   '/api/login': loginRoute,
@@ -17,6 +18,7 @@ export const apiRoutes = {
   '/api/chats/:chatId/forks': chatsForkRoute,
   '/api/prompts': promptsRoute,
   '/api/projects': projectsRoute,
+  '/api/messages': messagesRoute,
   '/api/hello': {
     async GET(req: Request) {
       return Response.json({

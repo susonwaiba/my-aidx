@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { ProjectsList } from '@/components/projects/projects-list'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
 import { requestGet, requestPost, requestPut, requestDelete } from '@/lib/requestHelper'
+import { useChatContext, CHAT_STATE_ACTION } from '@/components/chat-provider/chat-provider'
+import { useSearchParams } from 'react-router'
 
 interface Project {
   id: string
@@ -14,9 +16,18 @@ interface Project {
 
 export function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([])
-  const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(undefined)
   const [isPending, setIsPending] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const { state, dispatch } = useChatContext()
+  const selectedProjectId = state.currentProjectId
+  const [searchParams] = useSearchParams()
+  const editProjectId = searchParams.get('edit')
+
+  console.log('ProjectsPage - Debug info:', {
+    selectedProjectId,
+    editProjectId,
+    projectsCount: projects.length
+  })
 
   // Fetch projects on component mount
   useEffect(() => {
@@ -81,7 +92,7 @@ export function ProjectsPage() {
       if (response) {
         setProjects(prev => prev.filter(project => project.id !== id))
         if (selectedProjectId === id) {
-          setSelectedProjectId(undefined)
+          dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID, payload: undefined })
         }
       }
     } catch (error) {
@@ -92,8 +103,7 @@ export function ProjectsPage() {
   }
 
   const handleSelectProject = (projectId: string | null) => {
-    setSelectedProjectId(projectId || undefined)
-    // TODO: Update global state or context with selected project
+    dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID, payload: projectId || undefined })
     console.log('Selected project:', projectId)
   }
 
@@ -117,6 +127,7 @@ export function ProjectsPage() {
         onDelete={handleDeleteProject}
         onSelectProject={handleSelectProject}
         isPending={isPending}
+        editProjectId={editProjectId}
       />
     </div>
   )

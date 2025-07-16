@@ -90,7 +90,7 @@ export function ChatLayout() {
         selectedMode: undefined,
         selectedTools: [],
         currentChatId: chatId ?? undefined,
-        currentProjectId: params.projectId ?? undefined,
+        // Don't set currentProjectId here - let the provider load from session storage
       }}
     >
       <ChatLayoutContent />

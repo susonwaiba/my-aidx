@@ -57,6 +57,7 @@ model Project {
   Chat           Chat[]
   Message        Message[]
   CoderWorkspace CoderWorkspace[]
+  DockerContainer DockerContainer[]
 }
 
 model Chat {
@@ -181,4 +182,21 @@ model Prompt {
   content   String
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
+  deletedAt DateTime?
+}
+
+model DockerContainer {
+  id          String   @id @default(uuid())
+  Project     Project  @relation(fields: [projectId], references: [id])
+  projectId   String
+  name        String
+  image       String
+  status      String   @default("stopped")
+  port        Int?
+  environment String?  // JSON string for environment variables
+  volumes     String?  // JSON string for volume mounts
+  command     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+  deletedAt   DateTime?
 }

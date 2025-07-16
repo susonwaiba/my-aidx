@@ -57,47 +57,61 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     number,
     ChatCompletionChunk.Choice.Delta.ToolCall
   > = {}
-  for await (const part of completion) {
-    if (props.debug && Number(props.debug) >= 2) {
-      console.log('completion -> part:', JSON.stringify(part))
-    }
-    const text = part.choices[0]?.delta?.content || ''
-    if (text) {
-      finalText += text
-      if (props?.onMessage) {
-        props?.onMessage({
-          message: {
-            role: 'assistant',
-            content: text,
-          },
-        })
+  
+  try {
+    for await (const part of completion) {
+      if (props.debug && Number(props.debug) >= 2) {
+        console.log('completion -> part:', JSON.stringify(part))
       }
-    }
-    const toolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> =
-      part.choices[0]?.delta?.tool_calls || []
-    for (const toolCall of toolCalls) {
-      const { index } = toolCall
+      const text = part.choices[0]?.delta?.content || ''
+      if (text) {
+        finalText += text
+        if (props?.onMessage) {
+          props?.onMessage({
+            message: {
+              role: 'assistant',
+              content: text,
+            },
+          })
+        }
+      }
+      const toolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> =
+        part.choices[0]?.delta?.tool_calls || []
+      for (const toolCall of toolCalls) {
+        const { index } = toolCall
+        if (index === undefined) continue
 
-      if (!finalToolCalls[index]) {
-        finalToolCalls[index] = toolCall
-      }
+        if (!finalToolCalls[index]) {
+          finalToolCalls[index] = toolCall
+        }
 
-      if (!finalToolCalls[index]?.function) {
-        finalToolCalls[index]['function'] = {}
+        if (!finalToolCalls[index]?.function) {
+          finalToolCalls[index!]['function'] = {}
+        }
+        if (!finalToolCalls[index]?.function?.arguments) {
+          finalToolCalls[index!]['function']['arguments'] =
+            toolCall?.function?.arguments
+        } else if (
+          toolCall?.function?.arguments &&
+          finalToolCalls[index]?.function?.arguments !==
+            toolCall?.function?.arguments
+        ) {
+          if (finalToolCalls[index]?.function?.arguments) {
+            finalToolCalls[index!]!.function!.arguments +=
+              toolCall?.function?.arguments
+          }
+        }
       }
-      if (!finalToolCalls[index]?.function?.arguments) {
-        finalToolCalls[index]['function']['arguments'] =
-          toolCall?.function?.arguments
-      } else if (
-        toolCall?.function?.arguments &&
-        finalToolCalls[index].function.arguments !==
-          toolCall?.function?.arguments
-      ) {
-        finalToolCalls[index].function.arguments +=
-          toolCall?.function?.arguments
-      }
+    }
+  } catch (error) {
+    // If the stream was cancelled, we still want to save the partial content
+    if (error instanceof Error && error.name === 'AbortError') {
+      console.log('OpenAI completion was cancelled, saving partial content')
+    } else {
+      throw error
     }
   }
+  
   if (props.onToolsCall && Object.keys(finalToolCalls).length > 0) {
     props.onToolsCall({
       tools: Object.values(finalToolCalls),

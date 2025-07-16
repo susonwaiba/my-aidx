@@ -23,6 +23,7 @@ export type CreateCompletionProps = {
   onToolsCall?: (props: {
     tools: Array<ChatCompletionChunk.Choice.Delta.ToolCall>
   }) => Promise<void>
+  abortSignal?: AbortSignal
 }
 
 export const createCompletion = async (props: CreateCompletionProps) => {

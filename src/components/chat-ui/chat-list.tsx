@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MessageItem } from './message-item'
 
 export function ChatList() {
-  const { state, handleRegenerate, handleFork } = useChatContext()
+  const { state, handleRegenerate, handleFork, handleDelete } = useChatContext()
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [showLoading, setShowLoading] = useState(false)
 
@@ -130,6 +130,7 @@ export function ChatList() {
                 onCopy={copyToClipboard}
                 onRegenerate={handleRegenerate}
                 onFork={handleFork}
+                onDelete={handleDelete}
               />
             )
           })

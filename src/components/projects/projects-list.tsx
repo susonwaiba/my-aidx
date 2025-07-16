@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Edit, Trash2, Plus, Check } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +39,7 @@ interface ProjectsListProps {
   onCreate: (data: ProjectFormSchema) => void
   onSelectProject: (projectId: string | null) => void
   isPending?: boolean
+  editProjectId?: string | null
 }
 
 export function ProjectsList({
@@ -49,10 +50,28 @@ export function ProjectsList({
   onCreate,
   onSelectProject,
   isPending = false,
+  editProjectId,
 }: ProjectsListProps) {
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
+
+  // Auto-open edit modal when editProjectId is provided
+  useEffect(() => {
+    console.log('ProjectsList - Auto-edit effect:', {
+      editProjectId,
+      projectsCount: projects.length,
+      projects: projects.map(p => ({ id: p.id, name: p.name }))
+    })
+    
+    if (editProjectId && projects.length > 0) {
+      const projectToEdit = projects.find(project => project.id === editProjectId)
+      console.log('ProjectsList - Found project to edit:', projectToEdit)
+      if (projectToEdit) {
+        setEditingProject(projectToEdit)
+      }
+    }
+  }, [editProjectId, projects])
 
   const handleEdit = (data: ProjectFormSchema) => {
     if (editingProject) {

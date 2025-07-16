@@ -75,6 +75,7 @@ export const CHAT_STATE_ACTION = {
   SET_SIDEBAR_CHATS: 'SET_SIDEBAR_CHATS',
   SET_SIDEBAR_LOADING: 'SET_SIDEBAR_LOADING',
   REMOVE_MESSAGES_AFTER: 'REMOVE_MESSAGES_AFTER',
+  REMOVE_MESSAGE: 'REMOVE_MESSAGE',
   SET_AVAILABLE_FORKS: 'SET_AVAILABLE_FORKS',
   SET_CURRENT_FORK_ID: 'SET_CURRENT_FORK_ID',
   SET_SHOW_FORK_SELECTOR: 'SET_SHOW_FORK_SELECTOR',
@@ -174,6 +175,11 @@ export type ChatStateActionRemoveMessagesAfter = {
   payload: string
 }
 
+export type ChatStateActionRemoveMessage = {
+  type: typeof CHAT_STATE_ACTION.REMOVE_MESSAGE
+  payload: string
+}
+
 export type ChatStateActionSetAvailableForks = {
   type: typeof CHAT_STATE_ACTION.SET_AVAILABLE_FORKS
   payload: Chat[]
@@ -209,6 +215,7 @@ export type ChatStateAction =
   | ChatStateActionSetSidebarChats
   | ChatStateActionSetSidebarLoading
   | ChatStateActionRemoveMessagesAfter
+  | ChatStateActionRemoveMessage
   | ChatStateActionSetAvailableForks
   | ChatStateActionSetCurrentForkId
   | ChatStateActionSetShowForkSelector
@@ -359,6 +366,16 @@ const chatStateReducer = (
         messages: state.messages.slice(0, messageIndex + 1),
       }
     }
+    case CHAT_STATE_ACTION.REMOVE_MESSAGE: {
+      if (!state.messages) return state
+      const messageIndex = state.messages.findIndex(msg => msg.id === action.payload)
+      if (messageIndex === -1) return state
+
+      return {
+        ...state,
+        messages: state.messages.filter(msg => msg.id !== action.payload),
+      }
+    }
     case CHAT_STATE_ACTION.SET_AVAILABLE_FORKS: {
       return {
         ...state,
@@ -396,9 +413,11 @@ export type ChatContextValue = {
   fetchChatMessages: (chatId: string) => Promise<void>
   handleRegenerate: (messageId: string) => Promise<void>
   handleFork: (messageId: string) => Promise<void>
+  handleDelete: (messageId: string) => Promise<void>
   fetchAvailableForks: (chatId: string) => Promise<void>
   switchToFork: (forkId: string) => Promise<void>
   toggleForkSelector: () => void
+  handleStopGeneration: () => void
 }
 
 export const ChatContextWithActions = createContext<ChatContextValue>({
@@ -409,9 +428,11 @@ export const ChatContextWithActions = createContext<ChatContextValue>({
   fetchChatMessages: async () => { },
   handleRegenerate: async () => { },
   handleFork: async () => { },
+  handleDelete: async () => { },
   fetchAvailableForks: async () => { },
   switchToFork: async () => { },
   toggleForkSelector: () => { },
+  handleStopGeneration: () => { },
 })
 
 export type ChatStateProviderProps = {
@@ -423,18 +444,41 @@ export function ChatStateProvider({
   initialState,
   children,
 }: ChatStateProviderProps) {
+  // Load selected project from session storage on mount
+  const savedProjectId = sessionStorage.getItem('selectedProjectId')
+  const initialProjectId = savedProjectId || initialState?.currentProjectId
+
+  console.log('ChatStateProvider - Loading from session storage:', {
+    savedProjectId,
+    initialStateProjectId: initialState?.currentProjectId,
+    initialProjectId
+  })
+
   const [state, dispatch] = useReducer(chatStateReducer, {
     ...initialChatState,
     ...initialState,
+    currentProjectId: initialProjectId,
   })
   const navigate = useNavigate()
   const messagesRef = useRef<Message[] | undefined>(state.messages)
+  const currentSessionIdRef = useRef<string | null>(null)
 
-  const fetchChats = useCallback(async () => {
-    console.log('fetching chats---------------------------------->')
+  // Save selected project to session storage when it changes
+  useEffect(() => {
+    console.log('ChatStateProvider - Saving to session storage:', state.currentProjectId)
+    if (state.currentProjectId) {
+      sessionStorage.setItem('selectedProjectId', state.currentProjectId)
+    } else {
+      sessionStorage.removeItem('selectedProjectId')
+    }
+  }, [state.currentProjectId])
+
+  const fetchChats = useCallback(async (projectId?: string) => {
+    console.log('fetching chats---------------------------------->', { projectId })
     try {
       dispatch({ type: CHAT_STATE_ACTION.SET_SIDEBAR_LOADING, payload: true })
-      const response = await requestGet({ path: '/chats' })
+      const params = projectId ? { projectId } : undefined
+      const response = await requestGet({ path: '/chats', params })
       console.log('chats response---------------------------------->', response)
       if (response && Array.isArray(response)) {
         dispatch({
@@ -499,8 +543,8 @@ export function ChatStateProvider({
   }, [])
 
   const refreshSidebarChats = useCallback(async () => {
-    await fetchChats()
-  }, [fetchChats])
+    await fetchChats(state.currentProjectId)
+  }, [fetchChats, state.currentProjectId])
 
   const handleUserSubmit = useCallback(
     async (input: string) => {
@@ -547,6 +591,12 @@ export function ChatStateProvider({
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`)
+        }
+
+        // Get session ID from response headers
+        const sessionId = response.headers.get('X-Session-ID')
+        if (sessionId) {
+          currentSessionIdRef.current = sessionId
         }
 
         const reader = response.body?.getReader()
@@ -677,6 +727,9 @@ export function ChatStateProvider({
       } catch (error) {
         console.error('Error submitting chat:', error)
         dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+      } finally {
+        // Clean up session ID
+        currentSessionIdRef.current = null
       }
     },
     [
@@ -688,6 +741,33 @@ export function ChatStateProvider({
       navigate,
     ]
   )
+
+  const handleStopGeneration = useCallback(async () => {
+    const sessionId = currentSessionIdRef.current
+    if (sessionId) {
+      try {
+        const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+        const url = `${API_BASE_URL}/chats`
+
+        await fetch(url, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ sessionId }),
+        })
+
+        console.log('Generation cancellation request sent')
+      } catch (error) {
+        console.error('Error sending cancellation request:', error)
+      }
+    }
+    
+    // Reset loading state immediately
+    dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+    currentSessionIdRef.current = null
+  }, [])
 
   // Update messages ref when state.messages changes
   useEffect(() => {
@@ -704,8 +784,8 @@ export function ChatStateProvider({
   }, [initialState])
 
   useEffect(() => {
-    fetchChats()
-  }, [fetchChats])
+    fetchChats(state.currentProjectId)
+  }, [fetchChats, state.currentProjectId])
 
   const handleRegenerate = useCallback(async (messageId: string) => {
     if (!state.messages) return
@@ -779,6 +859,38 @@ export function ChatStateProvider({
     }
   }, [state.messages, state.currentChatId, state.currentProjectId, navigate, refreshSidebarChats])
 
+  const handleDelete = useCallback(async (messageId: string) => {
+    if (!state.messages) return
+
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+      const url = `${API_BASE_URL}/messages?messageId=${messageId}`
+
+      const response = await fetch(url, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      // Remove the message from the local state
+      dispatch({
+        type: CHAT_STATE_ACTION.REMOVE_MESSAGE,
+        payload: messageId,
+      })
+
+      // Refresh sidebar chats to update any chat metadata
+      refreshSidebarChats()
+    } catch (error) {
+      console.error('Error deleting message:', error)
+    }
+  }, [state.messages, dispatch, refreshSidebarChats])
+
   const fetchAvailableForks = useCallback(async (chatId: string) => {
     try {
       const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
@@ -829,9 +941,11 @@ export function ChatStateProvider({
     fetchChatMessages,
     handleRegenerate,
     handleFork,
+    handleDelete,
     fetchAvailableForks,
     switchToFork,
     toggleForkSelector,
+    handleStopGeneration,
   }
 
   return (
