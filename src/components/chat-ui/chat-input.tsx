@@ -59,7 +59,7 @@ export function ChatInput({
 
   return (
     <div
-      className={`fixed bottom-0 z-10 px-4 ${sidebarState === 'expanded' && !isMobile ? 'right-0 ml-(--sidebar-width)' : 'left-0 ml-0'} transition-all duration-300`}
+      className={`fixed bottom-0 z-10 px-4 ${sidebarState === 'expanded' && !isMobile ? 'right-0 ml-(--sidebar-width)' : 'left-0 ml-0'} transition-all duration-300 print:hidden`}
       style={{
         width:
           sidebarState === 'expanded' && !isMobile

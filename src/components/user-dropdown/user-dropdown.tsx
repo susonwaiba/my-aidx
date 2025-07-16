@@ -2,7 +2,6 @@ import {
   ExternalLinkIcon,
   HelpCircleIcon,
   LogOutIcon,
-  SettingsIcon,
   SquareChevronRightIcon,
   UserCircleIcon,
 } from 'lucide-react'
@@ -41,16 +40,10 @@ export function UserDropdown() {
           </div>
         </DropdownMenuLabel>
         <Separator className="my-2" />
-        <Link to="/profile">
+        <Link to="/account/profile">
           <DropdownMenuItem>
             <UserCircleIcon className="w-4 h-4" />
-            <span>Profile</span>
-          </DropdownMenuItem>
-        </Link>
-        <Link to="/settings">
-          <DropdownMenuItem>
-            <SettingsIcon className="w-4 h-4" />
-            <span>Settings</span>
+            <span>Account</span>
           </DropdownMenuItem>
         </Link>
         <Link to="/keyboard-shortcuts">

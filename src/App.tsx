@@ -8,7 +8,7 @@ import { ChatLayout } from '@/components/chat-layout/chat-layout'
 import { ThemeProvider } from '@/components/theme-provider/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { GuestLayout } from '@/components/guest-layout/guest-layout'
-import { ProfilePage } from '@/pages/profile-page/profile-page'
+import { AccountPage } from '@/pages/account-page/account-page'
 
 export function App() {
   return (
@@ -16,7 +16,8 @@ export function App() {
       <Routes>
         <Route element={<ChatLayout />}>
           <Route index element={<ChatPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/account/:tab" element={<AccountPage />} />
           <Route path="/search" element={<ChatPage />} />
           <Route path="/projects" element={<ChatPage />} />
           <Route path="/c/new" element={<ChatPage />} />
