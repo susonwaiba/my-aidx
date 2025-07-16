@@ -27,7 +27,7 @@ export type TerminalArgs = {
   command: string
   cwd?: string
   user?: string
-  projectId?: number
+  projectId?: string
 }
 
 export const terminal = async ({

@@ -13,6 +13,7 @@ import {
 } from '@/api/lib/llm/prompts/system-prompts'
 import { getCurrentUser } from '@/api/lib/auth'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
+import { setupDockerContainerForProject } from '@/api/lib/docker'
 
 // Store active generation sessions for cancellation
 const activeGenerations = new Map<string, AbortController>()
@@ -147,6 +148,9 @@ export const chatsRoute = {
                       chatId: chat!.id,
                       deletedAt: null,
                     },
+                    orderBy: {
+                      createdAt: 'asc',
+                    },
                   })) || []
                 const formattedMessages: ChatCompletionMessageParam[] =
                   mapMessagesChatCompletion(messages)
@@ -172,7 +176,8 @@ export const chatsRoute = {
                     systemPrompt: systemPrompt,
                     messages: formattedMessages,
                     projectId: chat!.projectId ?? undefined,
-                    debug: 2,
+                    // debug: 2,
+                    debug: false,
                     tools: chat!.projectId
                       ? await getTools({
                           projectId: chat!.projectId ?? undefined,
@@ -321,6 +326,7 @@ export const chatsRoute = {
               }
 
               controller.enqueue(encoder.encode(`data: {"type": "end"}\n\n`))
+              console.log('End of stream')
             } catch (error) {
               controller.error(error)
             } finally {
@@ -431,6 +437,16 @@ export const chatsRoute = {
           }
         }
 
+        if (chat.projectId) {
+          setupDockerContainerForProject({
+            projectId: chat.projectId,
+            onMessage: async (message) => {
+              console.log('Setup container message:---------------------------------->', message)
+              return Promise.resolve()
+            },
+          })
+        }
+
         const tools = await getTools({
           projectId: chat.projectId ?? undefined,
         })
@@ -444,6 +460,9 @@ export const chatsRoute = {
             chatId: chat.id,
             userId: currentUser.id,
             deletedAt: null,
+          },
+          orderBy: {
+            createdAt: 'asc',
           },
         })
 

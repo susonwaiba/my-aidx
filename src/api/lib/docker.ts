@@ -4,7 +4,7 @@ import { callFunction } from '@/api/lib/llm/tools'
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' })
 
 export type SetupDockerContainerForProjectProps = {
-  projectId: number
+  projectId: string
   onMessage?: (props: { message: string }) => Promise<void>
 }
 

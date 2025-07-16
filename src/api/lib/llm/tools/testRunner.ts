@@ -23,7 +23,7 @@ export const testRunnerTool: ChatCompletionTool = {
 
 export type TestRunnerArgs = {
   file_path?: string
-  projectId?: number
+  projectId?: string
 }
 
 export const testRunner = async ({

@@ -23,7 +23,7 @@ export const testCoverageRunnerTool: ChatCompletionTool = {
 
 export type TestCoverageRunnerArgs = {
   file_path?: string
-  projectId?: number
+  projectId?: string
 }
 
 export const testCoverageRunner = async ({

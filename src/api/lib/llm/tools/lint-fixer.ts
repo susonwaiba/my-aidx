@@ -24,7 +24,7 @@ export const lintFixerTool: ChatCompletionTool = {
 
 export type LintFixerArgs = {
   file_path?: string
-  projectId?: number
+  projectId?: string
 }
 
 export const lintFixer = async ({

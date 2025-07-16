@@ -2,8 +2,8 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 
 export type GetKnowledgeGraphClientProps = {
-  projectId?: number
-  chatId?: number
+  projectId?: string
+  chatId?: string
 }
 
 export const getKnowledgeGraphClient = async ({

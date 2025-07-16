@@ -14,8 +14,8 @@ import {
 } from '@/api/lib/llm/mcp/language-server'
 
 export type ProjectMcpBlock = {
-  projectId?: number
-  chatId?: number
+  projectId?: string
+  chatId?: string
   mcpClients: Record<string, Client>
   tools: ChatCompletionTool[]
   toolClientMap: Record<string, string>
@@ -45,8 +45,8 @@ const MCP_TOOLS_CONFIG: Record<
 }
 
 export type GetProjectMcpBlockProps = {
-  projectId?: number
-  chatId?: number
+  projectId?: string
+  chatId?: string
   force?: boolean
 }
 
@@ -127,8 +127,8 @@ export const getProjectMcpBlock = async (
 }
 
 export type LoadMcpToolsProps = {
-  projectId?: number
-  chatId?: number
+  projectId?: string
+  chatId?: string
   tools: Array<ChatCompletionTool>
 }
 
@@ -157,7 +157,7 @@ export const loadMcpTools = async ({
 }
 
 export type CallMcpFunctionProps = {
-  projectId: number
+  projectId: string
   name: string
   args: any
 }

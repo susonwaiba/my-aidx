@@ -17,7 +17,7 @@ export const buildProjectTool: ChatCompletionTool = {
 }
 
 export type BuildProjectArgs = {
-  projectId?: number
+  projectId?: string
 }
 
 export const buildProject = async ({

@@ -2,7 +2,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 
 export type GetFileSystemClientProps = {
-  projectId: number
+  projectId: string
 }
 
 export const getFileSystemClient = async ({
