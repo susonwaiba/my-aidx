@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/components/theme-provider/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 import { GuestLayout } from '@/components/guest-layout/guest-layout'
 import { AccountPage } from '@/pages/account-page/account-page'
+import { ProjectsPage } from '@/pages/projects-page/projects-page'
 
 export function App() {
   return (
@@ -19,7 +20,7 @@ export function App() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/account/:tab" element={<AccountPage />} />
           <Route path="/search" element={<ChatPage />} />
-          <Route path="/projects" element={<ChatPage />} />
+          <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/c/new" element={<ChatPage />} />
           <Route path="/c/:id" element={<ChatPage />} />
           <Route path="/p/:pid/c/new" element={<ChatPage />} />
