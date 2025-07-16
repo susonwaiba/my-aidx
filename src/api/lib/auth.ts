@@ -31,7 +31,7 @@ export function getCurrentUser(req: Request): AuthUser {
 
   const cookiePairs = cookies.split(';').map((pair) => pair.trim().split('='))
   const sessionToken = cookiePairs.find(
-    ([name]) => name === 'aidx_session_token'
+    ([name]) => name === `${env.APP_KEY}_session_token`
   )?.[1]
 
   if (!sessionToken) {

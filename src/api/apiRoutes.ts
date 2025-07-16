@@ -3,6 +3,7 @@ import { loginRoute } from '@/api/routes/session/login-route'
 import { profileRoute } from '@/api/routes/session/profile-route'
 import { refreshTokenRoute } from '@/api/routes/session/refresh-token-route'
 import { chatsRoute } from '@/api/routes/chats/chats-route'
+import { chatsForkRoute } from '@/api/routes/chats/chats-fork-route'
 
 export const apiRoutes = {
   '/api/login': loginRoute,
@@ -10,6 +11,8 @@ export const apiRoutes = {
   '/api/logout': logoutRoute,
   '/api/profile': profileRoute,
   '/api/chats': chatsRoute,
+  '/api/chats/fork': chatsForkRoute,
+  '/api/chats/:chatId/forks': chatsForkRoute,
   '/api/hello': {
     async GET(req: Request) {
       return Response.json({

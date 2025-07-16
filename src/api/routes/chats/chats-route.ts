@@ -61,9 +61,9 @@ export const chatsRoute = {
       // Save user message
       const userMessage = await db.message.create({
         data: {
-          userId: chat.userId,
-          projectId: chat.projectId,
-          chatId: chat.id,
+          userId: chat!.userId,
+          projectId: chat!.projectId,
+          chatId: chat!.id,
           content: message,
           role: 'user',
           model: model,
@@ -80,7 +80,7 @@ export const chatsRoute = {
               if (!chatId) {
                 controller.enqueue(
                   encoder.encode(
-                    `data: ${JSON.stringify({ type: 'newChat', chat })}\n\n`
+                    `data: ${JSON.stringify({ type: 'newChat', chat: chat! })}\n\n`
                   )
                 )
               }
@@ -99,9 +99,9 @@ export const chatsRoute = {
               let systemPrompt = systemPromptHelpfulAssistant
 
               // If chat has a projectId, check if the project has a custom systemPrompt
-              if (chat.projectId) {
+              if (chat!.projectId) {
                 const project = await db.project.findUnique({
-                  where: { id: chat.projectId },
+                  where: { id: chat!.projectId },
                 })
                 if (
                   project &&
@@ -120,7 +120,7 @@ export const chatsRoute = {
                 console.log('Current -> loopCounter2:', loopCounter2)
                 // Get chat history to provide context
                 const messages =
-                  (await db.message.findMany({ where: { chatId: chat.id } })) ||
+                  (await db.message.findMany({ where: { chatId: chat!.id } })) ||
                   []
                 const formattedMessages: ChatCompletionMessageParam[] =
                   mapMessagesChatCompletion(messages)
@@ -131,11 +131,11 @@ export const chatsRoute = {
                   model,
                   systemPrompt: systemPrompt,
                   messages: formattedMessages,
-                  projectId: chat.projectId ?? undefined,
+                  projectId: chat!.projectId ?? undefined,
                   debug: 2,
-                  tools: chat.projectId
+                  tools: chat!.projectId
                     ? await getTools({
-                        projectId: chat.projectId ?? undefined,
+                        projectId: chat!.projectId ?? undefined,
                       })
                     : [],
                   onMessage: async ({ message }) => {
@@ -160,9 +160,9 @@ export const chatsRoute = {
                     const assistantTokenUsage = calculateTokenUsage(content)
                     const aiMessage = await db.message.create({
                       data: {
-                        userId: chat.userId,
-                        projectId: chat.projectId,
-                        chatId: chat.id,
+                        userId: chat!.userId,
+                        projectId: chat!.projectId,
+                        chatId: chat!.id,
                         content: content,
                         role: 'assistant',
                         model: model,
@@ -200,7 +200,7 @@ export const chatsRoute = {
                         toolMessage = await callFunction({
                           name: functionName,
                           args: args,
-                          projectId: chat.projectId ?? undefined,
+                          projectId: chat?.projectId ?? undefined,
                         })
                       } catch (error) {
                         const errorMessage =
@@ -218,47 +218,47 @@ export const chatsRoute = {
                         toolMessage
                       )
                       // Save the complete tool message
-                      if (chat) {
-                        const rawResponseJson = JSON.stringify({
-                          toolCall,
-                        })
-                        // Calculate token usage for tool message
-                        const toolTokenUsage = calculateTokenUsage(toolMessage)
-                        await db.message.create({
-                          data: {
-                            userId: chat.userId,
-                            projectId: chat.projectId,
-                            chatId: chat.id,
-                            content: toolMessage,
-                            role: 'tool',
-                            model: model,
-                            tokenUsage: toolTokenUsage,
-                            rawResponseJson: rawResponseJson,
-                          },
-                        })
+                      const rawResponseJson = JSON.stringify({
+                        toolCall,
+                      })
+                      // Calculate token usage for tool message
+                      const toolTokenUsage = calculateTokenUsage(toolMessage)
+                      await db.message.create({
+                        data: {
+                          userId: chat!.userId,
+                          projectId: chat!.projectId,
+                          chatId: chat!.id,
+                          content: toolMessage,
+                          role: 'tool',
+                          model: model,
+                          tokenUsage: toolTokenUsage,
+                          rawResponseJson: rawResponseJson,
+                        },
+                      })
 
-                        // Send the result back to the client
-                        controller.enqueue(
-                          encoder.encode(
-                            `data: ${JSON.stringify({
-                              type: 'message_stream',
-                              message: {
-                                role: 'tool',
-                                content: `${toolMessage}`,
-                                rawResponseJson,
-                              },
-                              tokenUsage: toolTokenUsage,
-                              finish_reason: null,
-                            })}\n\n`
-                          )
+                      // Send the result back to the client
+                      controller.enqueue(
+                        encoder.encode(
+                          `data: ${JSON.stringify({
+                            type: 'message_stream',
+                            message: {
+                              role: 'tool',
+                              content: `${toolMessage}`,
+                              rawResponseJson,
+                            },
+                            tokenUsage: toolTokenUsage,
+                            finish_reason: null,
+                          })}\n\n`
                         )
-                      }
+                      )
+
+                      // Lets 2nd iteration to run
+                      loopCounter++
+                      loopCounter2++
                     }
                   }
-
-                  // Lets 2nd iteration to run
-                  loopCounter++
                 }
+
                 loopCounter--
                 loopCounter2++
               }

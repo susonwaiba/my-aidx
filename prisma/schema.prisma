@@ -67,6 +67,11 @@ model Chat {
   CoderWorkspace   CoderWorkspace? @relation(fields: [coderWorkspaceId], references: [id])
   coderWorkspaceId String?
   title            String
+  // Fork-related fields
+  parentChatId     String?
+  parentChat       Chat?           @relation("ChatFork", fields: [parentChatId], references: [id])
+  forks            Chat[]          @relation("ChatFork")
+  forkMessageId    String?         // The message ID that was forked from
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @default(now()) @updatedAt
   deletedAt        DateTime?

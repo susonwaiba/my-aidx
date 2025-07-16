@@ -28,6 +28,10 @@ export type ChatState = {
   currentProjectId: string | undefined
   sidebarChats: Chat[]
   isSidebarLoading: boolean
+  // Fork-related state
+  availableForks: Chat[]
+  currentForkId: string | undefined
+  showForkSelector: boolean
 }
 
 const initialChatState: ChatState = {
@@ -45,6 +49,10 @@ const initialChatState: ChatState = {
   currentProjectId: undefined,
   sidebarChats: [],
   isSidebarLoading: true,
+  // Fork-related state
+  availableForks: [],
+  currentForkId: undefined,
+  showForkSelector: false,
 }
 
 export const CHAT_STATE_ACTION = {
@@ -67,6 +75,9 @@ export const CHAT_STATE_ACTION = {
   SET_SIDEBAR_CHATS: 'SET_SIDEBAR_CHATS',
   SET_SIDEBAR_LOADING: 'SET_SIDEBAR_LOADING',
   REMOVE_MESSAGES_AFTER: 'REMOVE_MESSAGES_AFTER',
+  SET_AVAILABLE_FORKS: 'SET_AVAILABLE_FORKS',
+  SET_CURRENT_FORK_ID: 'SET_CURRENT_FORK_ID',
+  SET_SHOW_FORK_SELECTOR: 'SET_SHOW_FORK_SELECTOR',
 } as const
 
 export type ChatStateActionSetState = {
@@ -163,6 +174,21 @@ export type ChatStateActionRemoveMessagesAfter = {
   payload: string
 }
 
+export type ChatStateActionSetAvailableForks = {
+  type: typeof CHAT_STATE_ACTION.SET_AVAILABLE_FORKS
+  payload: Chat[]
+}
+
+export type ChatStateActionSetCurrentForkId = {
+  type: typeof CHAT_STATE_ACTION.SET_CURRENT_FORK_ID
+  payload: string | undefined
+}
+
+export type ChatStateActionSetShowForkSelector = {
+  type: typeof CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR
+  payload: boolean
+}
+
 export type ChatStateAction =
   | ChatStateActionSetState
   | ChatStateActionSetMessages
@@ -183,6 +209,9 @@ export type ChatStateAction =
   | ChatStateActionSetSidebarChats
   | ChatStateActionSetSidebarLoading
   | ChatStateActionRemoveMessagesAfter
+  | ChatStateActionSetAvailableForks
+  | ChatStateActionSetCurrentForkId
+  | ChatStateActionSetShowForkSelector
 
 const chatStateReducer = (
   state: ChatState,
@@ -270,9 +299,8 @@ const chatStateReducer = (
         newMessages[lastIndex] = {
           ...lastMessage,
           ...action.payload,
-          content: `${lastMessage?.content ?? ''}${
-            action?.payload?.content ?? ''
-          }`,
+          content: `${lastMessage?.content ?? ''}${action?.payload?.content ?? ''
+            }`,
         }
       } else {
         const secondLastIndex = newMessages.length - 2
@@ -281,9 +309,8 @@ const chatStateReducer = (
           newMessages[secondLastIndex] = {
             ...secondLastMessage,
             ...action.payload,
-            content: `${secondLastMessage?.content ?? ''}${
-              action?.payload?.content ?? ''
-            }`,
+            content: `${secondLastMessage?.content ?? ''}${action?.payload?.content ?? ''
+              }`,
           }
         }
       }
@@ -326,10 +353,28 @@ const chatStateReducer = (
       if (!state.messages) return state
       const messageIndex = state.messages.findIndex(msg => msg.id === action.payload)
       if (messageIndex === -1) return state
-      
+
       return {
         ...state,
         messages: state.messages.slice(0, messageIndex + 1),
+      }
+    }
+    case CHAT_STATE_ACTION.SET_AVAILABLE_FORKS: {
+      return {
+        ...state,
+        availableForks: action.payload,
+      }
+    }
+    case CHAT_STATE_ACTION.SET_CURRENT_FORK_ID: {
+      return {
+        ...state,
+        currentForkId: action.payload,
+      }
+    }
+    case CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR: {
+      return {
+        ...state,
+        showForkSelector: action.payload,
       }
     }
     default: {
@@ -340,7 +385,7 @@ const chatStateReducer = (
 
 export const ChatContext = createContext<ChatState>(initialChatState)
 export const ChatDispatchContext = createContext<Dispatch<ChatStateAction>>(
-  () => {}
+  () => { }
 )
 
 export type ChatContextValue = {
@@ -351,16 +396,22 @@ export type ChatContextValue = {
   fetchChatMessages: (chatId: string) => Promise<void>
   handleRegenerate: (messageId: string) => Promise<void>
   handleFork: (messageId: string) => Promise<void>
+  fetchAvailableForks: (chatId: string) => Promise<void>
+  switchToFork: (forkId: string) => Promise<void>
+  toggleForkSelector: () => void
 }
 
 export const ChatContextWithActions = createContext<ChatContextValue>({
   state: initialChatState,
-  dispatch: () => {},
-  refreshSidebarChats: async () => {},
-  handleUserSubmit: async () => {},
-  fetchChatMessages: async () => {},
-  handleRegenerate: async () => {},
-  handleFork: async () => {},
+  dispatch: () => { },
+  refreshSidebarChats: async () => { },
+  handleUserSubmit: async () => { },
+  fetchChatMessages: async () => { },
+  handleRegenerate: async () => { },
+  handleFork: async () => { },
+  fetchAvailableForks: async () => { },
+  switchToFork: async () => { },
+  toggleForkSelector: () => { },
 })
 
 export type ChatStateProviderProps = {
@@ -426,6 +477,13 @@ export function ChatStateProvider({
           type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
           payload: chatId,
         })
+
+        // Update current fork ID
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID,
+          payload: chatId
+        })
+
         if (response.projectId) {
           dispatch({
             type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
@@ -585,7 +643,7 @@ export function ChatStateProvider({
                       // and either append a new one or update the last one
                       const currentMessages = messagesRef.current || []
                       const lastMessage = currentMessages[currentMessages.length - 1]
-                      
+
                       // If the last message is of the same role, update it
                       if (lastMessage && lastMessage.role === streamingMessage.role) {
                         dispatch({
@@ -657,7 +715,7 @@ export function ChatStateProvider({
     if (messageIndex === -1) return
 
     const message = state.messages[messageIndex]
-    
+
     // Only regenerate assistant and tool messages
     if (message.role !== 'assistant' && message.role !== 'tool') return
 
@@ -670,7 +728,7 @@ export function ChatStateProvider({
     if (userMessageIndex === -1) return
 
     const userMessage = state.messages[userMessageIndex]
-    
+
     // Remove messages after the user message (including the AI response we want to regenerate)
     dispatch({
       type: CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER,
@@ -682,17 +740,86 @@ export function ChatStateProvider({
   }, [state.messages, handleUserSubmit, dispatch])
 
   const handleFork = useCallback(async (messageId: string) => {
-    if (!state.messages) return
+    if (!state.messages || !state.currentChatId) return
 
     // Find the message to fork from
     const messageIndex = state.messages.findIndex(msg => msg.id === messageId)
     if (messageIndex === -1) return
 
-    // Create a new chat by submitting a dummy message (this will create a new chat)
-    // The user can then continue the conversation from this point
-    const dummyMessage = "Forked conversation"
-    await handleUserSubmit(dummyMessage)
-  }, [state.messages, handleUserSubmit])
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+      const url = `${API_BASE_URL}/chats/fork`
+
+      const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          chatId: state.currentChatId,
+          messageId: messageId,
+          projectId: state.currentProjectId,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      const forkedChat = await response.json()
+
+      // Navigate to the new forked chat
+      navigate(`/c/${forkedChat.id}`)
+
+      // Refresh sidebar chats to include the new fork
+      refreshSidebarChats()
+    } catch (error) {
+      console.error('Error creating fork:', error)
+    }
+  }, [state.messages, state.currentChatId, state.currentProjectId, navigate, refreshSidebarChats])
+
+  const fetchAvailableForks = useCallback(async (chatId: string) => {
+    try {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+      const url = `${API_BASE_URL}/chats/${chatId}/forks`
+
+      const response = await fetch(url, {
+        method: 'GET',
+        credentials: 'include',
+      })
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+
+      const forks = await response.json()
+      dispatch({ type: CHAT_STATE_ACTION.SET_AVAILABLE_FORKS, payload: forks })
+    } catch (error) {
+      console.error('Error fetching forks:', error)
+    }
+  }, [dispatch])
+
+  const switchToFork = useCallback(async (forkId: string) => {
+    try {
+      navigate(`/c/${forkId}`)
+
+      // Update current fork ID
+      dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID, payload: forkId })
+
+      // Hide fork selector
+      dispatch({ type: CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR, payload: false })
+    } catch (error) {
+      console.error('Error switching to fork:', error)
+    }
+  }, [dispatch, navigate])
+
+  const toggleForkSelector = useCallback(() => {
+    dispatch({
+      type: CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR,
+      payload: !state.showForkSelector
+    })
+  }, [state.showForkSelector, dispatch])
 
   const contextValue: ChatContextValue = {
     state,
@@ -702,6 +829,9 @@ export function ChatStateProvider({
     fetchChatMessages,
     handleRegenerate,
     handleFork,
+    fetchAvailableForks,
+    switchToFork,
+    toggleForkSelector,
   }
 
   return (

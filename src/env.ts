@@ -8,6 +8,7 @@ export const env = createEnv({
    */
   server: {
     NODE_ENV: z.enum(['development', 'production']).default('development'),
+    PORT: z.string().default("3000"),
     DATABASE_URL: z.string().min(1),
     APP_KEY: z.string().min(1),
     APP_SECRET: z.string().min(1),
@@ -40,6 +41,7 @@ export const env = createEnv({
    */
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
+    PORT: process.env.PORT,
     DATABASE_URL: process.env.DATABASE_URL,
     APP_SECRET: process.env.APP_SECRET,
     APP_KEY: process.env.APP_KEY,

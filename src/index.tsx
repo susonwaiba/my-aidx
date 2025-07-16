@@ -43,6 +43,7 @@ const server = serve({
   },
 
   development: env.NODE_ENV !== 'production',
+  port: env.PORT ?? '3000',
 })
 
 console.log(`🚀 Server running at ${server.url}`)

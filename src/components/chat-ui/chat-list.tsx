@@ -85,11 +85,12 @@ export function ChatList() {
     return (
       <div className="flex-1 flex items-center justify-center min-h-[400px]">
         <div className="text-center text-muted-foreground max-w-md mx-auto px-4">
-          <div className="text-2xl font-semibold mb-3">Welcome to AIDX</div>
+          <div className="text-2xl font-semibold mb-3">Welcome to AI-DX</div>
           <div className="text-sm leading-relaxed">
-            Start a conversation by typing a message below. I'm here to help you
-            with any questions, coding tasks, or general assistance you might
-            need.
+            Start a conversation by typing a message below.
+          </div>
+          <div className="text-sm leading-relaxed">
+            I'm here to help you with any questions, coding tasks, or general assistance you might need.
           </div>
         </div>
       </div>

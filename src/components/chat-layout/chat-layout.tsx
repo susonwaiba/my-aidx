@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/sidebar'
 import { ChatStateProvider, useChatContext } from '@/components/chat-provider/chat-provider'
 import { Button } from '@/components/ui/button'
-import { PenBoxIcon, SearchIcon, ShareIcon } from 'lucide-react'
+import { PenBoxIcon, SearchIcon, ShareIcon, GitBranch } from 'lucide-react'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { UserDropdown } from '@/components/user-dropdown/user-dropdown'
 import { useAuth } from '@/auth-provider'
@@ -23,7 +23,7 @@ export type ChatLayoutProps = {
 function ChatLayoutContent() {
   const params = useParams()
   const [searchParams] = useSearchParams()
-  const { state, fetchChatMessages } = useChatContext()
+  const { state, fetchChatMessages, toggleForkSelector } = useChatContext()
 
   // Get chatId from either route params or search params
   const chatId = params.id || searchParams.get('chatId')
@@ -44,6 +44,18 @@ function ChatLayoutContent() {
             <RenderSidebarTrigger />
           </div>
           <div className="flex items-center gap-1">
+            {/* Show fork button if we have forks or are in a forked chat */}
+            {(state.availableForks.length > 0 || state.currentChat?.parentChatId) && (
+              <Button 
+                type="button" 
+                variant="ghost" 
+                size="icon" 
+                title="View forks"
+                onClick={toggleForkSelector}
+              >
+                <GitBranch className="w-4 h-4" />
+              </Button>
+            )}
             <Link to="/share">
               <Button type="button" variant="ghost" size="icon" title="Share">
                 <ShareIcon className="w-4 h-4" />

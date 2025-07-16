@@ -112,7 +112,7 @@ export function MessageItem({
           animationDelay: `${index * 50}ms`,
         }}
       >
-        <div className="group max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700">
+        <div className="group rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-200 dark:border-gray-700">
           {renderMessageContent()}
           <div className="flex items-center justify-between mt-2 gap-2">
             <div className="text-xs text-gray-600 dark:text-gray-400">
@@ -133,7 +133,7 @@ export function MessageItem({
           animationDelay: `${index * 50}ms`,
         }}
       >
-        <div className="group">
+        <div className="group max-w-full">
           <div className="text-foreground">
             {renderMessageContent()}
           </div>
@@ -164,7 +164,7 @@ export function MessageItem({
               </span>
             </div>
             <div className="flex-1">
-              <div className="text-foreground">
+              <div className="text-foreground max-w-full">
                 {renderMessageContent()}
               </div>
               <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
