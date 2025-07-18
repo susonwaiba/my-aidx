@@ -1,5 +1,5 @@
 import { ReactElement, useEffect } from 'react'
-import { Link, Navigate, Outlet, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, Outlet, useParams } from '@tanstack/react-router'
 import { ChatSidebar } from '@/components/chat-sidebar/chat-sidebar'
 import { ThemeToggle } from '@/components/theme-provider/theme-toggle'
 import {
@@ -7,7 +7,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { ChatStateProvider, useChatContext } from '@/components/chat-provider/chat-provider'
+import { ChatStateProvider, useChatContext, CHAT_STATE_ACTION } from '@/components/chat-provider/chat-provider'
 import { Button } from '@/components/ui/button'
 import { PenBoxIcon, SearchIcon, ShareIcon, GitBranch } from 'lucide-react'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
@@ -21,19 +21,13 @@ export type ChatLayoutProps = {
 }
 
 function ChatLayoutContent() {
-  const params = useParams()
-  const [searchParams] = useSearchParams()
-  const { state, fetchChatMessages, toggleForkSelector } = useChatContext()
+  const { id: chatId } = useParams({ strict: false })
+  const { state, toggleForkSelector, dispatch } = useChatContext()
 
-  // Get chatId from either route params or search params
-  const chatId = params.id || searchParams.get('chatId')
-
-  // Load messages when chatId changes
+  // Update currentChatId when route parameter changes
   useEffect(() => {
-    if (chatId && chatId !== state.currentChatId) {
-      fetchChatMessages(chatId)
-    }
-  }, [chatId, state.currentChatId, fetchChatMessages])
+    dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID, payload: chatId ?? undefined })
+  }, [chatId, dispatch])
 
   return (
     <SidebarProvider>
@@ -46,10 +40,10 @@ function ChatLayoutContent() {
           <div className="flex items-center gap-1">
             {/* Show fork button if we have forks or are in a forked chat */}
             {(state.availableForks.length > 0 || state.currentChat?.parentChatId) && (
-              <Button 
-                type="button" 
-                variant="ghost" 
-                size="icon" 
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
                 title="View forks"
                 onClick={toggleForkSelector}
               >
@@ -73,15 +67,11 @@ function ChatLayoutContent() {
 
 export function ChatLayout() {
   const { isAuthenticated, isPending } = useAuth()
-  const params = useParams()
-  const [searchParams] = useSearchParams()
+  const { id: chatId } = useParams({ strict: false })
 
   if (!isAuthenticated && !isPending) {
     return <Navigate to="/login" replace />
   }
-
-  // Get chatId from either route params or search params
-  const chatId = params.id || searchParams.get('chatId')
 
   return (
     <ChatStateProvider

@@ -56,14 +56,13 @@ export const chatsRoute = {
             projectId: projectId ? projectId : null,
           },
         })
-        // await notifyClientToUpdateChats(Number(session.user.id), chat.projectId)
       }
 
       // Calculate token usage for user message
       const userTokenUsage = calculateTokenUsage(message)
 
       // Save user message
-      const userMessage = await db.message.create({
+      await db.message.create({
         data: {
           userId: chat!.userId,
           projectId: chat!.projectId,
@@ -81,271 +80,191 @@ export const chatsRoute = {
       activeGenerations.set(sessionId, abortController)
 
       try {
-        const stream = new ReadableStream({
-          async start(controller) {
-            const encoder = new TextEncoder()
-            let isCancelled = false
+        // Default system prompt if none is specified in the project
+        let systemPrompt = systemPromptHelpfulAssistant
 
-            // Check for explicit cancellation
-            const checkCancellation = () => {
-              if (abortController.signal.aborted) {
-                isCancelled = true
-                return true
-              }
-              return false
+        // If chat has a projectId, check if the project has a custom systemPrompt
+        if (chat!.projectId) {
+          const project = await db.project.findUnique({
+            where: { id: chat!.projectId },
+          })
+          if (
+            project &&
+            project.systemPrompt &&
+            project.systemPrompt.trim() !== ''
+          ) {
+            systemPrompt = project.systemPrompt
+          } else {
+            systemPrompt = systemPromptCodingAgent
+          }
+        }
+
+        let loopCounter = 1
+        let loopCounter2 = 1
+        while (loopCounter > 0) {
+          if (abortController.signal.aborted) {
+            console.log('Generation cancelled')
+            return new Response(JSON.stringify({ message: 'Generation cancelled' }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+
+          console.log('Current -> loopCounter2:', loopCounter2)
+          // Get chat history to provide context
+          const messages =
+            (await db.message.findMany({
+              where: {
+                chatId: chat!.id,
+                deletedAt: null,
+              },
+              orderBy: {
+                createdAt: 'asc',
+              },
+            })) || []
+          const formattedMessages: ChatCompletionMessageParam[] =
+            mapMessagesChatCompletion(messages)
+
+          let finalToolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> =
+            []
+
+          // Create an AbortController for the completion
+          const completionAbortController = new AbortController()
+
+          // Check for cancellation periodically during completion
+          const checkCompletionCancellation = () => {
+            if (abortController.signal.aborted) {
+              completionAbortController.abort()
+              return true
             }
+            return false
+          }
 
-            try {
-              if (!chatId) {
-                if (checkCancellation()) return
-                controller.enqueue(
-                  encoder.encode(
-                    `data: ${JSON.stringify({ type: 'newChat', chat: chat! })}\n\n`
-                  )
-                )
-              }
-              if (userMessage) {
-                if (checkCancellation()) return
-                controller.enqueue(
-                  encoder.encode(
-                    `data: ${JSON.stringify({
-                      type: 'message',
-                      message: { ...userMessage, content: undefined },
-                    })}\n\n`
-                  )
-                )
-              }
-
-              // Default system prompt if none is specified in the project
-              let systemPrompt = systemPromptHelpfulAssistant
-
-              // If chat has a projectId, check if the project has a custom systemPrompt
-              if (chat!.projectId) {
-                const project = await db.project.findUnique({
-                  where: { id: chat!.projectId },
-                })
-                if (
-                  project &&
-                  project.systemPrompt &&
-                  project.systemPrompt.trim() !== ''
-                ) {
-                  systemPrompt = project.systemPrompt
-                } else {
-                  systemPrompt = systemPromptCodingAgent
-                }
-              }
-
-              let loopCounter = 1
-              let loopCounter2 = 1
-              while (loopCounter > 0 && !isCancelled) {
-                if (checkCancellation()) break
-
-                console.log('Current -> loopCounter2:', loopCounter2)
-                // Get chat history to provide context
-                const messages =
-                  (await db.message.findMany({
-                    where: {
-                      chatId: chat!.id,
-                      deletedAt: null,
-                    },
-                    orderBy: {
-                      createdAt: 'asc',
-                    },
-                  })) || []
-                const formattedMessages: ChatCompletionMessageParam[] =
-                  mapMessagesChatCompletion(messages)
-
-                let finalToolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> =
-                  []
-
-                // Create an AbortController for the completion
-                const completionAbortController = new AbortController()
-
-                // Check for cancellation periodically during completion
-                const checkCompletionCancellation = () => {
-                  if (checkCancellation()) {
-                    completionAbortController.abort()
-                    return true
-                  }
-                  return false
-                }
-
-                try {
-                  await createCompletion({
-                    model,
-                    systemPrompt: systemPrompt,
-                    messages: formattedMessages,
+          try {
+            await createCompletion({
+              model,
+              systemPrompt: systemPrompt,
+              messages: formattedMessages,
+              projectId: chat!.projectId ?? undefined,
+              debug: false,
+              tools: chat!.projectId
+                ? await getTools({
                     projectId: chat!.projectId ?? undefined,
-                    // debug: 2,
-                    debug: false,
-                    tools: chat!.projectId
-                      ? await getTools({
-                          projectId: chat!.projectId ?? undefined,
-                        })
-                      : [],
-                    onMessage: async ({ message }) => {
-                      if (checkCompletionCancellation()) return
-                      console.log('Streaming message to client:', message)
-                      controller.enqueue(
-                        encoder.encode(
-                          `data: ${JSON.stringify({
-                            type: 'message_stream',
-                            message,
-                            finish_reason: null,
-                          })}\n\n`
-                        )
-                      )
-                    },
-                    onToolsCall: async ({ tools }) => {
-                      if (checkCompletionCancellation()) return
-                      finalToolCalls = tools
-                      console.log('Tools called:', tools)
-                    },
-                    onFinalMessage: async ({ message }) => {
-                      let content = message?.content?.toString() ?? ''
-                      if (isCancelled) {
-                        content += '\n\n-- Cancelled by user'
-                      }
-                      // Calculate token usage for assistant message
-                      const assistantTokenUsage = calculateTokenUsage(content)
-                      const aiMessage = await db.message.create({
-                        data: {
-                          userId: chat!.userId,
-                          projectId: chat!.projectId,
-                          chatId: chat!.id,
-                          content: content,
-                          role: 'assistant',
-                          model: model,
-                          tokenUsage: assistantTokenUsage,
-                          rawResponseJson: JSON.stringify(message),
-                        },
-                      })
+                  })
+                : [],
+              onMessage: async ({ message }) => {
+                if (checkCompletionCancellation()) return
+                console.log('Streaming message to client:', message)
+              },
+              onToolsCall: async ({ tools }) => {
+                if (checkCompletionCancellation()) return
+                finalToolCalls = tools
+                console.log('Tools called:', tools)
+              },
+              onFinalMessage: async ({ message }) => {
+                let content = message?.content?.toString() ?? ''
+                if (abortController.signal.aborted) {
+                  content += '\n\n-- Cancelled by user'
+                }
+                // Calculate token usage for assistant message
+                const assistantTokenUsage = calculateTokenUsage(content)
+                await db.message.create({
+                  data: {
+                    userId: chat!.userId,
+                    projectId: chat!.projectId,
+                    chatId: chat!.id,
+                    content: content,
+                    role: 'assistant',
+                    model: model,
+                    tokenUsage: assistantTokenUsage,
+                    rawResponseJson: JSON.stringify(message),
+                  },
+                })
+              },
+              abortSignal: completionAbortController.signal,
+            })
+          } catch (error) {
+            if (error instanceof Error && error.name === 'AbortError') {
+              console.log('Completion was cancelled')
+              return new Response(JSON.stringify({ message: 'Generation cancelled' }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              })
+            }
+            throw error
+          }
 
-                      controller.enqueue(
-                        encoder.encode(
-                          `data: ${JSON.stringify({
-                            type: 'message',
-                            message: { ...aiMessage, content: undefined },
-                          })}\n\n`
-                        )
-                      )
-                    },
-                    abortSignal: completionAbortController.signal,
+          if (finalToolCalls?.length && !abortController.signal.aborted) {
+            for (const callIndex in finalToolCalls) {
+              if (abortController.signal.aborted) break
+
+              const toolCall = finalToolCalls[callIndex]
+              const functionName = toolCall.function?.name
+              // Call the function and get the result
+              if (functionName) {
+                const argJson =
+                  toolCall.function?.arguments &&
+                  toolCall.function?.arguments !== ''
+                    ? toolCall.function?.arguments
+                    : '{}'
+
+                const args = JSON.parse(argJson)
+                let toolMessage = ''
+                try {
+                  toolMessage = await callFunction({
+                    name: functionName,
+                    args: args,
+                    projectId: chat?.projectId ?? undefined,
                   })
                 } catch (error) {
-                  if (error instanceof Error && error.name === 'AbortError') {
-                    console.log('Completion was cancelled')
-                    // Even when cancelled, we should save the partial content
-                    // The completion function should have called onFinalMessage with partial content
-                    return
-                  }
-                  throw error
+                  const errorMessage =
+                    error instanceof Error
+                      ? error.message
+                      : 'Unknown error'
+                  toolMessage += `Error occurred while using tool: ${errorMessage}`
                 }
+                console.log(
+                  'Tool message: ' +
+                    functionName +
+                    ' -> ' +
+                    argJson +
+                    ' ->',
+                  toolMessage
+                )
+                // Save the complete tool message
+                const rawResponseJson = JSON.stringify({
+                  toolCall,
+                })
+                // Calculate token usage for tool message
+                const toolTokenUsage = calculateTokenUsage(toolMessage)
+                await db.message.create({
+                  data: {
+                    userId: chat!.userId,
+                    projectId: chat!.projectId,
+                    chatId: chat!.id,
+                    content: toolMessage,
+                    role: 'tool',
+                    model: model,
+                    tokenUsage: toolTokenUsage,
+                    rawResponseJson: rawResponseJson,
+                  },
+                })
 
-                if (finalToolCalls?.length && !isCancelled) {
-                  for (const callIndex in finalToolCalls) {
-                    if (checkCancellation()) break
-
-                    const toolCall = finalToolCalls[callIndex]
-                    const functionName = toolCall.function?.name
-                    // Call the function and get the result
-                    if (functionName) {
-                      const argJson =
-                        toolCall.function?.arguments &&
-                        toolCall.function?.arguments !== ''
-                          ? toolCall.function?.arguments
-                          : '{}'
-
-                      const args = JSON.parse(argJson)
-                      let toolMessage = ''
-                      try {
-                        toolMessage = await callFunction({
-                          name: functionName,
-                          args: args,
-                          projectId: chat?.projectId ?? undefined,
-                        })
-                      } catch (error) {
-                        const errorMessage =
-                          error instanceof Error
-                            ? error.message
-                            : 'Unknown error'
-                        toolMessage += `Error occurred while using tool: ${errorMessage}`
-                      }
-                      console.log(
-                        'Tool message: ' +
-                          functionName +
-                          ' -> ' +
-                          argJson +
-                          ' ->',
-                        toolMessage
-                      )
-                      // Save the complete tool message
-                      const rawResponseJson = JSON.stringify({
-                        toolCall,
-                      })
-                      // Calculate token usage for tool message
-                      const toolTokenUsage = calculateTokenUsage(toolMessage)
-                      await db.message.create({
-                        data: {
-                          userId: chat!.userId,
-                          projectId: chat!.projectId,
-                          chatId: chat!.id,
-                          content: toolMessage,
-                          role: 'tool',
-                          model: model,
-                          tokenUsage: toolTokenUsage,
-                          rawResponseJson: rawResponseJson,
-                        },
-                      })
-
-                      // Send the result back to the client
-                      controller.enqueue(
-                        encoder.encode(
-                          `data: ${JSON.stringify({
-                            type: 'message_stream',
-                            message: {
-                              role: 'tool',
-                              content: `${toolMessage}`,
-                              rawResponseJson,
-                            },
-                            tokenUsage: toolTokenUsage,
-                            finish_reason: null,
-                          })}\n\n`
-                        )
-                      )
-
-                      // Lets 2nd iteration to run
-                      loopCounter++
-                      loopCounter2++
-                    }
-                  }
-                }
-
-                loopCounter--
+                // Lets 2nd iteration to run
+                loopCounter++
                 loopCounter2++
               }
-
-              controller.enqueue(encoder.encode(`data: {"type": "end"}\n\n`))
-              console.log('End of stream')
-            } catch (error) {
-              controller.error(error)
-            } finally {
-              // Clean up the session
-              activeGenerations.delete(sessionId)
-              if (!isCancelled) {
-                controller.close()
-              }
             }
-          },
-        })
+          }
 
-        return new Response(stream, {
-          headers: {
-            'Content-Type': 'text/event-stream',
-            'Cache-Control': 'no-cache',
-            Connection: 'keep-alive',
-            'X-Session-ID': sessionId, // Send session ID to client
-          },
+          loopCounter--
+          loopCounter2++
+        }
+
+        console.log('End of generation')
+        return new Response(JSON.stringify({ message: 'Generation completed' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
         })
       } catch (error) {
         // Clean up on error
@@ -420,8 +339,6 @@ export const chatsRoute = {
           })
         }
 
-        console.log('Chat found:---------------------------------->', chat)
-
         if (chat?.projectId) {
           const project = await db.project.findUnique({
             where: { id: chat.projectId, userId: currentUser.id },
@@ -488,7 +405,6 @@ export const chatsRoute = {
           createdAt: 'desc',
         },
       })
-      console.log('chats---------------------------------->', chats)
       return new Response(JSON.stringify(chats), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },

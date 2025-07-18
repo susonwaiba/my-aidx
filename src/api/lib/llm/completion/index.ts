@@ -28,9 +28,9 @@ export type CreateCompletionProps = {
 
 export const createCompletion = async (props: CreateCompletionProps) => {
   if (props.debug) {
-    console.log('---------------------------------------------------------')
-    console.log('createCompletion -> model:', props.model)
-    console.log('---------------------------------------------------------')
+    console.debug('---------------------------------------------------------')
+    console.debug('createCompletion -> model:', props.model)
+    console.debug('---------------------------------------------------------')
   }
   if (props.model?.startsWith('claude-')) {
     return await createAnthropicCompletion(props)

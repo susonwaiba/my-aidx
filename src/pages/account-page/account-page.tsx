@@ -2,25 +2,31 @@ import { useAuth } from '@/auth-provider'
 import { ProfileForm } from '@/components/profile/profile-form'
 import { SettingsForm } from '@/components/settings/settings-form'
 import { PromptsList } from '@/components/prompts/prompts-list'
-import { requestPut, requestGet, requestPost, requestDelete } from '@/lib/requestHelper'
+import { usePrompts, useCreatePrompt, useUpdatePrompt, useDeletePrompt, useUpdateProfile, useUpdateSettings } from '@/lib/query-hooks'
 import { ProfileFormSchema } from '@/lib/zod/profile-schema'
 import { SettingsFormSchema } from '@/lib/zod/settings-schema'
 import { PromptFormSchema } from '@/lib/zod/prompt-schema'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useTransition, useState, useEffect } from 'react'
-import { useParams, useNavigate, Navigate } from 'react-router'
+import { useTransition } from 'react'
+import { useParams, useNavigate, Navigate } from '@tanstack/react-router'
 
 export function AccountPage() {
   const [isPending, startTransition] = useTransition()
-  const [prompts, setPrompts] = useState<any[]>([])
-  const [isLoadingPrompts, setIsLoadingPrompts] = useState(false)
-  const { tab } = useParams()
+  const { tab } = useParams({ strict: false })
   const navigate = useNavigate()
   const {
     currentUser,
     isPending: isPendingUser,
     refreshCurrentUser,
   } = useAuth()
+
+  // React Query hooks
+  const { data: prompts = [], isLoading: isLoadingPrompts } = usePrompts()
+  const createPromptMutation = useCreatePrompt()
+  const updatePromptMutation = useUpdatePrompt()
+  const deletePromptMutation = useDeletePrompt()
+  const updateProfileMutation = useUpdateProfile()
+  const updateSettingsMutation = useUpdateSettings()
 
   // Validate tab parameter and redirect if invalid
   if (tab && !['profile', 'settings', 'prompts'].includes(tab)) {
@@ -57,16 +63,14 @@ export function AccountPage() {
 
   const onProfileSubmit = async (data: ProfileFormSchema) => {
     startTransition(async () => {
-      const res = await requestPut({
-        path: '/profile',
-        data: {
+      try {
+        await updateProfileMutation.mutateAsync({
           firstName: data.firstName,
           lastName: data.lastName,
-        },
-      })
-      if (res?.user) {
+        })
         await refreshCurrentUser()
-        // Optionally show success message or redirect
+      } catch (error) {
+        console.error('Failed to update profile:', error)
       }
     })
   }
@@ -74,46 +78,17 @@ export function AccountPage() {
   const onSettingsSubmit = async (data: SettingsFormSchema) => {
     startTransition(async () => {
       try {
-        const res = await requestPut({
-          path: '/settings',
-          data: data,
-        })
-        if (res?.success) {
-          // Optionally show success message or refresh user data
-          console.log('Settings updated successfully')
-        }
+        await updateSettingsMutation.mutateAsync(data)
       } catch (error) {
         console.error('Failed to update settings:', error)
-        // Handle error - show error message to user
       }
     })
-  }
-
-  // Prompts handlers
-  const loadPrompts = async () => {
-    setIsLoadingPrompts(true)
-    try {
-      const res = await requestGet({ path: '/prompts' })
-      if (res) {
-        setPrompts(res)
-      }
-    } catch (error) {
-      console.error('Failed to load prompts:', error)
-    } finally {
-      setIsLoadingPrompts(false)
-    }
   }
 
   const onCreatePrompt = async (data: PromptFormSchema) => {
     startTransition(async () => {
       try {
-        const res = await requestPost({
-          path: '/prompts',
-          data: data,
-        })
-        if (res) {
-          await loadPrompts()
-        }
+        await createPromptMutation.mutateAsync(data)
       } catch (error) {
         console.error('Failed to create prompt:', error)
       }
@@ -123,13 +98,7 @@ export function AccountPage() {
   const onEditPrompt = async (id: string, data: PromptFormSchema) => {
     startTransition(async () => {
       try {
-        const res = await requestPut({
-          path: '/prompts',
-          data: { id, ...data },
-        })
-        if (res) {
-          await loadPrompts()
-        }
+        await updatePromptMutation.mutateAsync({ id, data })
       } catch (error) {
         console.error('Failed to update prompt:', error)
       }
@@ -139,27 +108,15 @@ export function AccountPage() {
   const onDeletePrompt = async (id: string) => {
     startTransition(async () => {
       try {
-        const res = await requestDelete({
-          path: `/prompts?promptId=${id}`,
-        })
-        if (res) {
-          await loadPrompts()
-        }
+        await deletePromptMutation.mutateAsync(id)
       } catch (error) {
         console.error('Failed to delete prompt:', error)
       }
     })
   }
 
-  // Load prompts when tab is active
-  useEffect(() => {
-    if (activeTab === 'prompts') {
-      loadPrompts()
-    }
-  }, [activeTab])
-
   const handleTabChange = (value: string) => {
-    navigate(`/account/${value}`)
+    navigate({ to: `/account/${value}` })
   }
 
   if (isPendingUser) {

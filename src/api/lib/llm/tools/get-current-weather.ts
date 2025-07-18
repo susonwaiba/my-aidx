@@ -33,7 +33,6 @@ export const getCurrentWeather = async ({
   latitude,
   longitude,
 }: GetCurrentWeatherArgs): Promise<string> => {
-  console.log('getCurrentWeather->called->', { latitude, longitude })
   const response = await fetch(
     `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,wind_speed_10m&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m`
   )

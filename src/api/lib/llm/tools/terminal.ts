@@ -77,12 +77,10 @@ export const terminal = async ({
       output.push(str)
     })
     stream.on('error', (err: Error) => {
-      console.log('terminal->err->', err)
       reject(err)
     })
     const onComplete = () => {
       const completeOutput = output.join('')
-      console.log('terminal->onComplete', completeOutput)
       if (completeOutput && completeOutput !== '') {
         resolve('```console\n' + completeOutput + '```')
       }

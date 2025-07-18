@@ -47,8 +47,6 @@ export const callLanguageServerFunction = async ({
   name,
   args,
 }: CallLanguageServerFunctionProps) => {
-  console.log('callLanguageServerFunction ------>', name, args)
-
   const resultLines: string[] = []
   try {
     const toolResult = await client.callTool({
@@ -70,7 +68,7 @@ export const callLanguageServerFunction = async ({
     if (resultLines.join('\n')?.startsWith('```')) {
       return resultLines.join('\n')
     }
-    return '```text\n' + resultLines.join('\n') + '```'
+    return '```text\n' + resultLines.join('\n') + '\n```'
   }
 
   return ''

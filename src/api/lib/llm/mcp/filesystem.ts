@@ -29,9 +29,6 @@ export const getFileSystemClient = async ({
 
   await client.connect(transport)
 
-  const serverVersion = client.getServerVersion()
-  console.log('Server version:', serverVersion)
-
   return client
 }
 
@@ -46,7 +43,6 @@ export const callFileSystemFunction = async ({
   name,
   args,
 }: CallFileSystemFunctionProps) => {
-  console.log('callFileSystemFunction ------>', name, args)
   const resultLines: string[] = []
   try {
     const toolResult = await client.callTool({
@@ -68,7 +64,7 @@ export const callFileSystemFunction = async ({
     if (resultLines.join('\n')?.startsWith('```')) {
       return resultLines.join('\n')
     }
-    return '```text\n' + resultLines.join('\n') + '```'
+    return '```text\n' + resultLines.join('\n') + '\n```'
   }
 
   return ''

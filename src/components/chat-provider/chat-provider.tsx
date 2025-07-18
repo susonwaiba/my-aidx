@@ -10,8 +10,9 @@ import {
 } from 'react'
 import type { Chat, Message } from '@generated/prisma'
 import type { Project } from '@generated/prisma'
-import { requestGet } from '@/lib/requestHelper'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@tanstack/react-router'
+import { useWebSocket, WebSocketMessage } from '@/hooks/useWebSocket'
+import { useChats, useChatMessages, useForkChat, useDeleteMessage, useAvailableForks } from '@/lib/query-hooks'
 
 export type ChatState = {
   messages: Message[] | undefined
@@ -408,13 +409,12 @@ export const ChatDispatchContext = createContext<Dispatch<ChatStateAction>>(
 export type ChatContextValue = {
   state: ChatState
   dispatch: Dispatch<ChatStateAction>
-  refreshSidebarChats: () => Promise<void>
+  refetchSidebarChats: () => Promise<any>
   handleUserSubmit: (input: string) => Promise<void>
-  fetchChatMessages: (chatId: string) => Promise<void>
   handleRegenerate: (messageId: string) => Promise<void>
   handleFork: (messageId: string) => Promise<void>
   handleDelete: (messageId: string) => Promise<void>
-  fetchAvailableForks: (chatId: string) => Promise<void>
+  fetchAvailableForks: () => Promise<void>
   switchToFork: (forkId: string) => Promise<void>
   toggleForkSelector: () => void
   handleStopGeneration: () => void
@@ -423,9 +423,8 @@ export type ChatContextValue = {
 export const ChatContextWithActions = createContext<ChatContextValue>({
   state: initialChatState,
   dispatch: () => { },
-  refreshSidebarChats: async () => { },
+  refetchSidebarChats: async () => { },
   handleUserSubmit: async () => { },
-  fetchChatMessages: async () => { },
   handleRegenerate: async () => { },
   handleFork: async () => { },
   handleDelete: async () => { },
@@ -448,12 +447,6 @@ export function ChatStateProvider({
   const savedProjectId = sessionStorage.getItem('selectedProjectId')
   const initialProjectId = savedProjectId || initialState?.currentProjectId
 
-  console.log('ChatStateProvider - Loading from session storage:', {
-    savedProjectId,
-    initialStateProjectId: initialState?.currentProjectId,
-    initialProjectId
-  })
-
   const [state, dispatch] = useReducer(chatStateReducer, {
     ...initialChatState,
     ...initialState,
@@ -463,9 +456,17 @@ export function ChatStateProvider({
   const messagesRef = useRef<Message[] | undefined>(state.messages)
   const currentSessionIdRef = useRef<string | null>(null)
 
+  // TanStack Query hooks
+  const { data: sidebarChats, isLoading: isSidebarLoading, refetch: refetchSidebarChats } = useChats(state.currentProjectId)
+  const { data: chatData, isLoading: isMessagesLoading } = useChatMessages(state.currentChatId || '')
+  const { data: availableForks } = useAvailableForks(state.currentChatId || '')
+
+  // Mutation hooks
+  const forkChatMutation = useForkChat()
+  const deleteMessageMutation = useDeleteMessage()
+
   // Save selected project to session storage when it changes
   useEffect(() => {
-    console.log('ChatStateProvider - Saving to session storage:', state.currentProjectId)
     if (state.currentProjectId) {
       sessionStorage.setItem('selectedProjectId', state.currentProjectId)
     } else {
@@ -473,78 +474,207 @@ export function ChatStateProvider({
     }
   }, [state.currentProjectId])
 
-  const fetchChats = useCallback(async (projectId?: string) => {
-    console.log('fetching chats---------------------------------->', { projectId })
-    try {
-      dispatch({ type: CHAT_STATE_ACTION.SET_SIDEBAR_LOADING, payload: true })
-      const params = projectId ? { projectId } : undefined
-      const response = await requestGet({ path: '/chats', params })
-      console.log('chats response---------------------------------->', response)
-      if (response && Array.isArray(response)) {
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_SIDEBAR_CHATS,
-          payload: response,
-        })
-      }
-    } catch (error) {
-      console.error('Error fetching chats:', error)
-    } finally {
-      dispatch({ type: CHAT_STATE_ACTION.SET_SIDEBAR_LOADING, payload: false })
-    }
-  }, [])
-
-  const fetchChatMessages = useCallback(async (chatId: string) => {
-    console.log(
-      'fetching chat messages---------------------------------->',
-      chatId
-    )
-    try {
-      dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: true })
-      const response = await requestGet({
-        path: '/chats',
-        params: { chatId },
+  // Sync sidebar chats with query data
+  useEffect(() => {
+    if (sidebarChats && Array.isArray(sidebarChats)) {
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_SIDEBAR_CHATS,
+        payload: sidebarChats,
       })
-      console.log(
-        'chat messages response---------------------------------->',
-        response
-      )
-      if (response && response.messages) {
+    }
+  }, [sidebarChats])
+
+  // Sync sidebar loading state
+  useEffect(() => {
+    dispatch({
+      type: CHAT_STATE_ACTION.SET_SIDEBAR_LOADING,
+      payload: isSidebarLoading,
+    })
+  }, [isSidebarLoading])
+
+  // Sync chat messages and data with query data
+  useEffect(() => {
+    if (chatData) {
+      if (chatData.messages) {
         dispatch({
           type: CHAT_STATE_ACTION.SET_MESSAGES,
-          payload: response.messages,
+          payload: chatData.messages,
         })
+      }
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
+        payload: chatData,
+      })
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
+        payload: state.currentChatId,
+      })
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID,
+        payload: state.currentChatId
+      })
+      if (chatData.projectId) {
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
+          payload: chatData.projectId,
+        })
+      }
+    }
+  }, [chatData, state.currentChatId])
+
+  // Sync loading state
+  useEffect(() => {
+    dispatch({
+      type: CHAT_STATE_ACTION.SET_LOADING,
+      payload: isMessagesLoading,
+    })
+  }, [isMessagesLoading])
+
+  // Sync available forks
+  useEffect(() => {
+    if (availableForks && Array.isArray(availableForks)) {
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_AVAILABLE_FORKS,
+        payload: availableForks,
+      })
+    }
+  }, [availableForks])
+
+  // Memoize WebSocket callbacks to prevent unnecessary reconnections
+  const handleWebSocketMessage = useCallback((message: WebSocketMessage) => {
+    switch (message.type) {
+      case 'connected': {
+        console.log('WebSocket connected')
+        break
+      }
+      case 'authenticated':
+        console.log('WebSocket authenticated')
+        break
+      case 'newChat':
+        // Handle new chat creation
         dispatch({
           type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
-          payload: response,
+          payload: message.payload.chat,
         })
         dispatch({
           type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
-          payload: chatId,
+          payload: message.payload.chat.id,
         })
+        // Navigate to the new chat URL
+        navigate({ to: `/c/${message.payload.chat.id}` })
+        // Refresh sidebar chats to include the new chat
+        refetchSidebarChats()
+        break
+      case 'message':
+        // Handle complete message
+        if (message.payload.message) {
+          // Skip messages with undefined content (these are sent by server to avoid sending full content)
+          if (message.payload.message.content === undefined) {
+            break
+          }
 
-        // Update current fork ID
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID,
-          payload: chatId
-        })
-
-        if (response.projectId) {
-          dispatch({
-            type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
-            payload: response.projectId,
-          })
+          // If this is a user message, it might be replacing our temporary one
+          if (message.payload.message.role === 'user') {
+            // Remove the temporary message and add the real one
+            const currentMessages = messagesRef.current || []
+            const filteredMessages = currentMessages.filter(
+              (msg) => !msg.id.startsWith('temp-')
+            )
+            dispatch({
+              type: CHAT_STATE_ACTION.SET_MESSAGES,
+              payload: [...filteredMessages, message.payload.message],
+            })
+          } else {
+            dispatch({
+              type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+              payload: message.payload.message,
+            })
+          }
         }
-      }
-    } catch (error) {
-      console.error('Error fetching chat messages:', error)
-    } finally {
-      dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+        break
+      case 'message_stream':
+        // Handle streaming message content
+        if (message.payload.message) {
+          // Skip messages with undefined content
+          if (message.payload.message.content === undefined) {
+            break
+          }
+
+          // Add missing fields for streaming messages
+          const streamingMessage = {
+            ...message.payload.message,
+            id: message.payload.message.id || `stream-${Date.now()}-${Math.random()}`,
+            createdAt: message.payload.message.createdAt || new Date(),
+            updatedAt: message.payload.message.updatedAt || new Date(),
+            userId: message.payload.message.userId || '0',
+            chatId: message.payload.message.chatId || state.currentChatId || '',
+            projectId: message.payload.message.projectId || state.currentProjectId || null,
+            model: message.payload.message.model || state.selectedModel || '',
+            tokenUsage: message.payload.message.tokenUsage || 0,
+            rawResponseJson: message.payload.message.rawResponseJson || null,
+            rawToolCallJson: message.payload.message.rawToolCallJson || null,
+            deletedAt: message.payload.message.deletedAt || null,
+          }
+
+          // For streaming messages, we need to check if we have a message of the same role
+          // and either append a new one or update the last one
+          const currentMessages = messagesRef.current || []
+          const lastMessage = currentMessages[currentMessages.length - 1]
+
+          // If the last message is of the same role, update it
+          if (lastMessage && lastMessage.role === streamingMessage.role) {
+            dispatch({
+              type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
+              payload: streamingMessage,
+            })
+          } else {
+            // Otherwise, append a new message
+            dispatch({
+              type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+              payload: streamingMessage,
+            })
+          }
+        }
+        break
+      case 'end':
+        // Handle end of stream
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_LOADING,
+          payload: false,
+        })
+        break
+      case 'error':
+        console.error('WebSocket error:', message.payload.message)
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_LOADING,
+          payload: false,
+        })
+        break
+      case 'cancelled':
+        console.log('Generation cancelled')
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_LOADING,
+          payload: false,
+        })
+        break
     }
+  }, [dispatch, navigate, state.currentChatId, state.currentProjectId, state.selectedModel, refetchSidebarChats])
+
+  const handleWebSocketError = useCallback((error: Event) => {
+    console.error('WebSocket error:', error)
+    dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+  }, [dispatch])
+
+  const handleWebSocketClose = useCallback(() => {
+    console.log('WebSocket connection closed')
   }, [])
 
-  const refreshSidebarChats = useCallback(async () => {
-    await fetchChats(state.currentProjectId)
-  }, [fetchChats, state.currentProjectId])
+  // WebSocket connection
+  const { connect, sendChatMessage, cancelGeneration } = useWebSocket({
+    onMessage: handleWebSocketMessage,
+    onError: handleWebSocketError,
+    onClose: handleWebSocketClose,
+  })
 
   const handleUserSubmit = useCallback(
     async (input: string) => {
@@ -563,7 +693,7 @@ export function ChatStateProvider({
         userId: '0', // Will be set by the server
         chatId: state.currentChatId || '',
         projectId: state.currentProjectId || null,
-        model: state.selectedModel || process.env.DEFAULT_MODEL_NAME || '',
+        model: state.selectedModel || 'claude-3-7-sonnet-20250219',
         tokenUsage: 0,
         rawResponseJson: null,
         rawToolCallJson: null,
@@ -572,164 +702,20 @@ export function ChatStateProvider({
       dispatch({ type: CHAT_STATE_ACTION.APPEND_MESSAGE, payload: userMessage })
 
       try {
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
-        const url = `${API_BASE_URL}/chats`
-
-        const response = await fetch(url, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            message: input,
-            model: state.selectedModel || process.env.DEFAULT_MODEL_NAME,
-            chatId: state.currentChatId,
-            projectId: state.currentProjectId,
-          }),
+        // Send message via WebSocket
+        const success = sendChatMessage({
+          message: input,
+          model: state.selectedModel || 'claude-3-7-sonnet-20250219',
+          chatId: state.currentChatId,
+          projectId: state.currentProjectId,
         })
 
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`)
-        }
-
-        // Get session ID from response headers
-        const sessionId = response.headers.get('X-Session-ID')
-        if (sessionId) {
-          currentSessionIdRef.current = sessionId
-        }
-
-        const reader = response.body?.getReader()
-        if (!reader) {
-          throw new Error('No response body')
-        }
-
-        const decoder = new TextDecoder()
-        let buffer = ''
-
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-
-          buffer += decoder.decode(value, { stream: true })
-          const lines = buffer.split('\n')
-          buffer = lines.pop() || ''
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              try {
-                const data = JSON.parse(line.slice(6))
-
-                switch (data.type) {
-                  case 'newChat':
-                    // Handle new chat creation
-                    dispatch({
-                      type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
-                      payload: data.chat,
-                    })
-                    dispatch({
-                      type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
-                      payload: data.chat.id,
-                    })
-                    // Navigate to the new chat URL
-                    navigate(`/c/${data.chat.id}`)
-                    // Refresh sidebar chats to include the new chat
-                    refreshSidebarChats()
-                    break
-
-                  case 'message':
-                    // Handle complete message
-                    if (data.message) {
-                      // Skip messages with undefined content (these are sent by server to avoid sending full content)
-                      if (data.message.content === undefined) {
-                        break
-                      }
-
-                      // If this is a user message, it might be replacing our temporary one
-                      if (data.message.role === 'user') {
-                        // Remove the temporary message and add the real one
-                        const currentMessages = messagesRef.current || []
-                        const filteredMessages = currentMessages.filter(
-                          (msg) => !msg.id.startsWith('temp-')
-                        )
-                        dispatch({
-                          type: CHAT_STATE_ACTION.SET_MESSAGES,
-                          payload: [...filteredMessages, data.message],
-                        })
-                      } else {
-                        dispatch({
-                          type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-                          payload: data.message,
-                        })
-                      }
-                    }
-                    break
-
-                  case 'message_stream':
-                    // Handle streaming message content
-                    if (data.message) {
-                      // Skip messages with undefined content
-                      if (data.message.content === undefined) {
-                        break
-                      }
-
-                      // Add missing fields for streaming messages
-                      const streamingMessage = {
-                        ...data.message,
-                        id: data.message.id || `stream-${Date.now()}-${Math.random()}`,
-                        createdAt: data.message.createdAt || new Date(),
-                        updatedAt: data.message.updatedAt || new Date(),
-                        userId: data.message.userId || '0',
-                        chatId: data.message.chatId || state.currentChatId || '',
-                        projectId: data.message.projectId || state.currentProjectId || null,
-                        model: data.message.model || state.selectedModel || '',
-                        tokenUsage: data.message.tokenUsage || 0,
-                        rawResponseJson: data.message.rawResponseJson || null,
-                        rawToolCallJson: data.message.rawToolCallJson || null,
-                        deletedAt: data.message.deletedAt || null,
-                      }
-
-                      // For streaming messages, we need to check if we have a message of the same role
-                      // and either append a new one or update the last one
-                      const currentMessages = messagesRef.current || []
-                      const lastMessage = currentMessages[currentMessages.length - 1]
-
-                      // If the last message is of the same role, update it
-                      if (lastMessage && lastMessage.role === streamingMessage.role) {
-                        dispatch({
-                          type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
-                          payload: streamingMessage,
-                        })
-                      } else {
-                        // Otherwise, append a new message
-                        dispatch({
-                          type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-                          payload: streamingMessage,
-                        })
-                      }
-                    }
-                    break
-
-                  case 'end':
-                    // Handle end of stream
-                    dispatch({
-                      type: CHAT_STATE_ACTION.SET_LOADING,
-                      payload: false,
-                    })
-                    break
-                }
-              } catch (error) {
-                console.error('Error parsing SSE data:', error)
-              }
-            }
-          }
+        if (!success) {
+          throw new Error('Failed to send message via WebSocket')
         }
       } catch (error) {
         console.error('Error submitting chat:', error)
         dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
-      } finally {
-        // Clean up session ID
-        currentSessionIdRef.current = null
       }
     },
     [
@@ -737,8 +723,7 @@ export function ChatStateProvider({
       state.currentChatId,
       state.currentProjectId,
       dispatch,
-      refreshSidebarChats,
-      navigate,
+      sendChatMessage,
     ]
   )
 
@@ -746,28 +731,19 @@ export function ChatStateProvider({
     const sessionId = currentSessionIdRef.current
     if (sessionId) {
       try {
-        const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
-        const url = `${API_BASE_URL}/chats`
-
-        await fetch(url, {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ sessionId }),
-        })
-
-        console.log('Generation cancellation request sent')
+        const success = cancelGeneration(sessionId)
+        if (success) {
+          console.log('Generation cancellation request sent')
+        }
       } catch (error) {
         console.error('Error sending cancellation request:', error)
       }
     }
-    
+
     // Reset loading state immediately
     dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
     currentSessionIdRef.current = null
-  }, [])
+  }, [cancelGeneration, dispatch])
 
   // Update messages ref when state.messages changes
   useEffect(() => {
@@ -784,8 +760,13 @@ export function ChatStateProvider({
   }, [initialState])
 
   useEffect(() => {
-    fetchChats(state.currentProjectId)
-  }, [fetchChats, state.currentProjectId])
+    refetchSidebarChats()
+  }, [refetchSidebarChats])
+
+  // Connect to WebSocket on mount
+  useEffect(() => {
+    connect()
+  }, [connect])
 
   const handleRegenerate = useCallback(async (messageId: string) => {
     if (!state.messages) return
@@ -827,56 +808,27 @@ export function ChatStateProvider({
     if (messageIndex === -1) return
 
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
-      const url = `${API_BASE_URL}/chats/fork`
-
-      const response = await fetch(url, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          chatId: state.currentChatId,
-          messageId: messageId,
-          projectId: state.currentProjectId,
-        }),
+      const forkedChat = await forkChatMutation.mutateAsync({
+        chatId: state.currentChatId,
+        messageId: messageId,
+        projectId: state.currentProjectId,
       })
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
-
-      const forkedChat = await response.json()
-
       // Navigate to the new forked chat
-      navigate(`/c/${forkedChat.id}`)
+      navigate({ to: `/c/${forkedChat.id}` })
 
       // Refresh sidebar chats to include the new fork
-      refreshSidebarChats()
+      refetchSidebarChats()
     } catch (error) {
       console.error('Error creating fork:', error)
     }
-  }, [state.messages, state.currentChatId, state.currentProjectId, navigate, refreshSidebarChats])
+  }, [state.messages, state.currentChatId, state.currentProjectId, navigate, refetchSidebarChats, forkChatMutation])
 
   const handleDelete = useCallback(async (messageId: string) => {
     if (!state.messages) return
 
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
-      const url = `${API_BASE_URL}/messages?messageId=${messageId}`
-
-      const response = await fetch(url, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
+      await deleteMessageMutation.mutateAsync(messageId)
 
       // Remove the message from the local state
       dispatch({
@@ -885,36 +837,20 @@ export function ChatStateProvider({
       })
 
       // Refresh sidebar chats to update any chat metadata
-      refreshSidebarChats()
+      refetchSidebarChats()
     } catch (error) {
       console.error('Error deleting message:', error)
     }
-  }, [state.messages, dispatch, refreshSidebarChats])
+  }, [state.messages, dispatch, refetchSidebarChats, deleteMessageMutation])
 
-  const fetchAvailableForks = useCallback(async (chatId: string) => {
-    try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
-      const url = `${API_BASE_URL}/chats/${chatId}/forks`
-
-      const response = await fetch(url, {
-        method: 'GET',
-        credentials: 'include',
-      })
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
-
-      const forks = await response.json()
-      dispatch({ type: CHAT_STATE_ACTION.SET_AVAILABLE_FORKS, payload: forks })
-    } catch (error) {
-      console.error('Error fetching forks:', error)
-    }
-  }, [dispatch])
+  const fetchAvailableForks = useCallback(async () => {
+    // This is now handled by the useAvailableForks hook
+    // The data is automatically synced to state via useEffect
+  }, [])
 
   const switchToFork = useCallback(async (forkId: string) => {
     try {
-      navigate(`/c/${forkId}`)
+      navigate({ to: `/c/${forkId}` })
 
       // Update current fork ID
       dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID, payload: forkId })
@@ -936,9 +872,8 @@ export function ChatStateProvider({
   const contextValue: ChatContextValue = {
     state,
     dispatch,
-    refreshSidebarChats,
+    refetchSidebarChats,
     handleUserSubmit,
-    fetchChatMessages,
     handleRegenerate,
     handleFork,
     handleDelete,

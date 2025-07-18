@@ -34,9 +34,9 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     }
   }
   if (props.debug) {
-    console.log('messages:', JSON.stringify(messages))
+    console.debug('messages:', JSON.stringify(messages))
     if (props.tools?.length) {
-      console.log('tools:', JSON.stringify(props.tools))
+      console.debug('tools:', JSON.stringify(props.tools))
     }
   }
 
@@ -61,7 +61,7 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
   try {
     for await (const part of completion) {
       if (props.debug && Number(props.debug) >= 2) {
-        console.log('completion -> part:', JSON.stringify(part))
+        console.debug('completion -> part:', JSON.stringify(part))
       }
       const text = part.choices[0]?.delta?.content || ''
       if (text) {
@@ -106,7 +106,7 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
   } catch (error) {
     // If the stream was cancelled, we still want to save the partial content
     if (error instanceof Error && error.name === 'AbortError') {
-      console.log('OpenAI completion was cancelled, saving partial content')
+      console.debug('OpenAI completion was cancelled, saving partial content')
     } else {
       throw error
     }
@@ -129,8 +129,8 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     })
   }
   if (props.debug) {
-    console.log('completion -> finalText:', finalText)
-    console.log('completion -> finalToolCalls:', JSON.stringify(finalToolCalls))
+    console.debug('completion -> finalText:', finalText)
+    console.debug('completion -> finalToolCalls:', JSON.stringify(finalToolCalls))
   }
   return finalText
 }

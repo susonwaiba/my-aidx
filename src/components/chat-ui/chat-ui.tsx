@@ -3,14 +3,12 @@ import { ChatList } from './chat-list'
 import { ForkSelector } from './fork-selector'
 import { useCallback, useEffect } from 'react'
 import { CHAT_STATE_ACTION, useChatContext } from '@/components/chat-provider/chat-provider'
-import { useParams } from 'react-router'
+import { useParams } from '@tanstack/react-router'
 import { GitBranch } from 'lucide-react'
 
 export function ChatUi() {
-  const { id } = useParams()
-  const { state, handleUserSubmit, fetchChatMessages, dispatch, toggleForkSelector } = useChatContext()
-
-  console.log('ChatUi -> state -->', state)
+  const { id } = useParams({ strict: false })
+  const { state, handleUserSubmit, dispatch, toggleForkSelector } = useChatContext()
 
   const handleSubmit = useCallback(
     async (input: string) => {
@@ -20,15 +18,12 @@ export function ChatUi() {
   )
 
   useEffect(() => {
-    console.log('----> ChatUi -> id -->', id)
-    if (id) {
-      fetchChatMessages(id)
-    } else {
+    if (!id) {
       dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID, payload: id })
       dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_CHAT, payload: undefined })
       dispatch({ type: CHAT_STATE_ACTION.SET_MESSAGES, payload: undefined })
     }
-  }, [id, fetchChatMessages])
+  }, [id, dispatch])
 
   return (
     <div className="flex flex-col">

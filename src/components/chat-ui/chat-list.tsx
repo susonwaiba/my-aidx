@@ -16,8 +16,6 @@ export function ChatList() {
     }
   }
 
-  console.log('ChatList -> messages:', state.messages)
-
   // Smooth loading indicator transition
   useEffect(() => {
     if (state.isLoading) {

@@ -18,7 +18,6 @@ export const setupDockerContainerForProject = async ({
     const containerInfo = await container.inspect()
     if (containerInfo.State.Running) {
       const text = 'Container is already running'
-      console.log(text)
       if (onMessage) {
         onMessage({ message: text })
       }
@@ -52,7 +51,6 @@ export const setupDockerContainerForProject = async ({
       }
     } else {
       const text = 'Container is not running, starting it now'
-      console.log(text)
       if (onMessage) {
         onMessage({ message: text })
       }
@@ -91,7 +89,6 @@ export const setupDockerContainerForProject = async ({
       const containerInfo = await container.inspect()
       if (containerInfo.Id) {
         const text = 'Starting new container'
-        console.log(text)
         if (onMessage) {
           onMessage({ message: text })
         }

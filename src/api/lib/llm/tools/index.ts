@@ -116,7 +116,6 @@ export const callFunction = async ({
   args,
   projectId,
 }: CallFunctionArgs) => {
-  console.log('tool called ------>', name, args, projectId)
   if (name === 'get_current_weather') {
     return await getCurrentWeather(args)
   } else if (name === 'bash' && projectId) {

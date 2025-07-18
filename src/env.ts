@@ -29,6 +29,7 @@ export const env = createEnv({
    * 💡 You'll get type errors if these are not prefixed with NEXT_PUBLIC_.
    */
   client: {
+    NEXT_PUBLIC_APP_KEY: z.string(),
     NEXT_PUBLIC_BASE_URL: z.string(),
     NEXT_PUBLIC_API_BASE_URL: z.string().min(1),
   },
@@ -57,6 +58,7 @@ export const env = createEnv({
     AZURE_OPENAI_API_VERSION: process.env.AZURE_OPENAI_API_VERSION,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     // NEXT
+    NEXT_PUBLIC_APP_KEY: process.env.NEXT_PUBLIC_APP_KEY,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
   },

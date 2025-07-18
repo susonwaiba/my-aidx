@@ -1,3 +1,4 @@
+import pluginQuery from '@tanstack/eslint-plugin-query'
 import js from '@eslint/js'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
@@ -8,6 +9,7 @@ import css from '@eslint/css'
 import { defineConfig } from 'eslint/config'
 
 export default defineConfig([
+  ...pluginQuery.configs['flat/recommended'],
   {
     files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     plugins: { js },

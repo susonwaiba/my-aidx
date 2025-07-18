@@ -13,8 +13,6 @@ export const mapMessagesChatCompletion = (
     return []
   }
 
-  console.log('Mapping messages for completion:', messages.length, 'messages')
-  
   const result: ChatCompletionMessageParam[] = []
   const processedToolMessageIds = new Set<string>()
 
@@ -41,7 +39,6 @@ export const mapMessagesChatCompletion = (
           if (rawResponse?.tool_calls && Array.isArray(rawResponse.tool_calls) && rawResponse.tool_calls.length > 0) {
             hasToolCalls = true
             toolCalls = rawResponse.tool_calls
-            console.log('Found assistant message with tool calls:', toolCalls.length, 'calls')
           }
         } catch (error) {
           console.error('Error parsing assistant message rawResponseJson:', error)
@@ -62,8 +59,6 @@ export const mapMessagesChatCompletion = (
         const toolCallIds = toolCalls.map(tc => tc.id)
         const foundToolResults = new Set<string>()
         
-        console.log('Looking for tool results for tool call IDs:', toolCallIds)
-        
         // Find the next tool messages that correspond to these tool calls
         for (let j = i + 1; j < messages.length; j++) {
           const nextMsg = messages[j]
@@ -73,7 +68,6 @@ export const mapMessagesChatCompletion = (
                 const toolResponse = JSON.parse(nextMsg.rawResponseJson)
                 if (toolResponse?.toolCall?.id && toolCallIds.includes(toolResponse.toolCall.id)) {
                   // This tool message corresponds to one of our tool calls
-                  console.log('Found matching tool result for ID:', toolResponse.toolCall.id)
                   const toolMessage: ChatCompletionToolMessageParam = {
                     role: 'tool',
                     content: nextMsg.content,
@@ -117,6 +111,5 @@ export const mapMessagesChatCompletion = (
     }
   }
 
-  console.log('Final mapped messages:', result.length, 'messages')
   return result
 }

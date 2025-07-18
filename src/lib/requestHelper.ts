@@ -102,9 +102,6 @@ export async function requestGet({ path, params }: RequestGetProps) {
 
   const url = `${NEXT_PUBLIC_API_BASE_URL}${path}?${searchParams.toString()}`
 
-  console.log('url', url.toString())
-  console.log('requestCommonHeaders', requestCommonHeaders)
-
   try {
     const res = await fetch(url.toString(), {
       method: 'GET',

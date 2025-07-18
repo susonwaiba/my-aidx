@@ -14,7 +14,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Link } from 'react-router'
+import { Link } from '@tanstack/react-router'
 import { Separator } from '@/components/ui/separator'
 import { useAuth } from '@/auth-provider'
 

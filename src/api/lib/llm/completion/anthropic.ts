@@ -61,10 +61,10 @@ export const createAnthropicCompletion = async (
   })
   const tools = mapOpenAIToolsToClaude(props.tools)
   if (props.debug) {
-    console.log('claude -> system:', props.systemPrompt)
-    console.log('claude -> messages:', JSON.stringify(messages))
+    console.debug('claude -> system:', props.systemPrompt)
+    console.debug('claude -> messages:', JSON.stringify(messages))
     if (tools?.length) {
-      console.log('claude -> tools:', JSON.stringify(tools))
+      console.debug('claude -> tools:', JSON.stringify(tools))
     }
   }
   const finalToolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> = []
@@ -95,7 +95,7 @@ export const createAnthropicCompletion = async (
       .on('text', (text: string) => {
         checkCancellation()
         if (props.debug && Number(props.debug) >= 2) {
-          console.log('claude -> on -> text:', text)
+          console.debug('claude -> on -> text:', text)
         }
         if (text) {
           finalText += text
@@ -112,7 +112,7 @@ export const createAnthropicCompletion = async (
       .on('message', (message) => {
         checkCancellation()
         if (props.debug) {
-          console.log('claude -> on -> finalMessage:', JSON.stringify(message))
+          console.debug('claude -> on -> finalMessage:', JSON.stringify(message))
         }
         if (message?.content) {
           for (const messageContentIndex in message.content) {
@@ -150,7 +150,7 @@ export const createAnthropicCompletion = async (
       .done()
   } catch (error) {
     if (error instanceof Error && error.message === 'AbortError') {
-      console.log('Anthropic completion was cancelled, saving partial content')
+      console.debug('Anthropic completion was cancelled, saving partial content')
       // Don't re-throw, we want to save the partial content
     } else {
       throw error
@@ -175,7 +175,7 @@ export const createAnthropicCompletion = async (
     })
   }
   if (props.debug) {
-    console.log('claude -> finalText:', finalText)
+    console.debug('claude -> finalText:', finalText)
   }
   return finalText
 }

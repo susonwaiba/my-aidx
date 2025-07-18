@@ -19,6 +19,7 @@ export const apiRoutes = {
   '/api/prompts': promptsRoute,
   '/api/projects': projectsRoute,
   '/api/messages': messagesRoute,
+
   '/api/hello': {
     async GET(req: Request) {
       return Response.json({

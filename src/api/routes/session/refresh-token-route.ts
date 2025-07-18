@@ -36,8 +36,8 @@ export const refreshTokenRoute = {
       // Set new token as cookie
       cookies.set(cookieKey, newToken, {
         maxAge: TOKEN_EXPIRES_IN,
-        httpOnly: true,
-        secure: env.NODE_ENV === 'production',
+        httpOnly: false,
+        secure: false,
         path: '/',
       })
 

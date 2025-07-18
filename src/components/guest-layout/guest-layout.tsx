@@ -1,6 +1,6 @@
 import { useAuth } from '@/auth-provider'
 import { ReactElement } from 'react'
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet } from '@tanstack/react-router'
 
 export type GuestLayoutProps = {
   children?: ReactElement | ReactElement[]

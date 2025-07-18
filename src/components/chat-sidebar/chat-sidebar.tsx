@@ -1,5 +1,5 @@
 import { FolderIcon, PenBoxIcon, SearchIcon, SquarePenIcon, X, CheckCircle, Edit } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 
 import {
   Sidebar,
@@ -14,10 +14,10 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { useChatContext, CHAT_STATE_ACTION } from '@/components/chat-provider/chat-provider'
-import { requestGet, requestPut } from '@/lib/requestHelper'
+import { useGenericGet, useUpdateProject } from '@/lib/query-hooks'
 import {
   Dialog,
   DialogContent,
@@ -31,56 +31,24 @@ export function ChatSidebar() {
   const { state: sidebarState } = useSidebar()
   const location = useLocation()
   const { state: { sidebarChats, isSidebarLoading, currentProjectId }, dispatch } = useChatContext()
-  const [selectedProject, setSelectedProject] = useState<{ id: string; name: string; description?: string; systemPrompt?: string } | null>(null)
-  const [isLoadingProject, setIsLoadingProject] = useState(false)
   const [isEditingProject, setIsEditingProject] = useState(false)
-  const [isPending, setIsPending] = useState(false)
 
-  // Fetch project details when currentProjectId changes
-  useEffect(() => {
-    const fetchProjectDetails = async () => {
-      if (!currentProjectId) {
-        setSelectedProject(null)
-        return
-      }
-
-      setIsLoadingProject(true)
-      try {
-        const response = await requestGet({
-          path: '/projects',
-          params: { projectId: currentProjectId }
-        })
-        if (response) {
-          setSelectedProject(response)
-        }
-      } catch (error) {
-        console.error('Error fetching project details:', error)
-        setSelectedProject(null)
-      } finally {
-        setIsLoadingProject(false)
-      }
-    }
-
-    fetchProjectDetails()
-  }, [currentProjectId])
+  // React Query hooks
+  const { data: selectedProject, isLoading: isLoadingProject } = useGenericGet(
+    ['project', currentProjectId || ''],
+    '/projects',
+    currentProjectId ? { projectId: currentProjectId } : undefined
+  )
+  const updateProjectMutation = useUpdateProject()
 
   const handleEditProject = async (data: ProjectFormSchema) => {
     if (!selectedProject) return
 
-    setIsPending(true)
     try {
-      const response = await requestPut({ 
-        path: `/projects?projectId=${selectedProject.id}`, 
-        data 
-      })
-      if (response) {
-        setSelectedProject(response)
-        setIsEditingProject(false)
-      }
+      await updateProjectMutation.mutateAsync({ id: selectedProject.id, data })
+      setIsEditingProject(false)
     } catch (error) {
       console.error('Failed to update project:', error)
-    } finally {
-      setIsPending(false)
     }
   }
 
@@ -244,7 +212,7 @@ export function ChatSidebar() {
           {selectedProject && (
             <ProjectsForm
               onSubmit={handleEditProject}
-              isPending={isPending}
+              isPending={updateProjectMutation.isPending}
               formData={{
                 name: selectedProject.name,
                 description: selectedProject.description || '',

@@ -1,6 +1,8 @@
 import { serve } from 'bun'
 import { apiRoutes } from '@/api/apiRoutes'
-import { handleServerErrorResponse } from '@/lib/errors'
+import { proxyBrowser } from '@/proxy/browser'
+import { UnauthorizedError, handleServerErrorResponse } from '@/lib/errors'
+import { WebSocketManager } from '@/api/lib/websocket/websocket-manager'
 import index from './index.html'
 import { env } from '@/env'
 
@@ -18,15 +20,52 @@ const server = serve({
     }),
     // API routes
     ...apiRoutes,
+    // Proxy routes
+    ...proxyBrowser,
+  } as any,
+  fetch(req) {
+    const url = new URL(req.url)
+
+    // Only handle WebSocket upgrades for the /ws/chat path
+    if (url.pathname === '/ws/chat') {
+      const token = url.searchParams.get('token')
+      const success = server.upgrade(req, { data: { token } });
+      if (success) {
+        // Bun automatically returns a 101 Switching Protocols
+        // if the upgrade succeeds
+        return undefined;
+      }
+    }
+
+    return new Response(`404`, {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/plain',
+      },
+    })
   },
-  // fetch() {
-  //   return new Response(`404!`, {
-  //     status: 404,
-  //     headers: {
-  //       'Content-Type': 'text/plain',
-  //     },
-  //   })
-  // },
+  websocket: {
+    open(ws) {
+      const manager = new WebSocketManager(ws as any)
+        // Store the manager with the WebSocket for later use
+        ; (ws as any).manager = manager
+    },
+    message(ws, message) {
+      const manager = (ws as any).manager
+      if (manager) {
+        manager.handleIncomingMessage(message)
+      }
+    },
+    close(ws, code, reason) {
+      const manager = (ws as any).manager
+      if (manager) {
+        manager.cleanup()
+      }
+    },
+    drain() {
+      console.log('WebSocket drain event')
+    },
+  },
   // Global error handler
   error(error) {
     console.error(error)

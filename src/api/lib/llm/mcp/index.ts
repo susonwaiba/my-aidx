@@ -167,7 +167,6 @@ export const callMcpFunction = async ({
   name,
   args,
 }: CallMcpFunctionProps): Promise<string> => {
-  console.log('callMcpFunction ------>', name, args)
   const mcpBlock = await getProjectMcpBlock({ projectId })
   if (!mcpBlock || !mcpBlock.toolClientMap[name]) {
     console.error('MCP block not found or tool not found:', mcpBlock, name)

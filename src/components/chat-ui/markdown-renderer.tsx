@@ -45,9 +45,6 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
   const isDarkMode = theme === 'dark' || (theme === 'system' && document.documentElement.classList.contains('dark'))
   const syntaxTheme = isDarkMode ? oneDark : oneLight
 
-  // Debug logging
-  console.log('MarkdownRenderer theme:', { theme, isDarkMode, hasDarkClass: document.documentElement.classList.contains('dark') })
-
   return (
     <div className={`prose prose-sm dark:prose-invert max-w-none ${className}`}>
       <ReactMarkdown

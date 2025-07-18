@@ -181,7 +181,7 @@ export function MessageItem({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction 
+              <AlertDialogAction
                 onClick={handleDeleteConfirm}
                 className="bg-red-600 hover:bg-red-700"
               >
@@ -224,7 +224,7 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Fork Conversation</AlertDialogTitle>
               <AlertDialogDescription>
-                This will create a new conversation branch starting from this message. 
+                This will create a new conversation branch starting from this message.
                 The new conversation will include all messages up to this point.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -248,7 +248,7 @@ export function MessageItem({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction 
+              <AlertDialogAction
                 onClick={handleDeleteConfirm}
                 className="bg-red-600 hover:bg-red-700"
               >
@@ -270,26 +270,19 @@ export function MessageItem({
             animationDelay: `${index * 50}ms`,
           }}
         >
-          <div className="max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-100 border border-blue-200 dark:border-blue-800">
-            <div className="flex items-start gap-2">
-              <div className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center flex-shrink-0 mt-0.5">
-                <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                  🔧
-                </span>
+          <div className="max-w-full rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-100 border border-blue-200 dark:border-blue-800">
+            <div className="flex-1">
+              <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
+                Tool execution result
               </div>
-              <div className="flex-1">
-                <div className="text-foreground max-w-full">
-                  {renderMessageContent()}
+              <div className="text-foreground max-w-full">
+                {renderMessageContent()}
+              </div>
+              <div className="flex items-center justify-between mt-2 group">
+                <div className="text-xs text-muted-foreground">
+                  <span>{formatTime(message.createdAt)}</span>
                 </div>
-                <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                  Tool execution result
-                </div>
-                <div className="flex items-center justify-between mt-2 group">
-                  <div className="text-xs text-muted-foreground">
-                    <span>{formatTime(message.createdAt)}</span>
-                  </div>
-                  {renderActionButtons()}
-                </div>
+                {renderActionButtons()}
               </div>
             </div>
           </div>
@@ -301,7 +294,7 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Fork Conversation</AlertDialogTitle>
               <AlertDialogDescription>
-                This will create a new conversation branch starting from this message. 
+                This will create a new conversation branch starting from this message.
                 The new conversation will include all messages up to this point.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -325,7 +318,7 @@ export function MessageItem({
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction 
+              <AlertDialogAction
                 onClick={handleDeleteConfirm}
                 className="bg-red-600 hover:bg-red-700"
               >
@@ -368,7 +361,7 @@ export function MessageItem({
           <AlertDialogHeader>
             <AlertDialogTitle>Fork Conversation</AlertDialogTitle>
             <AlertDialogDescription>
-              This will create a new conversation branch starting from this message. 
+              This will create a new conversation branch starting from this message.
               The new conversation will include all messages up to this point.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -392,7 +385,7 @@ export function MessageItem({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
+            <AlertDialogAction
               onClick={handleDeleteConfirm}
               className="bg-red-600 hover:bg-red-700"
             >

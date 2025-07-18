@@ -1,25 +1,30 @@
 import { useAuth } from '@/auth-provider'
 import { LoginForm } from '@/components/session/login-form'
-import { requestPost } from '@/lib/requestHelper'
+import { useGenericPost } from '@/lib/query-hooks'
 import { LoginFormSchema } from '@/lib/zod/auth-schema'
 import { useTransition } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate } from '@tanstack/react-router'
 
 export function LoginPage() {
   const [isPending, startTransition] = useTransition()
   const navigate = useNavigate()
   const { refreshCurrentUser } = useAuth()
+  const loginMutation = useGenericPost()
 
   const onSubmit = async (data: LoginFormSchema) => {
     console.log('onSubmit-> data ->', data)
     startTransition(async () => {
-      const res = await requestPost({
-        path: '/login',
-        data,
-      })
-      if (res?.token) {
-        await refreshCurrentUser()
-        navigate('/')
+      try {
+        const res = await loginMutation.mutateAsync({
+          path: '/login',
+          data,
+        })
+        if (res?.token) {
+          await refreshCurrentUser()
+          navigate({ to: '/' })
+        }
+      } catch (error) {
+        console.error('Login failed:', error)
       }
     })
   }

@@ -34,8 +34,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       })
 
       if (response.ok) {
-        const data = await response.json()
-        console.log('Token refreshed successfully:', data.message)
         return true
       }
 
@@ -65,8 +63,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }
 
   const refreshCurrentUser = async () => {
-    const cookies = document.cookie
-    console.log('cookies -->', cookies)
     setIsPending(true)
     try {
       // First refresh the token to ensure it's valid and up-to-date

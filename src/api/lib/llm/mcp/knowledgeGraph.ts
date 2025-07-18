@@ -51,7 +51,6 @@ export const callKnowledgeGraphFunction = async ({
   name,
   args,
 }: CallKnowledgeGraphFunctionProps) => {
-  console.log('callKnowledgeGraphFunction ------>', name, args)
   const resultLines: string[] = []
   try {
     const toolResult = await client.callTool({
@@ -73,7 +72,7 @@ export const callKnowledgeGraphFunction = async ({
     if (resultLines.join('\n')?.startsWith('```')) {
       return resultLines.join('\n')
     }
-    return '```text\n' + resultLines.join('\n') + '```'
+    return '```text\n' + resultLines.join('\n') + '\n```'
   }
 
   return ''

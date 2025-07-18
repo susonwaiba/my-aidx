@@ -30,8 +30,8 @@ export const loginRoute = {
     const cookies = req.cookies
     cookies.set(cookieKey, token, {
       maxAge: TOKEN_EXPIRES_IN,
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
+      httpOnly: false,
+      secure: false,
       path: '/',
     })
 

@@ -20,7 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Link } from 'react-router'
+import { Link } from '@tanstack/react-router'
 import { Loader2Icon } from 'lucide-react'
 
 export type LoginFormProps = Omit<React.ComponentProps<'div'>, 'onSubmit'> & {
