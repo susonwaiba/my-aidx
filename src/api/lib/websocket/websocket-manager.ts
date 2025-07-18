@@ -70,9 +70,6 @@ export class WebSocketManager {
 
   private async handleMessage(data: WebSocketMessage) {
     switch (data.type) {
-      case 'authenticate':
-        await this.handleAuthentication(data.payload)
-        break
       case 'chat_message':
         // If not authenticated, try to authenticate with token from payload
         if (!this.userId && this.ws.data.token) {

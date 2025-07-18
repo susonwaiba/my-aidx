@@ -99,13 +99,11 @@ export function ChatList() {
     <div className="flex-1 overflow-y-auto pb-26">
       <div className="max-w-3xl mx-auto px-4 space-y-6">
         {/* Chat creation date header */}
-        {state.currentChat?.createdAt && (
-          <div className="flex justify-center pb-4">
-            <div className="inline-flex items-center px-3 py-1 rounded-full bg-muted/50 text-xs text-muted-foreground border border-border/50">
-              <span>{formatChatDate(state.currentChat.createdAt)}</span>
-            </div>
+        <div className="flex justify-center pb-4">
+          <div className="inline-flex items-center px-3 py-1 rounded-full bg-muted/50 text-xs text-muted-foreground border border-border/50">
+            <span>{formatChatDate(state.currentChat?.createdAt ?? new Date().toDateString())}</span>
           </div>
-        )}
+        </div>
 
         {state.messages
           .filter(
