@@ -57,6 +57,7 @@ const server = serve({
       }
     },
     close(ws, code, reason) {
+      console.log('WebSocket closed:', ws, code, reason)
       const manager = (ws as any).manager
       if (manager) {
         manager.cleanup()

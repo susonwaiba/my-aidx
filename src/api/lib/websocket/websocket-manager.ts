@@ -14,6 +14,7 @@ import { env } from '@/env'
 export interface WebSocketMessage {
   type: string
   payload: any
+  token?: string
 }
 
 export interface ChatMessage {
@@ -74,8 +75,8 @@ export class WebSocketManager {
         break
       case 'chat_message':
         // If not authenticated, try to authenticate with token from payload
-        if (!this.userId && data.payload.token) {
-          await this.handleAuthentication({ token: data.payload.token })
+        if (!this.userId && this.ws.data.token) {
+          await this.handleAuthentication({ token: this.ws.data.token })
           // If authentication successful, continue with chat message
           if (this.userId) {
             await this.handleChatMessage(data.payload)
