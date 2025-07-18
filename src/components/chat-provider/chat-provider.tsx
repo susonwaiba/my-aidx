@@ -626,8 +626,15 @@ export function ChatStateProvider({
             id: message.payload.id,
             role: message.payload.role,
             model: message.payload.model,
-            functionName: message.payload.functionName
+            functionName: message.payload.functionName,
+            toolCall: message.payload.toolCall
           })
+          
+          let rawResponseJson = null
+          // For tool messages, store tool call information in rawResponseJson if available
+          if (message.payload.role === 'tool' && message.payload.toolCall) {
+            rawResponseJson = JSON.stringify({ toolCall: message.payload.toolCall })
+          }
           
           const newMessage = {
             id: message.payload.id,
@@ -640,11 +647,9 @@ export function ChatStateProvider({
             projectId: state.currentProjectId || null,
             model: message.payload.model || state.selectedModel || '',
             tokenUsage: 0,
-            rawResponseJson: null,
+            rawResponseJson: rawResponseJson,
             rawToolCallJson: null,
             deletedAt: null,
-            // For tool messages, store function name in rawToolCallJson if available
-            ...(message.payload.functionName && { rawToolCallJson: JSON.stringify({ functionName: message.payload.functionName }) }),
           }
           dispatch({
             type: CHAT_STATE_ACTION.APPEND_MESSAGE,
@@ -706,6 +711,18 @@ export function ChatStateProvider({
               oldContentLength: targetMessage.content.length,
               newContentLength: newContent.length
             })
+            
+            // For tool messages, preserve the tool call information from message_stream_start
+            let rawResponseJson = targetMessage.rawResponseJson
+            if (message.payload.message.role === 'tool' && message.payload.message.rawResponseJson) {
+              // Only update rawResponseJson if it's not already set (from message_stream_start)
+              if (!rawResponseJson) {
+                rawResponseJson = message.payload.message.rawResponseJson
+              }
+            } else if (message.payload.message.rawResponseJson) {
+              rawResponseJson = message.payload.message.rawResponseJson
+            }
+            
             dispatch({
               type: CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID,
               payload: {
@@ -713,7 +730,7 @@ export function ChatStateProvider({
                 updates: {
                   content: newContent,
                   // Update other fields if provided
-                  ...(message.payload.message.rawResponseJson && { rawResponseJson: message.payload.message.rawResponseJson }),
+                  ...(rawResponseJson && { rawResponseJson }),
                   ...(message.payload.tokenUsage && { tokenUsage: message.payload.tokenUsage }),
                 },
               },
@@ -755,6 +772,21 @@ export function ChatStateProvider({
             contentLength: message.payload.message.content?.length || 0
           })
 
+          // Get the current message to preserve existing tool call information
+          const currentMessages = messagesRef.current || []
+          const currentMessage = currentMessages.find(msg => msg.id === message.payload.id)
+          
+          // For tool messages, preserve the tool call information from message_stream_start
+          let rawResponseJson = currentMessage?.rawResponseJson
+          if (message.payload.message.role === 'tool' && message.payload.message.rawResponseJson) {
+            // Only update rawResponseJson if it's not already set (from message_stream_start)
+            if (!rawResponseJson) {
+              rawResponseJson = message.payload.message.rawResponseJson
+            }
+          } else if (message.payload.message.rawResponseJson) {
+            rawResponseJson = message.payload.message.rawResponseJson
+          }
+          
           // Replace the message content with final content and metadata
           dispatch({
             type: CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT,
@@ -763,7 +795,7 @@ export function ChatStateProvider({
               content: message.payload.message.content || '',
               metadata: {
                 // Update other fields if provided
-                ...(message.payload.message.rawResponseJson && { rawResponseJson: message.payload.message.rawResponseJson }),
+                ...(rawResponseJson && { rawResponseJson }),
                 ...(message.payload.message.tokenUsage && { tokenUsage: message.payload.message.tokenUsage }),
               },
             },

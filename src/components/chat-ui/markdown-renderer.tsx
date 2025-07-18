@@ -53,7 +53,7 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
           code({ inline, className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || '')
             const language = match ? match[1] : ''
-            
+
             if (inline) {
               return (
                 <code
@@ -69,49 +69,47 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
             const isCopied = copiedCode === codeText
 
             return (
-              <div className="my-4">
-                <div className="relative">
-                  {/* Header with language and copy button */}
-                  <div className="flex items-center justify-between px-4 py-2 bg-muted/50 border border-border/50 rounded-t-lg">
-                    <span className="text-xs font-mono text-muted-foreground uppercase">
-                      {language || 'text'}
-                    </span>
-                    <button
-                      onClick={() => copyToClipboard(codeText)}
-                      className="flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors rounded"
-                      title="Copy code"
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="w-3 h-3" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  
-                  {/* Code block */}
-                  <SyntaxHighlighter
-                    style={syntaxTheme}
-                    language={language}
-                    PreTag="div"
-                    className="rounded-b-lg border-x border-b border-border/50"
-                    customStyle={{
-                      margin: 0,
-                      borderRadius: '0 0 0.5rem 0.5rem',
-                      fontSize: '0.875rem',
-                      lineHeight: '1.5',
-                    } as any}
-                    {...props}
+              <div className="relative">
+                {/* Header with language and copy button */}
+                <div className="flex items-center justify-between px-4 py-2 bg-muted/50 border border-border/50 rounded-t-lg">
+                  <span className="text-xs font-mono text-muted-foreground uppercase">
+                    {language || 'text'}
+                  </span>
+                  <button
+                    onClick={() => copyToClipboard(codeText)}
+                    className="flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors rounded"
+                    title="Copy code"
                   >
-                    {codeText}
-                  </SyntaxHighlighter>
+                    {isCopied ? (
+                      <>
+                        <Check className="w-3 h-3" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        Copy
+                      </>
+                    )}
+                  </button>
                 </div>
+
+                {/* Code block */}
+                <SyntaxHighlighter
+                  style={syntaxTheme}
+                  language={language}
+                  PreTag="div"
+                  className="rounded-b-lg border-x border-b border-border/50"
+                  customStyle={{
+                    margin: 0,
+                    borderRadius: '0 0 0.5rem 0.5rem',
+                    fontSize: '0.875rem',
+                    lineHeight: '1.5',
+                  } as any}
+                  {...props}
+                >
+                  {codeText}
+                </SyntaxHighlighter>
               </div>
             )
           },

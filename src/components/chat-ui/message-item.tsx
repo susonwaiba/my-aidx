@@ -1,5 +1,6 @@
 import { Copy, RotateCcw, GitBranch, Trash2 } from 'lucide-react'
 import { MarkdownRenderer } from './markdown-renderer'
+import { ToolCall } from './tool-call'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { useState } from 'react'
 import {
@@ -23,6 +24,8 @@ interface MessageItemProps {
     content: string
     tokenUsage?: number
     createdAt?: Date | string | null
+    rawResponseJson?: string | null
+    rawToolCallJson?: string | null
   }
   index: number
   onCopy: (text: string) => void
@@ -71,6 +74,20 @@ export function MessageItem({
       return LLM_CONFIGS[model]?.name
     }
     return model
+  }
+
+  const getToolCallFromMessage = (message: any) => {
+    if (!message.rawResponseJson) return null
+
+    try {
+      const rawResponse = JSON.parse(message.rawResponseJson)
+      if (rawResponse?.toolCall) {
+        return rawResponse.toolCall
+      }
+    } catch (error) {
+      console.error('Error parsing tool call from message:', error)
+    }
+    return null
   }
 
   // Use index as fallback ID for streaming messages that don't have IDs
@@ -262,29 +279,34 @@ export function MessageItem({
   }
 
   if (message.role === 'tool') {
+    const toolCall = getToolCallFromMessage(message)
+
     return (
       <>
         <div
-          className="flex justify-start"
+          className="max-w-full group flex flex-col items-baseline gap-2"
           style={{
             animationDelay: `${index * 50}ms`,
           }}
         >
-          <div className="max-w-full rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-blue-50 dark:bg-blue-950 text-blue-900 dark:text-blue-100 border border-blue-200 dark:border-blue-800">
+          {toolCall && <ToolCall toolCall={toolCall} />}
+          <div className="max-w-full rounded-lg transition-all duration-300 text-blue-900 dark:text-blue-100">
             <div className="flex-1">
-              <div className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                Tool execution result
+              <div className="text-xs text-blue-600 dark:text-blue-400 py-4">
+                Tool execution result:-
               </div>
               <div className="text-foreground max-w-full">
                 {renderMessageContent()}
               </div>
-              <div className="flex items-center justify-between mt-2 group">
-                <div className="text-xs text-muted-foreground">
-                  <span>{formatTime(message.createdAt)}</span>
-                </div>
-                {renderActionButtons()}
-              </div>
             </div>
+          </div>
+          <div className="flex items-center justify-between mt-2 gap-2">
+            <div className="text-xs text-muted-foreground">
+              <span>{formatTime(message.createdAt)}</span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
+            </div>
+            {renderActionButtons()}
           </div>
         </div>
 

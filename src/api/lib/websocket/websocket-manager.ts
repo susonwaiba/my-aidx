@@ -415,12 +415,13 @@ export class WebSocketManager {
                 },
               })
 
-              // Send the empty tool message ID to frontend
+              // Send the empty tool message ID to frontend with tool call information
               console.debug('Sending tool message_stream_start:', {
                 messageId: emptyToolMessage.id,
                 role: 'tool',
                 model: model,
-                functionName: functionName
+                functionName: functionName,
+                toolCall: toolCall
               })
               this.sendMessage({
                 type: 'message_stream_start',
@@ -429,6 +430,7 @@ export class WebSocketManager {
                   role: 'tool',
                   model: model,
                   functionName: functionName,
+                  toolCall: toolCall,
                 },
               })
 
