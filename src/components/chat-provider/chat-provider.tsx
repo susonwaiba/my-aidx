@@ -70,6 +70,8 @@ export const CHAT_STATE_ACTION = {
   SET_CURRENT_PROJECT: 'SET_CURRENT_PROJECT',
   APPEND_MESSAGE: 'APPEND_MESSAGE',
   UPDATE_LAST_MESSAGE: 'UPDATE_LAST_MESSAGE',
+  UPDATE_MESSAGE_BY_ID: 'UPDATE_MESSAGE_BY_ID',
+  REPLACE_MESSAGE_CONTENT: 'REPLACE_MESSAGE_CONTENT',
   RESET_MESSAGES: 'RESET_MESSAGES',
   SET_CURRENT_CHAT_ID: 'SET_CURRENT_CHAT_ID',
   SET_CURRENT_PROJECT_ID: 'SET_CURRENT_PROJECT_ID',
@@ -147,6 +149,16 @@ export type ChatStateActionUpdateLastMessage = {
   payload: Message
 }
 
+export type ChatStateActionUpdateMessageById = {
+  type: typeof CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID
+  payload: { messageId: string; updates: Partial<Message> }
+}
+
+export type ChatStateActionReplaceMessageContent = {
+  type: typeof CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT
+  payload: { messageId: string; content: string; metadata?: Partial<Message> }
+}
+
 export type ChatStateActionResetMessages = {
   type: typeof CHAT_STATE_ACTION.RESET_MESSAGES
 }
@@ -210,6 +222,8 @@ export type ChatStateAction =
   | ChatStateActionSetCurrentProject
   | ChatStateActionAppendMessage
   | ChatStateActionUpdateLastMessage
+  | ChatStateActionUpdateMessageById
+  | ChatStateActionReplaceMessageContent
   | ChatStateActionResetMessages
   | ChatStateActionSetCurrentChatId
   | ChatStateActionSetCurrentProjectId
@@ -322,6 +336,46 @@ const chatStateReducer = (
           }
         }
       }
+      return {
+        ...state,
+        messages: newMessages,
+      }
+    }
+    case CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID: {
+      if (!state.messages?.length) return state
+      const newMessages = [...state.messages]
+      const messageIndex = newMessages.findIndex(msg => msg.id === action.payload.messageId)
+      if (messageIndex === -1) return state
+      
+      const currentMessage = newMessages[messageIndex]
+      newMessages[messageIndex] = {
+        ...currentMessage,
+        ...action.payload.updates,
+        content: action.payload.updates.content !== undefined 
+          ? action.payload.updates.content 
+          : currentMessage.content,
+        updatedAt: new Date(), // Always update the timestamp when content changes
+      }
+      
+      return {
+        ...state,
+        messages: newMessages,
+      }
+    }
+    case CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT: {
+      if (!state.messages?.length) return state
+      const newMessages = [...state.messages]
+      const messageIndex = newMessages.findIndex(msg => msg.id === action.payload.messageId)
+      if (messageIndex === -1) return state
+      
+      const currentMessage = newMessages[messageIndex]
+      newMessages[messageIndex] = {
+        ...currentMessage,
+        content: action.payload.content,
+        ...action.payload.metadata,
+        updatedAt: new Date(),
+      }
+      
       return {
         ...state,
         messages: newMessages,
@@ -565,6 +619,39 @@ export function ChatStateProvider({
         // Refresh sidebar chats to include the new chat
         refetchSidebarChats()
         break
+      case 'message_stream_start':
+        // Handle new message creation for streaming
+        if (message.payload.id) {
+          console.debug('Received message_stream_start:', {
+            id: message.payload.id,
+            role: message.payload.role,
+            model: message.payload.model,
+            functionName: message.payload.functionName
+          })
+          
+          const newMessage = {
+            id: message.payload.id,
+            content: '', // Empty content initially
+            role: message.payload.role as 'assistant' | 'tool',
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            userId: '0', // Will be set by the server
+            chatId: state.currentChatId || '',
+            projectId: state.currentProjectId || null,
+            model: message.payload.model || state.selectedModel || '',
+            tokenUsage: 0,
+            rawResponseJson: null,
+            rawToolCallJson: null,
+            deletedAt: null,
+            // For tool messages, store function name in rawToolCallJson if available
+            ...(message.payload.functionName && { rawToolCallJson: JSON.stringify({ functionName: message.payload.functionName }) }),
+          }
+          dispatch({
+            type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+            payload: newMessage,
+          })
+        }
+        break
       case 'message':
         // Handle complete message
         if (message.payload.message) {
@@ -593,47 +680,94 @@ export function ChatStateProvider({
         }
         break
       case 'message_stream':
-        // Handle streaming message content
-        if (message.payload.message) {
+        // Handle streaming message content with message ID
+        if (message.payload.id && message.payload.message) {
           // Skip messages with undefined content
           if (message.payload.message.content === undefined) {
             break
           }
 
-          // Add missing fields for streaming messages
-          const streamingMessage = {
-            ...message.payload.message,
-            id: message.payload.message.id || `stream-${Date.now()}-${Math.random()}`,
-            createdAt: message.payload.message.createdAt || new Date(),
-            updatedAt: message.payload.message.updatedAt || new Date(),
-            userId: message.payload.message.userId || '0',
-            chatId: message.payload.message.chatId || state.currentChatId || '',
-            projectId: message.payload.message.projectId || state.currentProjectId || null,
-            model: message.payload.message.model || state.selectedModel || '',
-            tokenUsage: message.payload.message.tokenUsage || 0,
-            rawResponseJson: message.payload.message.rawResponseJson || null,
-            rawToolCallJson: message.payload.message.rawToolCallJson || null,
-            deletedAt: message.payload.message.deletedAt || null,
-          }
+          console.debug('Received message_stream:', {
+            id: message.payload.id,
+            content: message.payload.message.content,
+            role: message.payload.message.role,
+            currentMessagesCount: messagesRef.current?.length || 0
+          })
 
-          // For streaming messages, we need to check if we have a message of the same role
-          // and either append a new one or update the last one
+          // Update the specific message by ID
+          // For streaming, we need to append content to existing content
           const currentMessages = messagesRef.current || []
-          const lastMessage = currentMessages[currentMessages.length - 1]
-
-          // If the last message is of the same role, update it
-          if (lastMessage && lastMessage.role === streamingMessage.role) {
+          const targetMessage = currentMessages.find(msg => msg.id === message.payload.id)
+          
+          if (targetMessage) {
+            const newContent = targetMessage.content + (message.payload.message.content || '')
+            console.debug('Updating existing message:', {
+              id: message.payload.id,
+              oldContentLength: targetMessage.content.length,
+              newContentLength: newContent.length
+            })
             dispatch({
-              type: CHAT_STATE_ACTION.UPDATE_LAST_MESSAGE,
-              payload: streamingMessage,
+              type: CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID,
+              payload: {
+                messageId: message.payload.id,
+                updates: {
+                  content: newContent,
+                  // Update other fields if provided
+                  ...(message.payload.message.rawResponseJson && { rawResponseJson: message.payload.message.rawResponseJson }),
+                  ...(message.payload.tokenUsage && { tokenUsage: message.payload.tokenUsage }),
+                },
+              },
             })
           } else {
-            // Otherwise, append a new message
+            console.warn('Target message not found for streaming update:', {
+              id: message.payload.id,
+              availableIds: currentMessages.map(m => m.id)
+            })
+            // If message doesn't exist yet, create it as a fallback
+            const fallbackMessage = {
+              id: message.payload.id,
+              content: message.payload.message.content || '',
+              role: message.payload.message.role || 'assistant',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              userId: '0',
+              chatId: state.currentChatId || '',
+              projectId: state.currentProjectId || null,
+              model: message.payload.message.model || state.selectedModel || '',
+              tokenUsage: message.payload.tokenUsage || 0,
+              rawResponseJson: message.payload.message.rawResponseJson || null,
+              rawToolCallJson: message.payload.message.rawToolCallJson || null,
+              deletedAt: null,
+            }
             dispatch({
               type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-              payload: streamingMessage,
+              payload: fallbackMessage,
             })
           }
+        }
+        break
+      case 'message_stream_end':
+        // Handle end of streaming for a specific message
+        if (message.payload.id && message.payload.message) {
+          console.debug('Received message_stream_end:', {
+            id: message.payload.id,
+            role: message.payload.message.role,
+            contentLength: message.payload.message.content?.length || 0
+          })
+
+          // Replace the message content with final content and metadata
+          dispatch({
+            type: CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT,
+            payload: {
+              messageId: message.payload.id,
+              content: message.payload.message.content || '',
+              metadata: {
+                // Update other fields if provided
+                ...(message.payload.message.rawResponseJson && { rawResponseJson: message.payload.message.rawResponseJson }),
+                ...(message.payload.message.tokenUsage && { tokenUsage: message.payload.message.tokenUsage }),
+              },
+            },
+          })
         }
         break
       case 'end':

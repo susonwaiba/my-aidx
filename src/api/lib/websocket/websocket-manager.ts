@@ -280,6 +280,38 @@ export class WebSocketManager {
         // Create an AbortController for the completion
         const completionAbortController = new AbortController()
 
+        // Create empty AI message record for streaming
+        const emptyAiMessage = await db.message.create({
+          data: {
+            userId: chat.userId,
+            projectId: chat.projectId,
+            chatId: chat.id,
+            content: '', // Empty content initially
+            role: 'assistant',
+            model: model,
+            tokenUsage: 0, // Will be updated later
+            rawResponseJson: null,
+          },
+        })
+
+        // Send the empty AI message ID to frontend
+        console.debug('Sending AI message_stream_start:', {
+          messageId: emptyAiMessage.id,
+          role: 'assistant',
+          model: model
+        })
+        this.sendMessage({
+          type: 'message_stream_start',
+          payload: { 
+            id: emptyAiMessage.id,
+            role: 'assistant',
+            model: model,
+          },
+        })
+
+        // Small delay to ensure message_stream_start is processed before streaming begins
+        await new Promise(resolve => setTimeout(resolve, 10))
+
         try {
           await createCompletion({
             model,
@@ -294,10 +326,15 @@ export class WebSocketManager {
               : [],
             onMessage: async ({ message }) => {
               if (completionAbortController.signal.aborted) return
-              console.debug('Streaming message to client:', message)
+              console.debug('Streaming AI message to client:', {
+                messageId: emptyAiMessage.id,
+                content: message?.content,
+                role: message?.role
+              })
               this.sendMessage({
                 type: 'message_stream',
                 payload: {
+                  id: emptyAiMessage.id,
                   message,
                   finish_reason: null,
                 },
@@ -316,22 +353,24 @@ export class WebSocketManager {
 
               // Calculate token usage for assistant message
               const assistantTokenUsage = calculateTokenUsage(content)
-              const aiMessage = await db.message.create({
+
+              // Update the existing message with final content and token usage
+              const updatedAiMessage = await db.message.update({
+                where: { id: emptyAiMessage.id },
                 data: {
-                  userId: chat.userId,
-                  projectId: chat.projectId,
-                  chatId: chat.id,
                   content: content,
-                  role: 'assistant',
-                  model: model,
                   tokenUsage: assistantTokenUsage,
                   rawResponseJson: JSON.stringify(message),
                 },
               })
 
+              // Send message_stream_end to indicate this message's streaming is complete
               this.sendMessage({
-                type: 'message',
-                payload: { message: { ...aiMessage, content: undefined } },
+                type: 'message_stream_end',
+                payload: { 
+                  id: emptyAiMessage.id,
+                  message: { ...updatedAiMessage },
+                },
               })
             },
             abortSignal: completionAbortController.signal,
@@ -362,6 +401,40 @@ export class WebSocketManager {
               const args = JSON.parse(argJson)
               let toolMessage = ''
 
+              // Create empty tool message record for streaming
+              const emptyToolMessage = await db.message.create({
+                data: {
+                  userId: chat.userId,
+                  projectId: chat.projectId,
+                  chatId: chat.id,
+                  content: '', // Empty content initially
+                  role: 'tool',
+                  model: model,
+                  tokenUsage: 0, // Will be updated later
+                  rawResponseJson: null,
+                },
+              })
+
+              // Send the empty tool message ID to frontend
+              console.debug('Sending tool message_stream_start:', {
+                messageId: emptyToolMessage.id,
+                role: 'tool',
+                model: model,
+                functionName: functionName
+              })
+              this.sendMessage({
+                type: 'message_stream_start',
+                payload: { 
+                  id: emptyToolMessage.id,
+                  role: 'tool',
+                  model: model,
+                  functionName: functionName,
+                },
+              })
+
+              // Small delay to ensure message_stream_start is processed before streaming begins
+              await new Promise(resolve => setTimeout(resolve, 10))
+
               try {
                 toolMessage = await callFunction({
                   name: functionName,
@@ -379,34 +452,50 @@ export class WebSocketManager {
                 toolMessage
               )
 
-              // Save the complete tool message
-              const rawResponseJson = JSON.stringify({ toolCall })
+              // Calculate token usage for tool message
               const toolTokenUsage = calculateTokenUsage(toolMessage)
+              const rawResponseJson = JSON.stringify({ toolCall })
 
-              await db.message.create({
+              // Update the existing tool message with final content and token usage
+              await db.message.update({
+                where: { id: emptyToolMessage.id },
                 data: {
-                  userId: chat.userId,
-                  projectId: chat.projectId,
-                  chatId: chat.id,
                   content: toolMessage,
-                  role: 'tool',
-                  model: model,
                   tokenUsage: toolTokenUsage,
                   rawResponseJson: rawResponseJson,
                 },
               })
 
               // Send the result back to the client
+              console.debug('Sending tool message stream:', {
+                messageId: emptyToolMessage.id,
+                content: toolMessage,
+                functionName: functionName
+              })
               this.sendMessage({
                 type: 'message_stream',
                 payload: {
-                  message: {
+                  id: emptyToolMessage.id,
+                  message: { 
                     role: 'tool',
-                    content: `${toolMessage}`,
-                    rawResponseJson,
+                    content: toolMessage,
+                    rawResponseJson: rawResponseJson,
                   },
                   tokenUsage: toolTokenUsage,
                   finish_reason: null,
+                },
+              })
+
+              // Send message_stream_end to indicate this tool message's streaming is complete
+              this.sendMessage({
+                type: 'message_stream_end',
+                payload: { 
+                  id: emptyToolMessage.id,
+                  message: { 
+                    role: 'tool',
+                    content: toolMessage,
+                    rawResponseJson: rawResponseJson,
+                  },
                 },
               })
 
