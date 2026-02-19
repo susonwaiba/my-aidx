@@ -27,13 +27,13 @@ const server = serve({
     const url = new URL(req.url)
 
     // Only handle WebSocket upgrades for the /ws/chat path
-    if (url.pathname === '/ws/chat') {
+    if (url.pathname === '/ws') {
       const token = url.searchParams.get('token')
-      const success = server.upgrade(req, { data: { token } });
+      const success = server.upgrade(req, { data: { token } })
       if (success) {
         // Bun automatically returns a 101 Switching Protocols
         // if the upgrade succeeds
-        return undefined;
+        return undefined
       }
     }
 
@@ -47,8 +47,8 @@ const server = serve({
   websocket: {
     open(ws) {
       const manager = new WebSocketManager(ws as any)
-        // Store the manager with the WebSocket for later use
-        ; (ws as any).manager = manager
+      // Store the manager with the WebSocket for later use
+      ;(ws as any).manager = manager
     },
     message(ws, message) {
       const manager = (ws as any).manager
@@ -57,7 +57,7 @@ const server = serve({
       }
     },
     close(ws, code, reason) {
-      console.log('WebSocket closed:', ws, code, reason)
+      // console.log('WebSocket closed:', ws, code, reason)
       const manager = (ws as any).manager
       if (manager) {
         manager.cleanup()

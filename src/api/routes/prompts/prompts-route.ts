@@ -5,7 +5,7 @@ import { promptFormSchema } from '@/lib/zod/prompt-schema'
 export const promptsRoute = {
   async GET(req: Request) {
     try {
-      const currentUser = await getCurrentUser(req)
+      const currentUser = getCurrentUser(req)
       const { searchParams } = new URL(req.url)
       const promptId = searchParams.get('promptId')
 

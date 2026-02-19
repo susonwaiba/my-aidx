@@ -13,14 +13,14 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BrainIcon, Settings2Icon, WrenchIcon, XIcon } from 'lucide-react'
+import { useChatSessionContext } from '@/context/chat-session'
 
 interface ModelSelectorProps {
   isLoading?: boolean
 }
 
 export default function ModelSelector({ isLoading }: ModelSelectorProps) {
-  const state = useContext(ChatContext)
-  const dispatch = useContext(ChatDispatchContext)
+  const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [modelSearchQuery, setModelSearchQuery] = useState('')
 
@@ -31,7 +31,7 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
   )
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={setIsOpen} modal={true}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -42,8 +42,9 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
           <div className="flex items-center gap-2">
             <div className="text-sm truncate max-w-[120px] md:max-w-[180px]">
               {
-                LLM_CONFIGS[state.selectedModel || Object.keys(LLM_CONFIGS)[0]]
-                  ?.name
+                LLM_CONFIGS[
+                  chatSessionConfig.selectedModel || Object.keys(LLM_CONFIGS)[0]
+                ]?.name
               }
             </div>
           </div>
@@ -73,7 +74,6 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                 )}
               </div>
             ) : null}
-            <div className="text-sm">Models</div>
           </div>
           <div
             className="overflow-y-auto flex flex-col gap-1 p-2"
@@ -88,50 +88,14 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                 <button
                   key={model.id}
                   onClick={() => {
-                    dispatch({
-                      type: CHAT_STATE_ACTION.SET_SELECTED_MODEL,
-                      payload: model.id,
+                    setChatSessionConfig({
+                      ...chatSessionConfig,
+                      selectedModel: model.id,
                     })
-                    if (LLM_CONFIGS[model.id]?.modes) {
-                      const modes = LLM_CONFIGS[model.id]?.modes ?? {}
-                      if (state.selectedMode && !modes[state.selectedMode]) {
-                        dispatch({
-                          type: CHAT_STATE_ACTION.SET_SELECTED_MODE,
-                          payload: modes[0]?.id,
-                        })
-                      } else {
-                        dispatch({
-                          type: CHAT_STATE_ACTION.SET_SELECTED_MODE,
-                          payload: undefined,
-                        })
-                      }
-                    } else {
-                      dispatch({
-                        type: CHAT_STATE_ACTION.SET_SELECTED_MODE,
-                        payload: undefined,
-                      })
-                    }
-                    if (LLM_CONFIGS[model.id]?.tools) {
-                      let newTools = [...state.selectedTools]
-                      newTools = newTools.filter((tool) =>
-                        Object.values(LLM_CONFIGS[model.id]?.tools ?? {})?.some(
-                          (t) => t.id === tool
-                        )
-                      )
-                      dispatch({
-                        type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
-                        payload: newTools,
-                      })
-                    } else {
-                      dispatch({
-                        type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
-                        payload: [],
-                      })
-                    }
                     setIsOpen(false)
                   }}
                   className={`w-full p-0 text-left text-sm rounded-md outline-none cursor-pointer ${
-                    model.id === state.selectedModel
+                    model.id === chatSessionConfig.selectedModel
                       ? 'bg-primary/20 text-primary'
                       : 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50'
                   }`}
@@ -139,7 +103,7 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                   <div className="flex items-center justify-between gap-2 pl-2 pr-3 py-2">
                     <div className="flex items-center gap-1">
                       <div className="size-4">
-                        {model.id === state.selectedModel ? (
+                        {model.id === chatSessionConfig.selectedModel ? (
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
                             fill="none"

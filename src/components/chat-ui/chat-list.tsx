@@ -1,166 +1,266 @@
-import { useChatContext } from '../chat-provider/chat-provider'
-import { useEffect, useRef, useState } from 'react'
-import { MessageItem } from './message-item'
+import { useState } from 'react'
+import {
+  Message,
+  MessageAction,
+  MessageActions,
+  MessageAvatar,
+} from '@/components/prompt-kit/message'
+import { Markdown } from '@/components/prompt-kit/markdown'
+import { Tool } from '@/components/prompt-kit/tool'
+import {
+  CodeBlock,
+  CodeBlockCode,
+  CodeBlockGroup,
+} from '@/components/prompt-kit/code-block'
+import { Button } from '@/components/ui/button'
+import {
+  CheckIcon,
+  CopyIcon,
+  GitForkIcon,
+  InfoIcon,
+  PencilIcon,
+  RefreshCwIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useChatSessionContext } from '@/context/chat-session'
+import { formatDateTime } from '@/lib/formatters'
+import { LLM_CONFIGS } from '@/lib/llmConfig'
 
 export function ChatList() {
-  const { state, handleRegenerate, handleFork, handleDelete } = useChatContext()
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const [showLoading, setShowLoading] = useState(false)
+  const { chatMessages, isGenerating } = useChatSessionContext()
+  const [copied, setCopied] = useState(false)
 
-  const copyToClipboard = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      // You could add a toast notification here
-    } catch (error) {
-      console.error('Failed to copy text:', error)
-    }
-  }
-
-  // Smooth loading indicator transition
-  useEffect(() => {
-    if (state.isLoading) {
-      // Small delay to prevent flickering
-      const timer = setTimeout(() => setShowLoading(true), 100)
-      return () => clearTimeout(timer)
-    } else {
-      setShowLoading(false)
-    }
-  }, [state.isLoading])
-
-  // Auto-scroll to bottom when new messages are added
-  useEffect(() => {
-    if (state.shouldAutoScroll) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }
-  }, [state.messages, state.shouldAutoScroll])
-
-  const formatChatDate = (date: Date | string | null | undefined) => {
-    if (!date) {
-      return 'Unknown date'
-    }
-
-    try {
-      const dateObj = date instanceof Date ? date : new Date(date)
-
-      // Check if the date is valid
-      if (isNaN(dateObj.getTime())) {
-        return 'Invalid date'
-      }
-
-      const today = new Date()
-      const yesterday = new Date(today)
-      yesterday.setDate(yesterday.getDate() - 1)
-
-      // Check if it's today
-      if (dateObj.toDateString() === today.toDateString()) {
-        return 'Today'
-      }
-      // Check if it's yesterday
-      else if (dateObj.toDateString() === yesterday.toDateString()) {
-        return 'Yesterday'
-      }
-      // Check if it's within the last 7 days
-      else if (dateObj > new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)) {
-        return new Intl.DateTimeFormat('en-US', {
-          weekday: 'long',
-        }).format(dateObj)
-      }
-      // Otherwise show the full date
-      else {
-        return new Intl.DateTimeFormat('en-US', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }).format(dateObj)
-      }
-    } catch (error) {
-      console.error('Error formatting chat date:', error, date)
-      return 'Invalid date'
-    }
-  }
-
-  if (!state.messages || state.messages.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center min-h-[400px]">
-        <div className="text-center text-muted-foreground max-w-md mx-auto px-4">
-          <div className="text-2xl font-semibold mb-3">Welcome to AI-DX</div>
-          <div className="text-sm leading-relaxed">
-            Start a conversation by typing a message below.
-          </div>
-          <div className="text-sm leading-relaxed">
-            I'm here to help you with any questions, coding tasks, or general assistance you might need.
-          </div>
-        </div>
-      </div>
-    )
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
-    <div className="flex-1 overflow-y-auto pb-26">
-      <div className="max-w-3xl mx-auto px-4 space-y-6">
-        {/* Chat creation date header */}
-        <div className="flex justify-center pb-4">
-          <div className="inline-flex items-center px-3 py-1 rounded-full bg-muted/50 text-xs text-muted-foreground border border-border/50">
-            <span>{formatChatDate(state.currentChat?.createdAt ?? new Date().toDateString())}</span>
-          </div>
-        </div>
-
-        {state.messages
-          .filter(
-            (message) =>
-              message &&
-              message.content !== undefined &&
-              message.content !== null
-          )
-          .map((message, index) => {
-            // Additional validation to ensure message has required properties
-            if (!message.role) {
-              return null
-            }
-
-            return (
-              <MessageItem
-                key={message.id || `temp-${index}`}
-                message={message}
-                index={index}
-                onCopy={copyToClipboard}
-                onRegenerate={handleRegenerate}
-                onFork={handleFork}
-                onDelete={handleDelete}
-              />
-            )
-          })
-          .filter(Boolean)}
-
-        {/* Loading indicator with smooth transition */}
-        {showLoading && (
-          <div className="flex justify-start animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out">
-            <div className="max-w-[80%] rounded-lg px-4 py-3 bg-muted text-foreground border border-border/50 shadow-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                  <span className="text-xs font-medium text-primary">AI</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-xs">Generating...</span>
-                  <div className="flex gap-1">
-                    <div className="w-1.5 h-1.5 bg-muted-foreground rounded-full animate-bounce"></div>
+    <>
+      {chatMessages?.items
+        ?.filter(
+          (message) =>
+            message && message.content !== undefined && message.content !== null
+        )
+        .map((message, index) => {
+          const isLastMessage = index + 1 === chatMessages?.rowCount
+          return (
+            <Message
+              key={`msg-${message.id}-${index}`}
+              className={`group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              {message.role === 'tool' ? (
+                (() => {
+                  const rawResponseJson = JSON.parse(
+                    message?.rawResponseJson ?? '{}'
+                  )
+                  const toolArguments = JSON.parse(
+                    rawResponseJson?.toolCall?.function?.arguments ?? '{}'
+                  )
+                  if (
+                    ['terminal', 'bash', 'restart_dev_server'].includes(
+                      rawResponseJson?.toolCall?.function?.name
+                    )
+                  ) {
+                    return (
+                      <div className="w-full">
+                        <Tool
+                          className="w-full max-w-md mb-4"
+                          toolPart={{
+                            type:
+                              rawResponseJson?.toolCall?.function?.name ?? '',
+                            state: 'output-available',
+                            input: toolArguments,
+                          }}
+                        />
+                        <CodeBlock>
+                          <CodeBlockGroup className="border-border border-b px-4 py-2">
+                            <div className="flex items-center gap-2">
+                              <div className="bg-primary/10 text-primary rounded px-2 py-1 text-xs font-medium">
+                                Console
+                              </div>
+                              <span className="text-muted-foreground text-sm">
+                                Output
+                              </span>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                handleCopy(message.content)
+                              }}
+                            >
+                              {copied ? (
+                                <CheckIcon className="h-4 w-4 text-green-500" />
+                              ) : (
+                                <CopyIcon className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </CodeBlockGroup>
+                          <CodeBlockCode
+                            code={message.content}
+                            language="console"
+                            className="dark:[&_pre]:!bg-background"
+                          />
+                        </CodeBlock>
+                      </div>
+                    )
+                  }
+                  return (
+                    <Tool
+                      className="w-full max-w-md"
+                      toolPart={{
+                        type: rawResponseJson?.toolCall?.function?.name ?? '',
+                        state: 'output-available',
+                        input: toolArguments,
+                        output: {
+                          result: message.content,
+                        },
+                      }}
+                    />
+                  )
+                })()
+              ) : (
+                <div className="max-w-full">
+                  {message.role === 'assistant' ? (
+                    <div className="flex items-center gap-2">
+                      <div>
+                        <MessageAvatar
+                          src="#"
+                          alt="AI Assistant"
+                          fallback="AI"
+                        />
+                      </div>
+                      <div className="text-lg font-semibold">
+                        {message.model && LLM_CONFIGS[message.model]
+                          ? LLM_CONFIGS[message.model].name
+                          : message.model}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {formatDateTime(message.createdAt)}
+                      </div>
+                    </div>
+                  ) : null}
+                  <div
+                    className={`flex flex-col ${message.role === 'user' ? 'items-end' : ''} md:px-10`}
+                  >
                     <div
-                      className="w-1.5 h-1.5 bg-muted-foreground rounded-full animate-bounce"
-                      style={{ animationDelay: '0.1s' }}
-                    ></div>
-                    <div
-                      className="w-1.5 h-1.5 bg-muted-foreground rounded-full animate-bounce"
-                      style={{ animationDelay: '0.2s' }}
-                    ></div>
+                      className={`prose dark:prose-invert min-h-4 max-w-full ${message.role === 'user' ? 'inline bg-muted px-3 py-1 rounded-lg mb-4' : ''}`}
+                    >
+                      {message.role === 'assistant' ? (
+                        <Markdown>{message.content}</Markdown>
+                      ) : (
+                        message.content
+                      )}
+                    </div>
+                    {(isLastMessage && !isGenerating) || !isLastMessage ? (
+                      <MessageActions
+                        className={cn(
+                          '-ml-2.5 flex gap-0 md:opacity-0 transition-opacity duration-150 group-hover:opacity-100',
+                          isLastMessage && 'opacity-100 md:opacity-100'
+                        )}
+                      >
+                        <MessageAction tooltip="Edit" delayDuration={100}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full"
+                          >
+                            <PencilIcon />
+                          </Button>
+                        </MessageAction>
+                        <MessageAction tooltip="Copy" delayDuration={100}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full"
+                            onClick={() => {
+                              handleCopy(message.content)
+                            }}
+                          >
+                            <CopyIcon />
+                          </Button>
+                        </MessageAction>
+                        <MessageAction
+                          tooltip={
+                            <div>
+                              <div>Token used: {message?.tokenUsage}</div>
+                              <div>
+                                Character length: {message.content?.length}
+                              </div>
+                            </div>
+                          }
+                          delayDuration={100}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full"
+                          >
+                            <InfoIcon />
+                          </Button>
+                        </MessageAction>
+                        {message.role === 'assistant' ? (
+                          <>
+                            <MessageAction tooltip="Upvote" delayDuration={100}>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="rounded-full"
+                              >
+                                <ThumbsUpIcon />
+                              </Button>
+                            </MessageAction>
+                            <MessageAction
+                              tooltip="Downvote"
+                              delayDuration={100}
+                            >
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="rounded-full"
+                              >
+                                <ThumbsDownIcon />
+                              </Button>
+                            </MessageAction>
+                          </>
+                        ) : null}
+                        <MessageAction
+                          tooltip="Fork to new chat"
+                          delayDuration={100}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full"
+                          >
+                            <GitForkIcon className="rotate-180" />
+                          </Button>
+                        </MessageAction>
+                        <MessageAction
+                          tooltip="Regenerate from here"
+                          delayDuration={100}
+                        >
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full"
+                          >
+                            <RefreshCwIcon />
+                          </Button>
+                        </MessageAction>
+                      </MessageActions>
+                    ) : null}
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-    </div>
+              )}
+            </Message>
+          )
+        })}
+    </>
   )
 }

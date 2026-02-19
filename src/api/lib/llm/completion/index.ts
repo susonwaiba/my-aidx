@@ -17,6 +17,11 @@ export type CreateCompletionProps = {
   tools?: Array<ChatCompletionTool>
   debug?: boolean | 0 | 1 | 2 | 3
   onMessage?: (props: { message: ChatCompletionMessageParam }) => Promise<void>
+  onReasoning?: (props: {
+    message: ChatCompletionMessageParam & {
+      reasoning?: string
+    }
+  }) => Promise<void>
   onFinalMessage?: (props: {
     message: ChatCompletionMessageParam
   }) => Promise<void>

@@ -7,6 +7,7 @@ import {
   ChatCompletionDeveloperMessageParam,
 } from 'openai/resources/chat'
 import { CreateCompletionProps } from '@/api/lib/llm/completion'
+import { LLM_CONFIGS } from '@/lib/llmConfig'
 
 const NEWER_MODEL_INITIALS: string[] = []
 
@@ -40,16 +41,22 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     }
   }
 
+  console.log('createOpenAiCompletion->messages->', messages)
+  console.log('createOpenAiCompletion->tools->', props.tools)
   const completion = await openai.chat.completions.create({
     model: props.model,
     messages,
     stream: true,
-    max_tokens: props.max_tokens || 8000,
+    // max_tokens: props.max_tokens || 8000,
+    max_completion_tokens: props.max_tokens || 8000,
     temperature: 0.7,
-    // reasoning_effort: THINKING_MODELS?.includes(props.model)
-    //   ? "low"
+    // reasoning_effort: LLM_CONFIGS[props.model]?.features?.thinking
+    //   ? 'low'
     //   : undefined,
-    tools: props.tools,
+    tools: LLM_CONFIGS[props.model]?.features?.tools ? props.tools : undefined,
+    ...{
+      think: LLM_CONFIGS[props.model]?.features?.thinking ? true : undefined,
+    },
   })
 
   let finalText = ''
@@ -57,20 +64,31 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     number,
     ChatCompletionChunk.Choice.Delta.ToolCall
   > = {}
-  
+
   try {
     for await (const part of completion) {
       if (props.debug && Number(props.debug) >= 2) {
         console.debug('completion -> part:', JSON.stringify(part))
       }
       const text = part.choices[0]?.delta?.content || ''
-      if (text) {
+      if (text && text !== '') {
         finalText += text
         if (props?.onMessage) {
           props?.onMessage({
             message: {
               role: 'assistant',
               content: text,
+            },
+          })
+        }
+      }
+      const reasoning = (part.choices[0]?.delta as any)?.reasoning || ''
+      if (reasoning && reasoning !== '') {
+        if (props?.onReasoning) {
+          props?.onReasoning({
+            message: {
+              role: 'assistant',
+              reasoning: reasoning,
             },
           })
         }
@@ -111,7 +129,7 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
       throw error
     }
   }
-  
+
   if (props.onToolsCall && Object.keys(finalToolCalls).length > 0) {
     props.onToolsCall({
       tools: Object.values(finalToolCalls),
@@ -130,7 +148,10 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
   }
   if (props.debug) {
     console.debug('completion -> finalText:', finalText)
-    console.debug('completion -> finalToolCalls:', JSON.stringify(finalToolCalls))
+    console.debug(
+      'completion -> finalToolCalls:',
+      JSON.stringify(finalToolCalls)
+    )
   }
   return finalText
 }

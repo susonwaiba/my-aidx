@@ -11,8 +11,15 @@ import {
 import type { Chat, Message } from '@generated/prisma'
 import type { Project } from '@generated/prisma'
 import { useNavigate } from '@tanstack/react-router'
-import { useWebSocket, WebSocketMessage } from '@/hooks/useWebSocket'
-import { useChats, useChatMessages, useForkChat, useDeleteMessage, useAvailableForks } from '@/lib/query-hooks'
+import { useWebSocket, WebSocketMessage } from '@/hooks/use-web-socket'
+import {
+  useChats,
+  useChatMessages,
+  useForkChat,
+  useDeleteMessage,
+  useAvailableForks,
+} from '@/lib/query-hooks'
+import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 
 export type ChatState = {
   messages: Message[] | undefined
@@ -38,7 +45,7 @@ export type ChatState = {
 const initialChatState: ChatState = {
   messages: undefined,
   isLoading: false,
-  selectedModel: undefined,
+  selectedModel: LLM_DEFAULT_MODEL,
   selectedMode: undefined,
   selectedTools: [],
   currentChat: undefined,
@@ -321,8 +328,9 @@ const chatStateReducer = (
         newMessages[lastIndex] = {
           ...lastMessage,
           ...action.payload,
-          content: `${lastMessage?.content ?? ''}${action?.payload?.content ?? ''
-            }`,
+          content: `${lastMessage?.content ?? ''}${
+            action?.payload?.content ?? ''
+          }`,
         }
       } else {
         const secondLastIndex = newMessages.length - 2
@@ -331,8 +339,9 @@ const chatStateReducer = (
           newMessages[secondLastIndex] = {
             ...secondLastMessage,
             ...action.payload,
-            content: `${secondLastMessage?.content ?? ''}${action?.payload?.content ?? ''
-              }`,
+            content: `${secondLastMessage?.content ?? ''}${
+              action?.payload?.content ?? ''
+            }`,
           }
         }
       }
@@ -344,19 +353,22 @@ const chatStateReducer = (
     case CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID: {
       if (!state.messages?.length) return state
       const newMessages = [...state.messages]
-      const messageIndex = newMessages.findIndex(msg => msg.id === action.payload.messageId)
+      const messageIndex = newMessages.findIndex(
+        (msg) => msg.id === action.payload.messageId
+      )
       if (messageIndex === -1) return state
-      
+
       const currentMessage = newMessages[messageIndex]
       newMessages[messageIndex] = {
         ...currentMessage,
         ...action.payload.updates,
-        content: action.payload.updates.content !== undefined 
-          ? action.payload.updates.content 
-          : currentMessage.content,
+        content:
+          action.payload.updates.content !== undefined
+            ? action.payload.updates.content
+            : currentMessage.content,
         updatedAt: new Date(), // Always update the timestamp when content changes
       }
-      
+
       return {
         ...state,
         messages: newMessages,
@@ -365,9 +377,11 @@ const chatStateReducer = (
     case CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT: {
       if (!state.messages?.length) return state
       const newMessages = [...state.messages]
-      const messageIndex = newMessages.findIndex(msg => msg.id === action.payload.messageId)
+      const messageIndex = newMessages.findIndex(
+        (msg) => msg.id === action.payload.messageId
+      )
       if (messageIndex === -1) return state
-      
+
       const currentMessage = newMessages[messageIndex]
       newMessages[messageIndex] = {
         ...currentMessage,
@@ -375,7 +389,7 @@ const chatStateReducer = (
         ...action.payload.metadata,
         updatedAt: new Date(),
       }
-      
+
       return {
         ...state,
         messages: newMessages,
@@ -413,7 +427,9 @@ const chatStateReducer = (
     }
     case CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER: {
       if (!state.messages) return state
-      const messageIndex = state.messages.findIndex(msg => msg.id === action.payload)
+      const messageIndex = state.messages.findIndex(
+        (msg) => msg.id === action.payload
+      )
       if (messageIndex === -1) return state
 
       return {
@@ -423,12 +439,14 @@ const chatStateReducer = (
     }
     case CHAT_STATE_ACTION.REMOVE_MESSAGE: {
       if (!state.messages) return state
-      const messageIndex = state.messages.findIndex(msg => msg.id === action.payload)
+      const messageIndex = state.messages.findIndex(
+        (msg) => msg.id === action.payload
+      )
       if (messageIndex === -1) return state
 
       return {
         ...state,
-        messages: state.messages.filter(msg => msg.id !== action.payload),
+        messages: state.messages.filter((msg) => msg.id !== action.payload),
       }
     }
     case CHAT_STATE_ACTION.SET_AVAILABLE_FORKS: {
@@ -457,7 +475,7 @@ const chatStateReducer = (
 
 export const ChatContext = createContext<ChatState>(initialChatState)
 export const ChatDispatchContext = createContext<Dispatch<ChatStateAction>>(
-  () => { }
+  () => {}
 )
 
 export type ChatContextValue = {
@@ -476,16 +494,16 @@ export type ChatContextValue = {
 
 export const ChatContextWithActions = createContext<ChatContextValue>({
   state: initialChatState,
-  dispatch: () => { },
-  refetchSidebarChats: async () => { },
-  handleUserSubmit: async () => { },
-  handleRegenerate: async () => { },
-  handleFork: async () => { },
-  handleDelete: async () => { },
-  fetchAvailableForks: async () => { },
-  switchToFork: async () => { },
-  toggleForkSelector: () => { },
-  handleStopGeneration: () => { },
+  dispatch: () => {},
+  refetchSidebarChats: async () => {},
+  handleUserSubmit: async () => {},
+  handleRegenerate: async () => {},
+  handleFork: async () => {},
+  handleDelete: async () => {},
+  fetchAvailableForks: async () => {},
+  switchToFork: async () => {},
+  toggleForkSelector: () => {},
+  handleStopGeneration: () => {},
 })
 
 export type ChatStateProviderProps = {
@@ -511,13 +529,38 @@ export function ChatStateProvider({
   const currentSessionIdRef = useRef<string | null>(null)
 
   // TanStack Query hooks
-  const { data: sidebarChats, isLoading: isSidebarLoading, refetch: refetchSidebarChats } = useChats(state.currentProjectId)
-  const { data: chatData, isLoading: isMessagesLoading } = useChatMessages(state.currentChatId || '')
+  const {
+    data: sidebarChats,
+    isLoading: isSidebarLoading,
+    refetch: refetchSidebarChats,
+  } = useChats(state.currentProjectId)
+  const { data: chatData, isLoading: isMessagesLoading } = useChatMessages(
+    state.currentChatId || ''
+  )
   const { data: availableForks } = useAvailableForks(state.currentChatId || '')
 
   // Mutation hooks
   const forkChatMutation = useForkChat()
   const deleteMessageMutation = useDeleteMessage()
+
+  // Sync initialState
+  useEffect(() => {
+    if (initialState?.currentChatId === undefined) {
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_STATE,
+        payload: {
+          ...initialState,
+          currentChat: undefined,
+          messages: undefined,
+        },
+      })
+    } else {
+      dispatch({
+        type: CHAT_STATE_ACTION.SET_STATE,
+        payload: initialState ?? {},
+      })
+    }
+  }, [initialState])
 
   // Save selected project to session storage when it changes
   useEffect(() => {
@@ -551,38 +594,16 @@ export function ChatStateProvider({
     if (chatData) {
       if (chatData.messages) {
         dispatch({
-          type: CHAT_STATE_ACTION.SET_MESSAGES,
-          payload: chatData.messages,
-        })
-      }
-      dispatch({
-        type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
-        payload: chatData,
-      })
-      dispatch({
-        type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
-        payload: state.currentChatId,
-      })
-      dispatch({
-        type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID,
-        payload: state.currentChatId
-      })
-      if (chatData.projectId) {
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
-          payload: chatData.projectId,
+          type: CHAT_STATE_ACTION.SET_STATE,
+          payload: {
+            messages: chatData.messages,
+            currentForkId: state.currentChatId,
+            currentProjectId: chatData.projectId,
+          },
         })
       }
     }
   }, [chatData, state.currentChatId])
-
-  // Sync loading state
-  useEffect(() => {
-    dispatch({
-      type: CHAT_STATE_ACTION.SET_LOADING,
-      payload: isMessagesLoading,
-    })
-  }, [isMessagesLoading])
 
   // Sync available forks
   useEffect(() => {
@@ -595,126 +616,209 @@ export function ChatStateProvider({
   }, [availableForks])
 
   // Memoize WebSocket callbacks to prevent unnecessary reconnections
-  const handleWebSocketMessage = useCallback((message: WebSocketMessage) => {
-    switch (message.type) {
-      case 'connected': {
-        console.log('WebSocket connected')
-        break
-      }
-      case 'authenticated':
-        console.log('WebSocket authenticated')
-        break
-      case 'newChat':
-        // Handle new chat creation
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_CURRENT_CHAT,
-          payload: message.payload.chat,
-        })
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID,
-          payload: message.payload.chat.id,
-        })
-        // Navigate to the new chat URL
-        navigate({ to: `/c/${message.payload.chat.id}` })
-        // Refresh sidebar chats to include the new chat
-        refetchSidebarChats()
-        break
-      case 'message_stream_start':
-        // Handle new message creation for streaming
-        if (message.payload.id) {
-          console.debug('Received message_stream_start:', {
-            id: message.payload.id,
-            role: message.payload.role,
-            model: message.payload.model,
-            functionName: message.payload.functionName,
-            toolCall: message.payload.toolCall
-          })
-          
-          let rawResponseJson = null
-          // For tool messages, store tool call information in rawResponseJson if available
-          if (message.payload.role === 'tool' && message.payload.toolCall) {
-            rawResponseJson = JSON.stringify({ toolCall: message.payload.toolCall })
-          }
-          
-          const newMessage = {
-            id: message.payload.id,
-            content: '', // Empty content initially
-            role: message.payload.role as 'assistant' | 'tool',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            userId: '0', // Will be set by the server
-            chatId: state.currentChatId || '',
-            projectId: state.currentProjectId || null,
-            model: message.payload.model || state.selectedModel || '',
-            tokenUsage: 0,
-            rawResponseJson: rawResponseJson,
-            rawToolCallJson: null,
-            deletedAt: null,
-          }
-          dispatch({
-            type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-            payload: newMessage,
-          })
+  const handleWebSocketMessage = useCallback(
+    (message: WebSocketMessage) => {
+      switch (message.type) {
+        case 'connected': {
+          console.log('WebSocket connected')
+          break
         }
-        break
-      case 'message':
-        // Handle complete message
-        if (message.payload.message) {
-          // Skip messages with undefined content (these are sent by server to avoid sending full content)
-          if (message.payload.message.content === undefined) {
-            break
-          }
-
-          // If this is a user message, it might be replacing our temporary one
-          if (message.payload.message.role === 'user') {
-            // Remove the temporary message and add the real one
-            const currentMessages = messagesRef.current || []
-            const filteredMessages = currentMessages.filter(
-              (msg) => !msg.id.startsWith('temp-')
-            )
-            dispatch({
-              type: CHAT_STATE_ACTION.SET_MESSAGES,
-              payload: [...filteredMessages, message.payload.message],
+        case 'authenticated':
+          console.log('WebSocket authenticated')
+          break
+        case 'newChat':
+          // Handle new chat creation
+          dispatch({
+            type: CHAT_STATE_ACTION.SET_STATE,
+            payload: {
+              currentChatId: message.payload.chat.id,
+              currentChat: message.payload.chat,
+              isLoading: true,
+            },
+          })
+          // Refresh sidebar chats to include the new chat
+          refetchSidebarChats()
+          // Navigate to the new chat URL
+          navigate({ to: `/c/${message.payload.chat.id}` })
+          break
+        case 'message_stream_start':
+          // Handle new message creation for streaming
+          if (message.payload.id) {
+            console.debug('Received message_stream_start:', {
+              id: message.payload.id,
+              role: message.payload.role,
+              model: message.payload.model,
+              functionName: message.payload.functionName,
+              toolCall: message.payload.toolCall,
             })
-          } else {
+
+            let rawResponseJson = null
+            // For tool messages, store tool call information in rawResponseJson if available
+            if (message.payload.role === 'tool' && message.payload.toolCall) {
+              rawResponseJson = JSON.stringify({
+                toolCall: message.payload.toolCall,
+              })
+            }
+
+            const newMessage = {
+              id: message.payload.id,
+              content: '', // Empty content initially
+              role: message.payload.role as 'assistant' | 'tool',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              userId: '0', // Will be set by the server
+              chatId: state.currentChatId || '',
+              projectId: state.currentProjectId || null,
+              model: message.payload.model || state.selectedModel || '',
+              tokenUsage: 0,
+              rawResponseJson: rawResponseJson,
+              rawToolCallJson: null,
+              deletedAt: null,
+            }
             dispatch({
               type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-              payload: message.payload.message,
+              payload: newMessage,
             })
           }
-        }
-        break
-      case 'message_stream':
-        // Handle streaming message content with message ID
-        if (message.payload.id && message.payload.message) {
-          // Skip messages with undefined content
-          if (message.payload.message.content === undefined) {
-            break
+          break
+        case 'message':
+          // Handle complete message
+          if (message.payload.message) {
+            // Skip messages with undefined content (these are sent by server to avoid sending full content)
+            if (message.payload.message.content === undefined) {
+              break
+            }
+
+            // If this is a user message, it might be replacing our temporary one
+            if (message.payload.message.role === 'user') {
+              // Remove the temporary message and add the real one
+              const currentMessages = messagesRef.current || []
+              const filteredMessages = currentMessages.filter(
+                (msg) => !msg.id.startsWith('temp-')
+              )
+              dispatch({
+                type: CHAT_STATE_ACTION.SET_MESSAGES,
+                payload: [...filteredMessages, message.payload.message],
+              })
+            } else {
+              dispatch({
+                type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+                payload: message.payload.message,
+              })
+            }
           }
+          break
+        case 'message_stream':
+          // Handle streaming message content with message ID
+          if (message.payload.id && message.payload.message) {
+            // Skip messages with undefined content
+            if (message.payload.message.content === undefined) {
+              break
+            }
 
-          console.debug('Received message_stream:', {
-            id: message.payload.id,
-            content: message.payload.message.content,
-            role: message.payload.message.role,
-            currentMessagesCount: messagesRef.current?.length || 0
-          })
-
-          // Update the specific message by ID
-          // For streaming, we need to append content to existing content
-          const currentMessages = messagesRef.current || []
-          const targetMessage = currentMessages.find(msg => msg.id === message.payload.id)
-          
-          if (targetMessage) {
-            const newContent = targetMessage.content + (message.payload.message.content || '')
-            console.debug('Updating existing message:', {
+            console.debug('Received message_stream:', {
               id: message.payload.id,
-              oldContentLength: targetMessage.content.length,
-              newContentLength: newContent.length
+              content: message.payload.message.content,
+              role: message.payload.message.role,
+              currentMessagesCount: messagesRef.current?.length || 0,
             })
-            
+
+            // Update the specific message by ID
+            // For streaming, we need to append content to existing content
+            const currentMessages = messagesRef.current || []
+            const targetMessage = currentMessages.find(
+              (msg) => msg.id === message.payload.id
+            )
+
+            if (targetMessage) {
+              const newContent =
+                targetMessage.content + (message.payload.message.content || '')
+              console.debug('Updating existing message:', {
+                id: message.payload.id,
+                oldContentLength: targetMessage.content.length,
+                newContentLength: newContent.length,
+              })
+
+              // For tool messages, preserve the tool call information from message_stream_start
+              let rawResponseJson = targetMessage.rawResponseJson
+              if (
+                message.payload.message.role === 'tool' &&
+                message.payload.message.rawResponseJson
+              ) {
+                // Only update rawResponseJson if it's not already set (from message_stream_start)
+                if (!rawResponseJson) {
+                  rawResponseJson = message.payload.message.rawResponseJson
+                }
+              } else if (message.payload.message.rawResponseJson) {
+                rawResponseJson = message.payload.message.rawResponseJson
+              }
+
+              dispatch({
+                type: CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID,
+                payload: {
+                  messageId: message.payload.id,
+                  updates: {
+                    content: newContent,
+                    // Update other fields if provided
+                    ...(rawResponseJson && { rawResponseJson }),
+                    ...(message.payload.tokenUsage && {
+                      tokenUsage: message.payload.tokenUsage,
+                    }),
+                  },
+                },
+              })
+            } else {
+              console.warn('Target message not found for streaming update:', {
+                id: message.payload.id,
+                availableIds: currentMessages.map((m) => m.id),
+              })
+              // If message doesn't exist yet, create it as a fallback
+              const fallbackMessage = {
+                id: message.payload.id,
+                content: message.payload.message.content || '',
+                role: message.payload.message.role || 'assistant',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                userId: '0',
+                chatId: state.currentChatId || '',
+                projectId: state.currentProjectId || null,
+                model:
+                  message.payload.message.model || state.selectedModel || '',
+                tokenUsage: message.payload.tokenUsage || 0,
+                rawResponseJson:
+                  message.payload.message.rawResponseJson || null,
+                rawToolCallJson:
+                  message.payload.message.rawToolCallJson || null,
+                deletedAt: null,
+              }
+              dispatch({
+                type: CHAT_STATE_ACTION.APPEND_MESSAGE,
+                payload: fallbackMessage,
+              })
+            }
+          }
+          break
+        case 'message_stream_end':
+          // Handle end of streaming for a specific message
+          if (message.payload.id && message.payload.message) {
+            console.debug('Received message_stream_end:', {
+              id: message.payload.id,
+              role: message.payload.message.role,
+              contentLength: message.payload.message.content?.length || 0,
+            })
+
+            // Get the current message to preserve existing tool call information
+            const currentMessages = messagesRef.current || []
+            const currentMessage = currentMessages.find(
+              (msg) => msg.id === message.payload.id
+            )
+
             // For tool messages, preserve the tool call information from message_stream_start
-            let rawResponseJson = targetMessage.rawResponseJson
-            if (message.payload.message.role === 'tool' && message.payload.message.rawResponseJson) {
+            let rawResponseJson = currentMessage?.rawResponseJson
+            if (
+              message.payload.message.role === 'tool' &&
+              message.payload.message.rawResponseJson
+            ) {
               // Only update rawResponseJson if it's not already set (from message_stream_start)
               if (!rawResponseJson) {
                 rawResponseJson = message.payload.message.rawResponseJson
@@ -722,114 +826,64 @@ export function ChatStateProvider({
             } else if (message.payload.message.rawResponseJson) {
               rawResponseJson = message.payload.message.rawResponseJson
             }
-            
+
+            // Replace the message content with final content and metadata
             dispatch({
-              type: CHAT_STATE_ACTION.UPDATE_MESSAGE_BY_ID,
+              type: CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT,
               payload: {
                 messageId: message.payload.id,
-                updates: {
-                  content: newContent,
+                content: message.payload.message.content || '',
+                metadata: {
                   // Update other fields if provided
                   ...(rawResponseJson && { rawResponseJson }),
-                  ...(message.payload.tokenUsage && { tokenUsage: message.payload.tokenUsage }),
+                  ...(message.payload.message.tokenUsage && {
+                    tokenUsage: message.payload.message.tokenUsage,
+                  }),
                 },
               },
             })
-          } else {
-            console.warn('Target message not found for streaming update:', {
-              id: message.payload.id,
-              availableIds: currentMessages.map(m => m.id)
-            })
-            // If message doesn't exist yet, create it as a fallback
-            const fallbackMessage = {
-              id: message.payload.id,
-              content: message.payload.message.content || '',
-              role: message.payload.message.role || 'assistant',
-              createdAt: new Date(),
-              updatedAt: new Date(),
-              userId: '0',
-              chatId: state.currentChatId || '',
-              projectId: state.currentProjectId || null,
-              model: message.payload.message.model || state.selectedModel || '',
-              tokenUsage: message.payload.tokenUsage || 0,
-              rawResponseJson: message.payload.message.rawResponseJson || null,
-              rawToolCallJson: message.payload.message.rawToolCallJson || null,
-              deletedAt: null,
-            }
-            dispatch({
-              type: CHAT_STATE_ACTION.APPEND_MESSAGE,
-              payload: fallbackMessage,
-            })
           }
-        }
-        break
-      case 'message_stream_end':
-        // Handle end of streaming for a specific message
-        if (message.payload.id && message.payload.message) {
-          console.debug('Received message_stream_end:', {
-            id: message.payload.id,
-            role: message.payload.message.role,
-            contentLength: message.payload.message.content?.length || 0
-          })
-
-          // Get the current message to preserve existing tool call information
-          const currentMessages = messagesRef.current || []
-          const currentMessage = currentMessages.find(msg => msg.id === message.payload.id)
-          
-          // For tool messages, preserve the tool call information from message_stream_start
-          let rawResponseJson = currentMessage?.rawResponseJson
-          if (message.payload.message.role === 'tool' && message.payload.message.rawResponseJson) {
-            // Only update rawResponseJson if it's not already set (from message_stream_start)
-            if (!rawResponseJson) {
-              rawResponseJson = message.payload.message.rawResponseJson
-            }
-          } else if (message.payload.message.rawResponseJson) {
-            rawResponseJson = message.payload.message.rawResponseJson
-          }
-          
-          // Replace the message content with final content and metadata
+          break
+        case 'end':
+          // Handle end of stream
           dispatch({
-            type: CHAT_STATE_ACTION.REPLACE_MESSAGE_CONTENT,
-            payload: {
-              messageId: message.payload.id,
-              content: message.payload.message.content || '',
-              metadata: {
-                // Update other fields if provided
-                ...(rawResponseJson && { rawResponseJson }),
-                ...(message.payload.message.tokenUsage && { tokenUsage: message.payload.message.tokenUsage }),
-              },
-            },
+            type: CHAT_STATE_ACTION.SET_LOADING,
+            payload: false,
           })
-        }
-        break
-      case 'end':
-        // Handle end of stream
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_LOADING,
-          payload: false,
-        })
-        break
-      case 'error':
-        console.error('WebSocket error:', message.payload.message)
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_LOADING,
-          payload: false,
-        })
-        break
-      case 'cancelled':
-        console.log('Generation cancelled')
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_LOADING,
-          payload: false,
-        })
-        break
-    }
-  }, [dispatch, navigate, state.currentChatId, state.currentProjectId, state.selectedModel, refetchSidebarChats])
+          break
+        case 'error':
+          console.error('WebSocket error:', message.payload.message)
+          dispatch({
+            type: CHAT_STATE_ACTION.SET_LOADING,
+            payload: false,
+          })
+          break
+        case 'cancelled':
+          console.log('Generation cancelled')
+          dispatch({
+            type: CHAT_STATE_ACTION.SET_LOADING,
+            payload: false,
+          })
+          break
+      }
+    },
+    [
+      dispatch,
+      navigate,
+      state.currentChatId,
+      state.currentProjectId,
+      state.selectedModel,
+      refetchSidebarChats,
+    ]
+  )
 
-  const handleWebSocketError = useCallback((error: Event) => {
-    console.error('WebSocket error:', error)
-    dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
-  }, [dispatch])
+  const handleWebSocketError = useCallback(
+    (error: Event) => {
+      console.error('WebSocket error:', error)
+      dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: false })
+    },
+    [dispatch]
+  )
 
   const handleWebSocketClose = useCallback(() => {
     console.log('WebSocket connection closed')
@@ -859,7 +913,7 @@ export function ChatStateProvider({
         userId: '0', // Will be set by the server
         chatId: state.currentChatId || '',
         projectId: state.currentProjectId || null,
-        model: state.selectedModel || 'claude-3-7-sonnet-20250219',
+        model: state.selectedModel || LLM_DEFAULT_MODEL,
         tokenUsage: 0,
         rawResponseJson: null,
         rawToolCallJson: null,
@@ -871,7 +925,7 @@ export function ChatStateProvider({
         // Send message via WebSocket
         const success = sendChatMessage({
           message: input,
-          model: state.selectedModel || 'claude-3-7-sonnet-20250219',
+          model: state.selectedModel || LLM_DEFAULT_MODEL,
           chatId: state.currentChatId,
           projectId: state.currentProjectId,
         })
@@ -934,104 +988,136 @@ export function ChatStateProvider({
     connect()
   }, [connect])
 
-  const handleRegenerate = useCallback(async (messageId: string) => {
-    if (!state.messages) return
+  const handleRegenerate = useCallback(
+    async (messageId: string) => {
+      if (!state.messages) return
 
-    // Find the message to regenerate
-    const messageIndex = state.messages.findIndex(msg => msg.id === messageId)
-    if (messageIndex === -1) return
+      // Find the message to regenerate
+      const messageIndex = state.messages.findIndex(
+        (msg) => msg.id === messageId
+      )
+      if (messageIndex === -1) return
 
-    const message = state.messages[messageIndex]
+      const message = state.messages[messageIndex]
 
-    // Only regenerate assistant and tool messages
-    if (message.role !== 'assistant' && message.role !== 'tool') return
+      // Only regenerate assistant and tool messages
+      if (message.role !== 'assistant' && message.role !== 'tool') return
 
-    // Find the user message that preceded this AI response
-    let userMessageIndex = messageIndex - 1
-    while (userMessageIndex >= 0 && state.messages[userMessageIndex].role !== 'user') {
-      userMessageIndex--
-    }
+      // Find the user message that preceded this AI response
+      let userMessageIndex = messageIndex - 1
+      while (
+        userMessageIndex >= 0 &&
+        state.messages[userMessageIndex].role !== 'user'
+      ) {
+        userMessageIndex--
+      }
 
-    if (userMessageIndex === -1) return
+      if (userMessageIndex === -1) return
 
-    const userMessage = state.messages[userMessageIndex]
+      const userMessage = state.messages[userMessageIndex]
 
-    // Remove messages after the user message (including the AI response we want to regenerate)
-    dispatch({
-      type: CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER,
-      payload: userMessage.id,
-    })
-
-    // Re-submit the user message to regenerate the AI response
-    await handleUserSubmit(userMessage.content)
-  }, [state.messages, handleUserSubmit, dispatch])
-
-  const handleFork = useCallback(async (messageId: string) => {
-    if (!state.messages || !state.currentChatId) return
-
-    // Find the message to fork from
-    const messageIndex = state.messages.findIndex(msg => msg.id === messageId)
-    if (messageIndex === -1) return
-
-    try {
-      const forkedChat = await forkChatMutation.mutateAsync({
-        chatId: state.currentChatId,
-        messageId: messageId,
-        projectId: state.currentProjectId,
-      })
-
-      // Navigate to the new forked chat
-      navigate({ to: `/c/${forkedChat.id}` })
-
-      // Refresh sidebar chats to include the new fork
-      refetchSidebarChats()
-    } catch (error) {
-      console.error('Error creating fork:', error)
-    }
-  }, [state.messages, state.currentChatId, state.currentProjectId, navigate, refetchSidebarChats, forkChatMutation])
-
-  const handleDelete = useCallback(async (messageId: string) => {
-    if (!state.messages) return
-
-    try {
-      await deleteMessageMutation.mutateAsync(messageId)
-
-      // Remove the message from the local state
+      // Remove messages after the user message (including the AI response we want to regenerate)
       dispatch({
-        type: CHAT_STATE_ACTION.REMOVE_MESSAGE,
-        payload: messageId,
+        type: CHAT_STATE_ACTION.REMOVE_MESSAGES_AFTER,
+        payload: userMessage.id,
       })
 
-      // Refresh sidebar chats to update any chat metadata
-      refetchSidebarChats()
-    } catch (error) {
-      console.error('Error deleting message:', error)
-    }
-  }, [state.messages, dispatch, refetchSidebarChats, deleteMessageMutation])
+      // Re-submit the user message to regenerate the AI response
+      await handleUserSubmit(userMessage.content)
+    },
+    [state.messages, handleUserSubmit, dispatch]
+  )
+
+  const handleFork = useCallback(
+    async (messageId: string) => {
+      if (!state.messages || !state.currentChatId) return
+
+      // Find the message to fork from
+      const messageIndex = state.messages.findIndex(
+        (msg) => msg.id === messageId
+      )
+      if (messageIndex === -1) return
+
+      try {
+        const forkedChat = await forkChatMutation.mutateAsync({
+          chatId: state.currentChatId,
+          messageId: messageId,
+          projectId: state.currentProjectId,
+        })
+
+        // Navigate to the new forked chat
+        navigate({ to: `/c/${forkedChat.id}` })
+
+        // Refresh sidebar chats to include the new fork
+        refetchSidebarChats()
+      } catch (error) {
+        console.error('Error creating fork:', error)
+      }
+    },
+    [
+      state.messages,
+      state.currentChatId,
+      state.currentProjectId,
+      navigate,
+      refetchSidebarChats,
+      forkChatMutation,
+    ]
+  )
+
+  const handleDelete = useCallback(
+    async (messageId: string) => {
+      if (!state.messages) return
+
+      try {
+        await deleteMessageMutation.mutateAsync(messageId)
+
+        // Remove the message from the local state
+        dispatch({
+          type: CHAT_STATE_ACTION.REMOVE_MESSAGE,
+          payload: messageId,
+        })
+
+        // Refresh sidebar chats to update any chat metadata
+        refetchSidebarChats()
+      } catch (error) {
+        console.error('Error deleting message:', error)
+      }
+    },
+    [state.messages, dispatch, refetchSidebarChats, deleteMessageMutation]
+  )
 
   const fetchAvailableForks = useCallback(async () => {
     // This is now handled by the useAvailableForks hook
     // The data is automatically synced to state via useEffect
   }, [])
 
-  const switchToFork = useCallback(async (forkId: string) => {
-    try {
-      navigate({ to: `/c/${forkId}` })
+  const switchToFork = useCallback(
+    async (forkId: string) => {
+      try {
+        navigate({ to: `/c/${forkId}` })
 
-      // Update current fork ID
-      dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID, payload: forkId })
+        // Update current fork ID
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_CURRENT_FORK_ID,
+          payload: forkId,
+        })
 
-      // Hide fork selector
-      dispatch({ type: CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR, payload: false })
-    } catch (error) {
-      console.error('Error switching to fork:', error)
-    }
-  }, [dispatch, navigate])
+        // Hide fork selector
+        dispatch({
+          type: CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR,
+          payload: false,
+        })
+      } catch (error) {
+        console.error('Error switching to fork:', error)
+      }
+    },
+    [dispatch, navigate]
+  )
 
   const toggleForkSelector = useCallback(() => {
     dispatch({
       type: CHAT_STATE_ACTION.SET_SHOW_FORK_SELECTOR,
-      payload: !state.showForkSelector
+      payload: !state.showForkSelector,
     })
   }, [state.showForkSelector, dispatch])
 

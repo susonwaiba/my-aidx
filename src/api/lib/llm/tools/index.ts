@@ -5,7 +5,7 @@ import {
   getCurrentWeatherTool,
 } from '@/api/lib/llm/tools/get-current-weather'
 import { terminal, terminalTool } from '@/api/lib/llm/tools/terminal'
-import { testRunner, testRunnerTool } from '@/api/lib/llm/tools/testRunner'
+import { testRunner, testRunnerTool } from '@/api/lib/llm/tools/test-runner'
 import {
   testCoverageRunner,
   testCoverageRunnerTool,
@@ -16,22 +16,28 @@ import {
   buildProjectTool,
 } from '@/api/lib/llm/tools/build-project'
 import { callMcpFunction, loadMcpTools } from '@/api/lib/llm/mcp'
+import {
+  restartDevServer,
+  restartDevServerTool,
+} from '@/api/lib/llm/tools/restart-dev-server'
 
 export const TOOLS: ChatCompletionTool[] = [
   getCurrentWeatherTool,
   terminalTool,
-  lintFixerTool,
-  testRunnerTool,
-  testCoverageRunnerTool,
+  // lintFixerTool,
+  // testRunnerTool,
+  // testCoverageRunnerTool,
+  restartDevServerTool,
   buildProjectTool,
 ]
 
 const TOOLS_FOR_PROJECT: string[] = [
   'terminal',
+  'restart_dev_server',
   'build_project',
-  'lint_fixer',
-  'test_runner',
-  'test_coverage_runner',
+  // 'lint_fixer',
+  // 'test_runner',
+  // 'test_coverage_runner',
 ]
 
 const TOOLS_NOT_FOR_PROJECT: string[] = ['get_current_weather']
@@ -128,6 +134,8 @@ export const callFunction = async ({
     return await testCoverageRunner({ ...args, projectId })
   } else if (name === 'lint_fixer' && projectId) {
     return await lintFixer({ ...args, projectId })
+  } else if (name === 'restart_dev_server' && projectId) {
+    return await restartDevServer({ ...args, projectId })
   } else if (name === 'build_project' && projectId) {
     return await buildProject({ ...args, projectId })
   } else if (projectId) {

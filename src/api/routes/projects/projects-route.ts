@@ -27,7 +27,7 @@ export const projectsRoute = {
 
       // Return all projects for the user
       const projects = await db.project.findMany({
-        where: { 
+        where: {
           userId: currentUser.id,
           deletedAt: null,
         },
@@ -81,10 +81,13 @@ export const projectsRoute = {
       const projectId = searchParams.get('projectId')
 
       if (!projectId) {
-        return new Response(JSON.stringify({ error: 'Project ID is required' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return new Response(
+          JSON.stringify({ error: 'Project ID is required' }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
       }
 
       const body = await req.json()
@@ -126,10 +129,13 @@ export const projectsRoute = {
       const projectId = searchParams.get('projectId')
 
       if (!projectId) {
-        return new Response(JSON.stringify({ error: 'Project ID is required' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return new Response(
+          JSON.stringify({ error: 'Project ID is required' }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
       }
 
       const project = await db.project.findUnique({
@@ -149,10 +155,13 @@ export const projectsRoute = {
         data: { deletedAt: new Date() },
       })
 
-      return new Response(JSON.stringify({ message: 'Project deleted successfully' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return new Response(
+        JSON.stringify({ message: 'Project deleted successfully' }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      )
     } catch (error) {
       console.error('Error deleting project:', error)
       return new Response(JSON.stringify({ error: 'Internal server error' }), {
@@ -161,4 +170,5 @@ export const projectsRoute = {
       })
     }
   },
-} 
+}
+

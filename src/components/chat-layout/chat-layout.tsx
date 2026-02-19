@@ -1,113 +1,63 @@
-import { ReactElement, useEffect } from 'react'
-import { Link, Navigate, Outlet, useParams } from '@tanstack/react-router'
+import { ReactElement, useState } from 'react'
+import { Navigate, Outlet } from '@tanstack/react-router'
 import { ChatSidebar } from '@/components/chat-sidebar/chat-sidebar'
-import { ThemeToggle } from '@/components/theme-provider/theme-toggle'
-import {
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from '@/components/ui/sidebar'
-import { ChatStateProvider, useChatContext, CHAT_STATE_ACTION } from '@/components/chat-provider/chat-provider'
-import { Button } from '@/components/ui/button'
-import { PenBoxIcon, SearchIcon, ShareIcon, GitBranch } from 'lucide-react'
-import { LLM_CONFIGS } from '@/lib/llmConfig'
-import { UserDropdown } from '@/components/user-dropdown/user-dropdown'
+import { SidebarProvider } from '@/components/ui/sidebar'
 import { useAuth } from '@/auth-provider'
+import { WebSocketContextProvider } from '@/context/web-socket'
+import { Spinner } from '@/components/ui/spinner'
+import { ChatSidebarContextProvider } from '@/context/chat-sidebar'
+import { ChatSessionContextProvider } from '@/context/chat-session'
 
-const INITIAL_MODEL = LLM_CONFIGS[Object.keys(LLM_CONFIGS)[0]].id
+const SIDEBAR_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_sidebar_state`
 
 export type ChatLayoutProps = {
   children?: ReactElement | ReactElement[]
 }
 
-function ChatLayoutContent() {
-  const { id: chatId } = useParams({ strict: false })
-  const { state, toggleForkSelector, dispatch } = useChatContext()
-
-  // Update currentChatId when route parameter changes
-  useEffect(() => {
-    dispatch({ type: CHAT_STATE_ACTION.SET_CURRENT_CHAT_ID, payload: chatId ?? undefined })
-  }, [chatId, dispatch])
-
+export function ChatLayoutInternal({ children }: ChatLayoutProps) {
+  const [isOpen, setIsOpen] = useState<boolean>(
+    localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
+  )
   return (
-    <SidebarProvider>
+    <SidebarProvider
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open)
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, open ? 'true' : 'false')
+      }}
+    >
       <ChatSidebar />
-      <main className="grow-1">
-        <div className="sticky top-0 left-0 w-full flex items-center justify-between px-3 py-2 z-50 bg-background/60 backdrop-blur-sm">
-          <div className="flex items-center gap-1">
-            <RenderSidebarTrigger />
-          </div>
-          <div className="flex items-center gap-1">
-            {/* Show fork button if we have forks or are in a forked chat */}
-            {(state.availableForks.length > 0 || state.currentChat?.parentChatId) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                title="View forks"
-                onClick={toggleForkSelector}
-              >
-                <GitBranch className="w-4 h-4" />
-              </Button>
-            )}
-            <Link to="/share">
-              <Button type="button" variant="ghost" size="icon" title="Share">
-                <ShareIcon className="w-4 h-4" />
-              </Button>
-            </Link>
-            <ThemeToggle />
-            <UserDropdown />
-          </div>
-        </div>
-        <Outlet />
-      </main>
+      {children}
     </SidebarProvider>
   )
 }
 
 export function ChatLayout() {
   const { isAuthenticated, isPending } = useAuth()
-  const { id: chatId } = useParams({ strict: false })
 
-  if (!isAuthenticated && !isPending) {
-    return <Navigate to="/login" replace />
+  if (!isAuthenticated) {
+    if (isPending) {
+      return (
+        <div className="h-screen flex justify-center items-center">
+          <Spinner />
+        </div>
+      )
+    } else {
+      return <Navigate to="/login" replace />
+    }
   }
 
   return (
-    <ChatStateProvider
-      initialState={{
-        selectedModel: INITIAL_MODEL,
-        selectedMode: undefined,
-        selectedTools: [],
-        currentChatId: chatId ?? undefined,
-        // Don't set currentProjectId here - let the provider load from session storage
-      }}
-    >
-      <ChatLayoutContent />
-    </ChatStateProvider>
-  )
-}
-
-export function RenderSidebarTrigger() {
-  const { state: sidebarState, isMobile } = useSidebar()
-
-  if (sidebarState === 'expanded' && !isMobile) {
-    return null
-  }
-
-  return (
-    <>
-      <SidebarTrigger className="h-9 w-9" size="icon" title="Toggle sidebar" />
-      <Link to="/search">
-        <Button type="button" variant="ghost" size="icon" title="Search">
-          <SearchIcon className="w-4 h-4" />
-        </Button>
-      </Link>
-      <Link to="/">
-        <Button type="button" variant="ghost" size="icon" title="New chat">
-          <PenBoxIcon className="w-4 h-4" />
-        </Button>
-      </Link>
-    </>
+    <ChatSidebarContextProvider>
+      <ChatSessionContextProvider>
+        <WebSocketContextProvider>
+          <ChatLayoutInternal>
+            <main className="grow max-w-full">
+              <Outlet />
+            </main>
+          </ChatLayoutInternal>
+        </WebSocketContextProvider>
+      </ChatSessionContextProvider>
+    </ChatSidebarContextProvider>
   )
 }

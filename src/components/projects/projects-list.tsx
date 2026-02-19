@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/dialog'
 import { ProjectsForm } from './projects-form'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
+import { formatDateTime } from '@/lib/formatters'
+import { Link } from '@tanstack/react-router'
 
 interface Project {
   id: string
@@ -39,7 +41,6 @@ interface ProjectsListProps {
   onCreate: (data: ProjectFormSchema) => void
   onSelectProject: (projectId: string | null) => void
   isPending?: boolean
-  editProjectId?: string | null
 }
 
 export function ProjectsList({
@@ -50,28 +51,10 @@ export function ProjectsList({
   onCreate,
   onSelectProject,
   isPending = false,
-  editProjectId,
 }: ProjectsListProps) {
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
-
-  // Auto-open edit modal when editProjectId is provided
-  useEffect(() => {
-    console.log('ProjectsList - Auto-edit effect:', {
-      editProjectId,
-      projectsCount: projects.length,
-      projects: projects.map(p => ({ id: p.id, name: p.name }))
-    })
-    
-    if (editProjectId && projects.length > 0) {
-      const projectToEdit = projects.find(project => project.id === editProjectId)
-      console.log('ProjectsList - Found project to edit:', projectToEdit)
-      if (projectToEdit) {
-        setEditingProject(projectToEdit)
-      }
-    }
-  }, [editProjectId, projects])
 
   const handleEdit = (data: ProjectFormSchema) => {
     if (editingProject) {
@@ -92,14 +75,6 @@ export function ProjectsList({
     }
   }
 
-  const handleSelectProject = (projectId: string | null) => {
-    onSelectProject(projectId)
-  }
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString()
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -111,45 +86,13 @@ export function ProjectsList({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 px-4">
-        {/* No Project Option */}
-        <Card 
-          className={`cursor-pointer transition-all hover:shadow-md relative ${
-            !selectedProjectId ? 'ring-2 ring-primary' : ''
-          }`}
-          onClick={() => handleSelectProject(null)}
-        >
-          {!selectedProjectId && (
-            <div className="absolute -top-2 -right-2 z-10">
-              <Check className="w-5 h-5 text-primary bg-background rounded-full p-0.5" />
-            </div>
-          )}
-          <CardHeader>
-            <div className="flex justify-between items-start">
-              <div className="flex-1">
-                <CardTitle className="text-lg">
-                  No Project
-                </CardTitle>
-                <div className="flex items-center gap-2 mt-2">
-                  <Badge variant="secondary">Deselect active project</Badge>
-                </div>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">
-              Work without an active project context
-            </p>
-          </CardContent>
-        </Card>
-
         {/* Project Cards */}
         {projects.map((project) => (
-          <Card 
+          <Card
             key={project.id}
-            className={`cursor-pointer transition-all hover:shadow-md relative ${
+            className={`transition-all hover:shadow-md relative ${
               selectedProjectId === project.id ? 'ring-2 ring-primary' : ''
             }`}
-            onClick={() => handleSelectProject(project.id)}
           >
             {selectedProjectId === project.id && (
               <div className="absolute -top-2 -right-2 z-10">
@@ -159,21 +102,22 @@ export function ProjectsList({
             <CardHeader>
               <div className="flex justify-between items-start">
                 <div className="flex-1">
-                  <CardTitle className="text-lg">
-                    {project.name}
-                  </CardTitle>
+                  <CardTitle className="text-lg">{project.name}</CardTitle>
                   <div className="flex items-center gap-2 mt-2">
                     <Badge variant="secondary">
-                      Created: {formatDate(project.createdAt)}
+                      Created: {formatDateTime(project.createdAt)}
                     </Badge>
                     {project.updatedAt !== project.createdAt && (
                       <Badge variant="outline">
-                        Updated: {formatDate(project.updatedAt)}
+                        Updated: {formatDateTime(project.updatedAt)}
                       </Badge>
                     )}
                   </div>
                 </div>
-                <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                <div
+                  className="flex gap-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Button
                     variant="outline"
                     size="sm"
@@ -200,11 +144,12 @@ export function ProjectsList({
               {project.systemPrompt && (
                 <div className="text-xs text-muted-foreground">
                   <span className="font-medium">System Prompt:</span>
-                  <p className="mt-1 line-clamp-2">
-                    {project.systemPrompt}
-                  </p>
+                  <p className="mt-1 line-clamp-2">{project.systemPrompt}</p>
                 </div>
               )}
+              <Button>
+                <Link to={`/p/${project.id}`}>Switch</Link>
+              </Button>
             </CardContent>
           </Card>
         ))}
@@ -239,7 +184,10 @@ export function ProjectsList({
       </Dialog>
 
       {/* Edit Dialog */}
-      <Dialog open={!!editingProject} onOpenChange={() => setEditingProject(null)}>
+      <Dialog
+        open={!!editingProject}
+        onOpenChange={() => setEditingProject(null)}
+      >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit Project</DialogTitle>
@@ -260,17 +208,24 @@ export function ProjectsList({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!deletingProject} onOpenChange={() => setDeletingProject(null)}>
+      <AlertDialog
+        open={!!deletingProject}
+        onOpenChange={() => setDeletingProject(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Project</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete "{deletingProject?.name}"? This action cannot be undone.
+              Are you sure you want to delete "{deletingProject?.name}"? This
+              action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground"
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -278,4 +233,5 @@ export function ProjectsList({
       </AlertDialog>
     </div>
   )
-} 
+}
+

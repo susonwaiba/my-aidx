@@ -82,7 +82,7 @@ export const terminal = async ({
     const onComplete = () => {
       const completeOutput = output.join('')
       if (completeOutput && completeOutput !== '') {
-        resolve('```console\n' + completeOutput + '```')
+        resolve(completeOutput)
       }
       resolve('Ok')
     }

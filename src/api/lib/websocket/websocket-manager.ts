@@ -1,6 +1,6 @@
 import { db } from '@/api/lib/db'
 import { getCurrentUser } from '@/api/lib/auth'
-import { createCompletion } from '@/api/lib/llm/completion'
+import { createCompletionWithTools } from '@/api/lib/llm/completion'
 import { calculateTokenUsage } from '@/api/lib/llm/token-helper'
 import { callFunction, getTools } from '@/api/lib/llm/tools'
 import { mapMessagesChatCompletion } from '@/api/lib/llm/message-helper'
@@ -8,8 +8,11 @@ import {
   systemPromptCodingAgent,
   systemPromptHelpfulAssistant,
 } from '@/api/lib/llm/prompts/system-prompts'
-import { LLM_CONFIGS } from '@/lib/llmConfig'
+import { LLM_CONFIGS, LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { env } from '@/env'
+import { getRecentChats } from '@/api/services/chat.services'
+import { getChatMessages } from '@/api/services/message.services'
+import { getProject } from '@/api/services/project.services'
 
 export interface WebSocketMessage {
   type: string
@@ -47,7 +50,7 @@ export class WebSocketManager {
     // Bun WebSocket doesn't have onopen, onmessage, etc.
     // Instead, we handle messages through the server's websocket.message handler
     console.debug('WebSocket connection established')
-    
+
     this.sendMessage({
       type: 'connected',
       payload: { message: 'Connected to chat server' },
@@ -58,7 +61,25 @@ export class WebSocketManager {
     try {
       const data: WebSocketMessage =
         typeof message === 'string' ? JSON.parse(message) : message
-      await this.handleMessage(data)
+
+      // If not authenticated, try to authenticate with token from payload
+      if (!this.userId && this.ws.data.token) {
+        await this.handleAuthentication({ token: this.ws.data.token })
+        // If authentication successful, continue with chat message
+        if (this.userId) {
+          await this.handleMessage(data)
+        }
+      } else if (!this.userId) {
+        // If not authenticated and no token provided, send error
+        this.sendMessage({
+          type: 'error',
+          payload: {
+            message: 'Not authenticated. Please provide a valid token.',
+          },
+        })
+      } else {
+        await this.handleMessage(data)
+      }
     } catch (error) {
       console.error('Error parsing WebSocket message:', error)
       this.sendMessage({
@@ -70,23 +91,51 @@ export class WebSocketManager {
 
   private async handleMessage(data: WebSocketMessage) {
     switch (data.type) {
-      case 'chat_message':
-        // If not authenticated, try to authenticate with token from payload
-        if (!this.userId && this.ws.data.token) {
-          await this.handleAuthentication({ token: this.ws.data.token })
-          // If authentication successful, continue with chat message
-          if (this.userId) {
-            await this.handleChatMessage(data.payload)
-          }
-        } else if (!this.userId) {
-          // If not authenticated and no token provided, send error
+      case 'fetch_project': {
+        if (data.payload?.projectId) {
+          getProject({ id: data.payload.id }).then((val) => {
+            this.sendMessage({
+              type: 'project',
+              payload: val,
+            })
+          })
+        }
+        break
+      }
+      case 'fetch_recent_chats': {
+        if (data.payload?.projectId) {
+          getProject({ id: data.payload.id }).then((val) => {
+            this.sendMessage({
+              type: 'project',
+              payload: val,
+            })
+          })
+        }
+        getRecentChats(data.payload).then((val) => {
           this.sendMessage({
-            type: 'error',
-            payload: { message: 'Not authenticated. Please provide a valid token.' },
+            type: 'recent_chats',
+            payload: val,
+          })
+        })
+        break
+      }
+      case 'fetch_chat_messages':
+        if (data.payload?.chatId) {
+          getChatMessages(data.payload).then((val) => {
+            this.sendMessage({
+              type: 'chat_messages',
+              payload: val,
+            })
           })
         } else {
-          await this.handleChatMessage(data.payload)
+          this.sendMessage({
+            type: 'error',
+            payload: { message: 'ChatId not found' },
+          })
         }
+        break
+      case 'chat_message':
+        await this.handleChatMessage(data.payload)
         break
       case 'cancel_generation':
         await this.handleCancelGeneration(data.payload)
@@ -129,7 +178,11 @@ export class WebSocketManager {
       console.error('WebSocket authentication error:', error)
       this.sendMessage({
         type: 'error',
-        payload: { message: 'Authentication failed: ' + (error instanceof Error ? error.message : 'Unknown error') },
+        payload: {
+          message:
+            'Authentication failed: ' +
+            (error instanceof Error ? error.message : 'Unknown error'),
+        },
       })
     }
   }
@@ -141,18 +194,15 @@ export class WebSocketManager {
       console.debug('WebSocket chat message rejected: Not authenticated')
       this.sendMessage({
         type: 'error',
-        payload: { message: 'Not authenticated. Please provide a valid token.' },
+        payload: {
+          message: 'Not authenticated. Please provide a valid token.',
+        },
       })
       return
     }
 
     try {
-      const {
-        message,
-        model = process.env.DEFAULT_MODEL_NAME || 'gpt-4',
-        chatId,
-        projectId,
-      } = payload
+      const { message, model = LLM_DEFAULT_MODEL, chatId, projectId } = payload
 
       const modelNames = Object.keys(LLM_CONFIGS)
       if (!modelNames?.includes(model)) {
@@ -210,13 +260,13 @@ export class WebSocketManager {
 
       // Send new chat info if it's a new chat
       if (!chatId) {
-        this.sendMessage({ type: 'newChat', payload: { chat } })
+        this.sendMessage({ type: 'new_chat_start', payload: chat })
       }
 
       // Send user message confirmation
       this.sendMessage({
-        type: 'message',
-        payload: { message: { ...userMessage, content: undefined } },
+        type: 'user_message',
+        payload: userMessage,
       })
 
       // Start AI generation
@@ -298,22 +348,18 @@ export class WebSocketManager {
         console.debug('Sending AI message_stream_start:', {
           messageId: emptyAiMessage.id,
           role: 'assistant',
-          model: model
+          model: model,
         })
         this.sendMessage({
           type: 'message_stream_start',
-          payload: { 
-            id: emptyAiMessage.id,
-            role: 'assistant',
-            model: model,
-          },
+          payload: emptyAiMessage,
         })
 
         // Small delay to ensure message_stream_start is processed before streaming begins
-        await new Promise(resolve => setTimeout(resolve, 10))
+        // await new Promise((resolve) => setTimeout(resolve, 10))
 
         try {
-          await createCompletion({
+          await createCompletionWithTools({
             model,
             systemPrompt: systemPrompt,
             messages: formattedMessages,
@@ -326,17 +372,27 @@ export class WebSocketManager {
               : [],
             onMessage: async ({ message }) => {
               if (completionAbortController.signal.aborted) return
-              console.debug('Streaming AI message to client:', {
-                messageId: emptyAiMessage.id,
-                content: message?.content,
-                role: message?.role
-              })
+              // console.debug('Streaming AI message to client:', {
+              //   messageId: emptyAiMessage.id,
+              //   content: message?.content,
+              //   role: message?.role,
+              // })
               this.sendMessage({
                 type: 'message_stream',
                 payload: {
                   id: emptyAiMessage.id,
-                  message,
                   finish_reason: null,
+                  ...message,
+                },
+              })
+            },
+            onReasoning: async ({ message }) => {
+              this.sendMessage({
+                type: 'reasoning_message_stream',
+                payload: {
+                  id: emptyAiMessage.id,
+                  finish_reason: null,
+                  ...message,
                 },
               })
             },
@@ -367,11 +423,14 @@ export class WebSocketManager {
               // Send message_stream_end to indicate this message's streaming is complete
               this.sendMessage({
                 type: 'message_stream_end',
-                payload: { 
+                payload: {
                   id: emptyAiMessage.id,
                   message: { ...updatedAiMessage },
                 },
               })
+
+              // Continue to next iteration
+              // loopCounter++
             },
             abortSignal: completionAbortController.signal,
           })
@@ -421,11 +480,11 @@ export class WebSocketManager {
                 role: 'tool',
                 model: model,
                 functionName: functionName,
-                toolCall: toolCall
+                toolCall: toolCall,
               })
               this.sendMessage({
                 type: 'message_stream_start',
-                payload: { 
+                payload: {
                   id: emptyToolMessage.id,
                   role: 'tool',
                   model: model,
@@ -435,7 +494,7 @@ export class WebSocketManager {
               })
 
               // Small delay to ensure message_stream_start is processed before streaming begins
-              await new Promise(resolve => setTimeout(resolve, 10))
+              await new Promise((resolve) => setTimeout(resolve, 10))
 
               try {
                 toolMessage = await callFunction({
@@ -472,13 +531,13 @@ export class WebSocketManager {
               console.debug('Sending tool message stream:', {
                 messageId: emptyToolMessage.id,
                 content: toolMessage,
-                functionName: functionName
+                functionName: functionName,
               })
               this.sendMessage({
                 type: 'message_stream',
                 payload: {
                   id: emptyToolMessage.id,
-                  message: { 
+                  message: {
                     role: 'tool',
                     content: toolMessage,
                     rawResponseJson: rawResponseJson,
@@ -491,9 +550,9 @@ export class WebSocketManager {
               // Send message_stream_end to indicate this tool message's streaming is complete
               this.sendMessage({
                 type: 'message_stream_end',
-                payload: { 
+                payload: {
                   id: emptyToolMessage.id,
-                  message: { 
+                  message: {
                     role: 'tool',
                     content: toolMessage,
                     rawResponseJson: rawResponseJson,

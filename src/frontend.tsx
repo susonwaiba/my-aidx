@@ -5,21 +5,16 @@
  * It is included in `src/index.html`.
  */
 
-import { createRoot } from "react-dom/client";
-import { App } from "./app";
-import { AuthProvider } from "@/auth-provider";
+import { createRoot } from 'react-dom/client'
+import { App } from './app'
 
 function start() {
-  const root = createRoot(document.getElementById("root")!);
-  root.render(
-    <AuthProvider>
-      <App />
-    </AuthProvider>
-  );
+  const root = createRoot(document.getElementById('root')!)
+  root.render(<App />)
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", start);
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', start)
 } else {
-  start();
+  start()
 }

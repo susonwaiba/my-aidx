@@ -66,12 +66,20 @@ export const getProjectMcpBlock = async (
       // }),
     }
     if (props.projectId) {
-      clients['file_system'] = await getFileSystemClient({
-        projectId: props.projectId,
-      })
-      clients['language_server'] = await getLanguageServerClient({
-        projectId: props.projectId,
-      })
+      try {
+        clients['file_system'] = await getFileSystemClient({
+          projectId: props.projectId,
+        })
+      } catch (error) {
+        console.error('Error while loading file_system MCP: ', error)
+      }
+      try {
+        clients['language_server'] = await getLanguageServerClient({
+          projectId: props.projectId,
+        })
+      } catch (error) {
+        console.error('Error while loading language_server MCP: ', error)
+      }
     }
     const tools: Array<ChatCompletionTool> = []
     const toolClientMap: Record<string, string> = {}
