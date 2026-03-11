@@ -4,7 +4,6 @@ import { ChatSidebar } from '@/components/chat-sidebar/chat-sidebar'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { useAuth } from '@/auth-provider'
 import { WebSocketContextProvider } from '@/context/web-socket'
-import { Spinner } from '@/components/ui/spinner'
 import { ChatSidebarContextProvider } from '@/context/chat-sidebar'
 import { ChatSessionContextProvider } from '@/context/chat-session'
 
@@ -35,16 +34,8 @@ export function ChatLayoutInternal({ children }: ChatLayoutProps) {
 export function ChatLayout() {
   const { isAuthenticated, isPending } = useAuth()
 
-  if (!isAuthenticated) {
-    if (isPending) {
-      return (
-        <div className="h-screen flex justify-center items-center">
-          <Spinner />
-        </div>
-      )
-    } else {
-      return <Navigate to="/login" replace />
-    }
+  if (!isAuthenticated && !isPending) {
+    return <Navigate to="/login" replace />
   }
 
   return (

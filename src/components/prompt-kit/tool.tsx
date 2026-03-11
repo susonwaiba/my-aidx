@@ -201,8 +201,11 @@ const Tool = ({ toolPart, defaultOpen = false, className }: ToolProps) => {
             )}
 
             {toolCallId && (
-              <div className="text-muted-foreground border-t border-blue-200 pt-2 text-xs">
-                <span className="font-mono">Call ID: {toolCallId}</span>
+              <div className="text-muted-foreground border-t border-muted/20 pt-2 text-xs">
+                <div className="font-mono">
+                  <span>Call ID: </span>
+                  <span>{toolCallId}</span>
+                </div>
               </div>
             )}
           </div>

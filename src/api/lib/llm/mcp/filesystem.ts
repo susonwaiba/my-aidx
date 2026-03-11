@@ -61,10 +61,7 @@ export const callFileSystemFunction = async ({
     console.error('Error calling MCP function:', error)
   }
   if (resultLines?.length > 0 && resultLines[0] !== '') {
-    if (resultLines.join('\n')?.startsWith('```')) {
-      return resultLines.join('\n')
-    }
-    return '```text\n' + resultLines.join('\n') + '\n```'
+    return resultLines.join('\n')
   }
 
   return ''

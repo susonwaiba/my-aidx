@@ -1,6 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { requestGet, requestPost, requestPut, requestDelete } from './requestHelper'
-import type { RequestPostProps, RequestPutProps, RequestDeleteProps } from './requestHelper'
+import {
+  requestGet,
+  requestPost,
+  requestPut,
+  requestDelete,
+} from './requestHelper'
+import type {
+  RequestPostProps,
+  RequestPutProps,
+  RequestDeleteProps,
+} from './requestHelper'
 
 // Query keys for better cache management
 export const queryKeys = {
@@ -23,7 +32,7 @@ export const useProjects = () => {
 
 export const useCreateProject = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: (data: any) => requestPost({ path: '/projects', data }),
     onSuccess: (newProject) => {
@@ -41,17 +50,17 @@ export const useCreateProject = () => {
 
 export const useUpdateProject = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => 
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
       requestPut({ path: `/projects?projectId=${id}`, data }),
     onSuccess: (updatedProject, { id }) => {
       // Update the specific project in cache
       queryClient.setQueryData(queryKeys.project(id), updatedProject)
-      
+
       // Update the project in the projects list
       queryClient.setQueryData(queryKeys.projects, (oldData: any[] = []) => {
-        return oldData.map(project => 
+        return oldData.map((project) =>
           project.id === id ? updatedProject : project
         )
       })
@@ -61,15 +70,16 @@ export const useUpdateProject = () => {
 
 export const useDeleteProject = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: (id: string) => requestDelete({ path: `/projects?projectId=${id}` }),
+    mutationFn: (id: string) =>
+      requestDelete({ path: `/projects?projectId=${id}` }),
     onSuccess: (_, id) => {
       // Remove from projects list
       queryClient.setQueryData(queryKeys.projects, (oldData: any[] = []) => {
-        return oldData.filter(project => project.id !== id)
+        return oldData.filter((project) => project.id !== id)
       })
-      
+
       // Remove individual project cache
       queryClient.removeQueries({ queryKey: queryKeys.project(id) })
     },
@@ -80,10 +90,11 @@ export const useDeleteProject = () => {
 export const useChats = (projectId?: string) => {
   return useQuery({
     queryKey: queryKeys.chats(projectId),
-    queryFn: () => requestGet({ 
-      path: '/chats', 
-      params: projectId ? { projectId } : undefined 
-    }),
+    queryFn: () =>
+      requestGet({
+        path: '/chats',
+        params: projectId ? { projectId } : undefined,
+      }),
     enabled: true, // Always fetch chats
   })
 }
@@ -91,10 +102,11 @@ export const useChats = (projectId?: string) => {
 export const useChatMessages = (chatId: string) => {
   return useQuery({
     queryKey: queryKeys.chat(chatId),
-    queryFn: () => requestGet({
-      path: '/chats',
-      params: { chatId },
-    }),
+    queryFn: () =>
+      requestGet({
+        path: '/chats',
+        params: { chatId },
+      }),
     enabled: !!chatId,
   })
 }
@@ -109,7 +121,7 @@ export const usePrompts = () => {
 
 export const useCreatePrompt = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: (data: any) => requestPost({ path: '/prompts', data }),
     onSuccess: () => {
@@ -121,9 +133,9 @@ export const useCreatePrompt = () => {
 
 export const useUpdatePrompt = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => 
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
       requestPut({ path: '/prompts', data: { id, ...data } }),
     onSuccess: () => {
       // Invalidate and refetch prompts
@@ -134,9 +146,10 @@ export const useUpdatePrompt = () => {
 
 export const useDeletePrompt = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: (id: string) => requestDelete({ path: `/prompts?promptId=${id}` }),
+    mutationFn: (id: string) =>
+      requestDelete({ path: `/prompts?promptId=${id}` }),
     onSuccess: () => {
       // Invalidate and refetch prompts
       queryClient.invalidateQueries({ queryKey: queryKeys.prompts })
@@ -147,7 +160,7 @@ export const useDeletePrompt = () => {
 // Profile hooks
 export const useUpdateProfile = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: (data: any) => requestPut({ path: '/profile', data }),
     onSuccess: () => {
@@ -160,7 +173,7 @@ export const useUpdateProfile = () => {
 // Settings hooks
 export const useUpdateSettings = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
     mutationFn: (data: any) => requestPut({ path: '/settings', data }),
     onSuccess: () => {
@@ -171,7 +184,11 @@ export const useUpdateSettings = () => {
 }
 
 // Generic hooks for other API calls
-export const useGenericGet = (queryKey: readonly unknown[], path: string, params?: Record<string, string>) => {
+export const useGenericGet = (
+  queryKey: readonly unknown[],
+  path: string,
+  params?: Record<string, string>
+) => {
   return useQuery({
     queryKey: [...queryKey, path, params],
     queryFn: () => requestGet({ path, params }),
@@ -180,7 +197,8 @@ export const useGenericGet = (queryKey: readonly unknown[], path: string, params
 
 export const useGenericPost = () => {
   return useMutation({
-    mutationFn: ({ path, data }: RequestPostProps) => requestPost({ path, data }),
+    mutationFn: ({ path, data }: RequestPostProps) =>
+      requestPost({ path, data }),
   })
 }
 
@@ -199,12 +217,20 @@ export const useGenericDelete = () => {
 // Chat-specific mutations
 export const useForkChat = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: ({ chatId, messageId, projectId }: { chatId: string; messageId: string; projectId?: string }) => 
-      requestPost({ 
-        path: '/chats/fork', 
-        data: { chatId, messageId, projectId } 
+    mutationFn: ({
+      chatId,
+      messageId,
+      projectId,
+    }: {
+      chatId: string
+      messageId: string
+      projectId?: string
+    }) =>
+      requestPost({
+        path: '/chats/fork',
+        data: { chatId, messageId, projectId },
       }),
     onSuccess: (forkedChat) => {
       // Invalidate chats to refresh the sidebar
@@ -216,9 +242,9 @@ export const useForkChat = () => {
 
 export const useDeleteMessage = () => {
   const queryClient = useQueryClient()
-  
+
   return useMutation({
-    mutationFn: (messageId: string) => 
+    mutationFn: (messageId: string) =>
       requestDelete({ path: `/messages?messageId=${messageId}` }),
     onSuccess: () => {
       // Invalidate chats to refresh the sidebar
@@ -233,4 +259,5 @@ export const useAvailableForks = (chatId: string) => {
     queryFn: () => requestGet({ path: `/chats/${chatId}/forks` }),
     enabled: !!chatId,
   })
-} 
+}
+

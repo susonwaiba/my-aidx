@@ -11,10 +11,7 @@ export interface ChatMessage {
   chatId?: string
   projectId?: string
   token?: string
-}
-
-export interface CancelMessage {
-  sessionId: string
+  config: Record<string, any>
 }
 
 export interface UseWebSocketOptions {
@@ -151,10 +148,10 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   )
 
   const cancelGeneration = useCallback(
-    (sessionId: string) => {
+    (chatId: string) => {
       return sendMessage({
         type: 'cancel_generation',
-        payload: { sessionId },
+        payload: { chatId },
       })
     },
     [sendMessage]

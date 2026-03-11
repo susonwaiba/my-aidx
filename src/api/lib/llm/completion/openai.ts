@@ -36,13 +36,13 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
   }
   if (props.debug) {
     console.debug('messages:', JSON.stringify(messages))
+    console.debug('---------------------------------------------------------')
     if (props.tools?.length) {
       console.debug('tools:', JSON.stringify(props.tools))
+      console.debug('---------------------------------------------------------')
     }
   }
 
-  console.log('createOpenAiCompletion->messages->', messages)
-  console.log('createOpenAiCompletion->tools->', props.tools)
   const completion = await openai.chat.completions.create({
     model: props.model,
     messages,
@@ -59,7 +59,13 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     },
   })
 
-  let finalText = ''
+  const finalMessage: ChatCompletionMessageParam & {
+    reasoning?: string
+  } = {
+    role: 'assistant',
+    content: '',
+    reasoning: '',
+  }
   const finalToolCalls: Record<
     number,
     ChatCompletionChunk.Choice.Delta.ToolCall
@@ -72,7 +78,7 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
       }
       const text = part.choices[0]?.delta?.content || ''
       if (text && text !== '') {
-        finalText += text
+        finalMessage.content += text
         if (props?.onMessage) {
           props?.onMessage({
             message: {
@@ -84,8 +90,9 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
       }
       const reasoning = (part.choices[0]?.delta as any)?.reasoning || ''
       if (reasoning && reasoning !== '') {
-        if (props?.onReasoning) {
-          props?.onReasoning({
+        finalMessage.reasoning += reasoning
+        if (props?.onMessage) {
+          props?.onMessage({
             message: {
               role: 'assistant',
               reasoning: reasoning,
@@ -138,8 +145,7 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
   if (props?.onFinalMessage) {
     await props?.onFinalMessage({
       message: {
-        role: 'assistant',
-        content: finalText,
+        ...finalMessage,
         tool_calls: Object.values(
           finalToolCalls
         ) as Array<ChatCompletionMessageToolCall>,
@@ -147,11 +153,11 @@ export const createOpenAiCompletion = async (props: CreateCompletionProps) => {
     })
   }
   if (props.debug) {
-    console.debug('completion -> finalText:', finalText)
+    console.debug('completion -> finalMessage:', finalMessage)
     console.debug(
       'completion -> finalToolCalls:',
       JSON.stringify(finalToolCalls)
     )
   }
-  return finalText
+  return finalMessage
 }

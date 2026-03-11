@@ -8,21 +8,21 @@ services:
       - 5432:5432
     volumes:
       - ./docker_data/postgres:/data/postgres
-  pgvector:
-    image: pgvector/pgvector:pg18
-    environment:
-      - POSTGRES_PASSWORD=root
-      - POSTGRES_DB=project
-    ports:
-      - 5433:5432
-    volumes:
-      - ./docker_data/pgvector:/data/postgres
+  # pgvector:
+  #   image: pgvector/pgvector:pg18
+  #   environment:
+  #     - POSTGRES_PASSWORD=root
+  #     - POSTGRES_DB=project
+  #   ports:
+  #     - 5433:5432
+  #   volumes:
+  #     - ./docker_data/pgvector:/data/postgres
   adminer:
     image: adminer:5
     ports:
       - 8080:8080
     depends_on:
       - postgres
-      - pgvector
+      # - pgvector
   redis:
     image: redis:alpine

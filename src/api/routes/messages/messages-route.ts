@@ -9,16 +9,19 @@ export const messagesRoute = {
       const messageId = searchParams.get('messageId')
 
       if (!messageId) {
-        return new Response(JSON.stringify({ error: 'Message ID is required' }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return new Response(
+          JSON.stringify({ error: 'Message ID is required' }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
       }
 
       // Find the message and verify it belongs to the user
       const message = await db.message.findUnique({
         where: { id: messageId },
-        include: { Chat: true }
+        include: { Chat: true },
       })
 
       if (!message) {
@@ -42,10 +45,13 @@ export const messagesRoute = {
         data: { deletedAt: new Date() },
       })
 
-      return new Response(JSON.stringify({ message: 'Message deleted successfully' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      return new Response(
+        JSON.stringify({ message: 'Message deleted successfully' }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      )
     } catch (error) {
       console.error('Error deleting message:', error)
       return new Response(JSON.stringify({ error: 'Internal server error' }), {
@@ -54,4 +60,5 @@ export const messagesRoute = {
       })
     }
   },
-} 
+}
+

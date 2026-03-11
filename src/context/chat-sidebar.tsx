@@ -1,8 +1,10 @@
-import { Project } from '@generated/prisma'
+import { Chat, Project } from '@generated/prisma'
 import { createContext, useContext, useState } from 'react'
 
 export interface ChatSidebarContextValue {
   isLoading: boolean
+  selectedChat: Chat | undefined
+  setSelectedChat: (data: Chat | undefined) => void
   recentChats: {
     items: any[]
     rowCount: number
@@ -13,10 +15,13 @@ export interface ChatSidebarContextValue {
 
   selectedProject?: Partial<Project>
   setSelectedProject: (project: Partial<Project> | undefined) => void
+  updateChatData: (chat: Chat) => void
 }
 
 export const initialChatSidebarContextValue: ChatSidebarContextValue = {
-  isLoading: false,
+  isLoading: true,
+  selectedChat: undefined,
+  setSelectedChat: (data: Chat | undefined) => {},
   recentChats: { items: [], rowCount: 0 },
   setRecentChats: (data: any) => {},
 
@@ -24,6 +29,7 @@ export const initialChatSidebarContextValue: ChatSidebarContextValue = {
 
   selectedProject: undefined,
   setSelectedProject: (project: Partial<Project> | undefined) => {},
+  updateChatData: (chat: Chat) => {},
 }
 
 export const ChatSidebarContext = createContext<ChatSidebarContextValue>(
@@ -42,6 +48,9 @@ export function ChatSidebarContextProvider({
   const [selectedProject, setSelectedProject] = useState<
     Partial<Project> | undefined
   >()
+  const [selectedChat, setSelectedChat] = useState(
+    initialChatSidebarContextValue.selectedChat
+  )
   const [recentChats, setRecentChats] = useState(
     initialChatSidebarContextValue.recentChats
   )
@@ -64,15 +73,29 @@ export function ChatSidebarContextProvider({
     })
   }
 
+  const updateChatData = (chat: Chat) => {
+    setRecentChats((prev) => {
+      const newRecentChats = { ...prev }
+      const index = newRecentChats.items.findIndex((val) => val.id === chat.id)
+      if (index > -1) {
+        newRecentChats.items[index] = chat
+      }
+      return newRecentChats
+    })
+  }
+
   return (
     <ChatSidebarContext.Provider
       value={{
         isLoading,
+        selectedChat,
+        setSelectedChat,
         recentChats,
         setRecentChats: handleSetRecentChats,
         prependRecentChat,
         selectedProject,
         setSelectedProject,
+        updateChatData,
       }}
     >
       {children}

@@ -1,10 +1,5 @@
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { LLM_CONFIGS, LLMConfig } from '@/lib/llmConfig'
-import { CHAT_STATE_ACTION } from '@/components/chat-provider/chat-provider'
-import {
-  ChatContext,
-  ChatDispatchContext,
-} from '@/components/chat-provider/chat-provider'
 import {
   Popover,
   PopoverContent,
@@ -12,7 +7,7 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { BrainIcon, Settings2Icon, WrenchIcon, XIcon } from 'lucide-react'
+import { BrainIcon, WrenchIcon, XIcon, EyeIcon, CheckIcon } from 'lucide-react'
 import { useChatSessionContext } from '@/context/chat-session'
 
 interface ModelSelectorProps {
@@ -36,18 +31,14 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
         <Button
           variant="ghost"
           disabled={isLoading}
-          className={`px-3 rounded-full ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''}`}
+          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
           onClick={() => setIsOpen((prev: boolean) => !prev)}
         >
-          <div className="flex items-center gap-2">
-            <div className="text-sm truncate max-w-[120px] md:max-w-[180px]">
-              {
-                LLM_CONFIGS[
-                  chatSessionConfig.selectedModel || Object.keys(LLM_CONFIGS)[0]
-                ]?.name
-              }
-            </div>
-          </div>
+          {
+            LLM_CONFIGS[
+              chatSessionConfig.selectedModel || Object.keys(LLM_CONFIGS)[0]
+            ]?.name
+          }
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-84 p-0 mr-2">
@@ -96,51 +87,66 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                   }}
                   className={`w-full p-0 text-left text-sm rounded-md outline-none cursor-pointer ${
                     model.id === chatSessionConfig.selectedModel
-                      ? 'bg-primary/20 text-primary'
+                      ? 'bg-primary/20'
                       : 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 pl-2 pr-3 py-2">
+                  <div className="flex items-center justify-between gap-2 p-2">
                     <div className="flex items-center gap-1">
-                      <div className="size-4">
+                      <div className="size-3">
                         {model.id === chatSessionConfig.selectedModel ? (
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            strokeWidth={1.5}
-                            stroke="currentColor"
-                            className="size-4"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="m4.5 12.75 6 6 9-13.5"
-                            />
-                          </svg>
+                          <CheckIcon className="size-3 stroke-foreground" />
                         ) : null}
                       </div>
                       <div>
                         <span>{model.name}</span>
                         {model?.description ? (
-                          <span className="text-xs text-zinc-500 dark:text-zinc-400 pl-2">
+                          <span className="text-[9px] text-zinc-500 dark:text-zinc-400 pl-2">
                             {model.description}
                           </span>
                         ) : null}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+                    <div className="flex items-center gap-1 text-zinc-500 dark:text-zinc-400">
+                      {model?.features?.vision ? (
+                        <div
+                          className="bg-lime-500/10 rounded-full p-1"
+                          title="Vision"
+                        >
+                          <EyeIcon className="size-3" />
+                        </div>
+                      ) : null}
+                      {model?.features?.thinkingEffortOptions?.length ? (
+                        <div
+                          className="bg-pink-500/20 rounded-full p-1"
+                          title="Thinking Effort"
+                        >
+                          <BrainIcon className="size-3" />
+                        </div>
+                      ) : null}
                       {model?.features?.thinking ? (
-                        <BrainIcon className="size-4 text-primary/70" />
+                        <div
+                          className="bg-pink-500/10 rounded-full p-1"
+                          title="Thinking"
+                        >
+                          <BrainIcon className="size-3" />
+                        </div>
                       ) : null}
                       {model?.features?.optionalThinking ? (
-                        <BrainIcon className="size-4" />
-                      ) : null}
-                      {model?.features?.modes ? (
-                        <WrenchIcon className="size-4" />
+                        <div
+                          className="bg-pink-500/5 rounded-full p-1"
+                          title="Optional Thinking"
+                        >
+                          <BrainIcon className="size-3 stroke-foreground/30" />
+                        </div>
                       ) : null}
                       {model?.features?.tools ? (
-                        <Settings2Icon className="size-4" />
+                        <div
+                          className="bg-yellow-500/10 rounded-full p-1"
+                          title="Tools"
+                        >
+                          <WrenchIcon className="size-3" />
+                        </div>
                       ) : null}
                     </div>
                   </div>

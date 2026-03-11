@@ -1,10 +1,10 @@
 import { ChatCompletionTool } from 'openai/resources'
 import { terminal } from './terminal'
 
-export const restartDevServerTool: ChatCompletionTool = {
+export const startRestartDevServerTool: ChatCompletionTool = {
   type: 'function',
   function: {
-    name: 'restart_dev_server',
+    name: 'start_restart_dev_server',
     description: 'Start or restart project dev server',
     parameters: {
       type: 'object',
@@ -21,13 +21,13 @@ export const restartDevServerTool: ChatCompletionTool = {
   },
 }
 
-export type RestartDevServerArgs = {
+export type StartRestartDevServerArgs = {
   projectId?: string
 }
 
-export const restartDevServer = async ({
+export const startRestartDevServer = async ({
   projectId,
-}: RestartDevServerArgs): Promise<string> => {
+}: StartRestartDevServerArgs): Promise<string> => {
   const preCommand = `kill -9 $(ps -aux | grep "next-server" | awk 'NR==1 {print $2}') || true`
   const out1 = await terminal({
     command: preCommand,

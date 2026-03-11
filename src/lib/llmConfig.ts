@@ -1,10 +1,7 @@
-export const LLM_DEFAULT_MODEL = 'ministral-3:14b'
-
 export enum LLMProvider {
   OPENAI = 'openai',
   ANTHROPIC = 'anthropic',
   OLLAMA = 'ollama',
-  OPENAI_OLLAMA = 'openai:ollama',
 }
 
 export type LLMConfigTool = {
@@ -24,9 +21,10 @@ export type LLMConfigMode = {
 
 export type LLMConfigFeatures = {
   thinking?: boolean
-  thinkingEffort?: string[]
+  thinkingEffortOptions?: { key: string; label: string }[]
   optionalThinking?: boolean
   tools?: boolean
+  vision?: boolean
   modes?: boolean
 }
 
@@ -37,6 +35,8 @@ export type LLMConfig = {
   description?: string
   provider: LLMProvider
   features?: LLMConfigFeatures
+  options?: Record<string, any>
+  hardOptions?: Record<string, any>
   systemRole?: string
   modes?: Record<string, LLMConfigMode>
   tools?: Record<string, LLMConfigTool>
@@ -105,16 +105,20 @@ export const BASIC_LLM_MODES: Record<string, LLMConfigMode> = {
 }
 
 export const LLM_CONFIGS: Record<string, LLMConfig> = {
-  'ministral-3:14b': {
-    id: 'ministral-3:14b',
-    code: 'ministral-3:14b',
-    name: 'Ministral 3 14b',
+  'qwen3.5:9b': {
+    id: 'qwen3.5:9b',
+    code: 'qwen3.5:9b',
+    name: 'Qwen 3.5 - 9b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
-      // thinking: true,
-      modes: true,
+      thinking: true,
       tools: true,
+      vision: true,
+      modes: true,
+    },
+    hardOptions: {
+      numCtx: 32000,
     },
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
@@ -122,13 +126,13 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
   'qwen3:latest': {
     id: 'qwen3:latest',
     code: 'qwen3:latest',
-    name: 'Qwen 3',
+    name: 'Qwen 3 - 8b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
       thinking: true,
-      modes: true,
       tools: true,
+      modes: true,
     },
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
@@ -138,137 +142,62 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     code: 'qwen3:14b',
     name: 'Qwen 3 - 14b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
       thinking: true,
-      modes: true,
-      tools: true,
-    },
-    modes: BASIC_LLM_MODES,
-    tools: BASIC_LLM_TOOLS,
-  },
-  'cogito:latest': {
-    id: 'cogito:latest',
-    code: 'cogito:latest',
-    name: 'Cogito',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-    features: {
-      optionalThinking: true,
       tools: true,
       modes: true,
     },
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
   },
-  'granite3.3': {
-    id: 'granite3.3',
-    code: 'granite3.3',
-    name: 'Granite 3.3',
+  'ministral-3:14b': {
+    id: 'ministral-3:14b',
+    code: 'ministral-3:14b',
+    name: 'Ministral 3 - 14b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
-      optionalThinking: true,
+      // thinking: true,
       tools: true,
       modes: true,
     },
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
   },
-  'mistral:latest': {
-    id: 'mistral:latest',
-    code: 'mistral:latest',
-    name: 'Mistral',
+  'ministral-3:latest': {
+    id: 'ministral-3:latest',
+    code: 'ministral-3:latest',
+    name: 'Ministral 3 - 8b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
       tools: true,
+      vision: true,
       modes: true,
     },
     tools: BASIC_LLM_TOOLS,
   },
-  'mistral:7b-instruct': {
-    id: 'mistral:7b-instruct',
-    code: 'mistral:7b-instruct',
-    name: 'Mistral 7b - instruct',
+  'rnj-1:latest': {
+    id: 'rnj-1:latest',
+    code: 'rnj-1:latest',
+    name: 'Rnj-1 - 8b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
+      // thinking: true,
       tools: true,
       modes: true,
     },
+    modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
   },
-  'llama3.1:latest': {
-    id: 'llama3.1:latest',
-    code: 'llama3.1:latest',
-    name: 'Llama 3.1',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-    features: {
-      tools: true,
-      modes: true,
-    },
-    tools: BASIC_LLM_TOOLS,
-  },
-  'llama3.2:latest': {
-    id: 'llama3.2:latest',
-    code: 'llama3.2:latest',
-    name: 'Llama 3.2',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-    features: {
-      tools: true,
-      modes: true,
-    },
-    tools: BASIC_LLM_TOOLS,
-  },
-  'llama3.2-vision:latest': {
-    id: 'llama3.2-vision:latest',
-    code: 'llama3.2-vision:latest',
-    name: 'Llama 3.2 vision',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-  },
-  'gemma3:12b': {
-    id: 'gemma3:12b',
-    code: 'gemma3:12b',
-    name: 'Gemma 3 - 12b',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-  },
-  'phi4:latest': {
-    id: 'phi4:latest',
-    code: 'phi4:latest',
-    name: 'Phi 4',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-  },
-  'phi4-mini:latest': {
-    id: 'phi4-mini:latest',
-    code: 'phi4-mini:latest',
-    name: 'Phi 4 mini',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-    features: {
-      tools: true,
-      modes: true,
-    },
-    tools: BASIC_LLM_TOOLS,
-  },
-  'deepcoder:latest': {
-    id: 'deepcoder:latest',
-    code: 'deepcoder:latest',
-    name: 'Deepcoder - 14b',
-    description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
-  },
-  'deepseek-r1:latest': {
-    id: 'deepseek-r1:latest',
-    code: 'deepseek-r1:latest',
+  'deepseek-r1:8b': {
+    id: 'deepseek-r1:8b',
+    code: 'deepseek-r1:8b',
     name: 'Deepseek R1 - 8b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
       thinking: true,
     },
@@ -278,21 +207,65 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     code: 'deepseek-r1:14b',
     name: 'Deepseek R1 - 14b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
     features: {
       thinking: true,
     },
   },
-  'opencoder:latest': {
-    id: 'opencoder:latest',
-    code: 'opencoder:latest',
-    name: 'Opencoder',
+  'llama3.1:latest': {
+    id: 'llama3.1:latest',
+    code: 'llama3.1:latest',
+    name: 'Llama 3.1 - 8b',
     description: 'Ollama',
-    provider: LLMProvider.OPENAI_OLLAMA,
+    provider: LLMProvider.OLLAMA,
+    features: {
+      tools: true,
+      modes: true,
+    },
+    tools: BASIC_LLM_TOOLS,
   },
-  'claude-sonnet-4-5': {
-    id: 'claude-sonnet-4-5',
-    code: 'claude-sonnet-4-5',
+  'gemma3:12b': {
+    id: 'gemma3:12b',
+    code: 'gemma3:12b',
+    name: 'Gemma 3 - 12b',
+    description: 'Ollama',
+    provider: LLMProvider.OLLAMA,
+  },
+  'gemma3:270m': {
+    id: 'gemma3:270m',
+    code: 'gemma3:270m',
+    name: 'Gemma 3 - 270m',
+    description: 'Ollama',
+    provider: LLMProvider.OLLAMA,
+  },
+  'functiongemma:latest': {
+    id: 'functiongemma:latest',
+    code: 'functiongemma:latest',
+    name: 'Function Gemma - 270m',
+    description: 'Ollama',
+    provider: LLMProvider.OLLAMA,
+    features: {
+      tools: true,
+      modes: true,
+    },
+  },
+  'claude-sonnet-4-6': {
+    id: 'claude-sonnet-4-6',
+    code: 'claude-sonnet-4-6',
+    name: 'Claude sonnet 4.6',
+    description: 'Anthropic',
+    provider: LLMProvider.ANTHROPIC,
+    features: {
+      optionalThinking: true,
+      tools: true,
+      modes: true,
+    },
+    modes: BASIC_LLM_MODES,
+    tools: BASIC_LLM_TOOLS,
+  },
+  'claude-sonnet-4-5-20250929': {
+    id: 'claude-sonnet-4-5-20250929',
+    code: 'claude-sonnet-4-5-20250929',
     name: 'Claude sonnet 4.5',
     description: 'Anthropic',
     provider: LLMProvider.ANTHROPIC,
@@ -304,15 +277,161 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
   },
-  'claude-3-7-sonnet-20250219': {
-    id: 'claude-3-7-sonnet-20250219',
-    code: 'claude-3-7-sonnet-20250219',
-    name: 'Claude 3.7 sonnet',
-    description: 'Anthropic',
-    provider: LLMProvider.ANTHROPIC,
+  'gpt-5.2': {
+    id: 'gpt-5.2',
+    code: 'gpt-5.2',
+    name: 'Gpt-5.2',
+    description: 'OpenAI',
+    provider: LLMProvider.OPENAI,
     features: {
-      optionalThinking: true,
+      thinkingEffortOptions: [
+        {
+          key: 'none',
+          label: 'None',
+        },
+        {
+          key: 'minimal',
+          label: 'Minimal',
+        },
+        {
+          key: 'low',
+          label: 'Low',
+        },
+        {
+          key: 'medium',
+          label: 'Medium',
+        },
+        {
+          key: 'high',
+          label: 'High',
+        },
+        {
+          key: 'xhigh',
+          label: 'Extra High',
+        },
+      ],
       tools: true,
+      vision: true,
+      modes: true,
+    },
+    modes: BASIC_LLM_MODES,
+    tools: BASIC_LLM_TOOLS,
+  },
+  'gpt-5': {
+    id: 'gpt-5',
+    code: 'gpt-5',
+    name: 'Gpt-5',
+    description: 'OpenAI',
+    provider: LLMProvider.OPENAI,
+    features: {
+      thinkingEffortOptions: [
+        {
+          key: 'none',
+          label: 'None',
+        },
+        {
+          key: 'minimal',
+          label: 'Minimal',
+        },
+        {
+          key: 'low',
+          label: 'Low',
+        },
+        {
+          key: 'medium',
+          label: 'Medium',
+        },
+        {
+          key: 'high',
+          label: 'High',
+        },
+        {
+          key: 'xhigh',
+          label: 'Extra High',
+        },
+      ],
+      tools: true,
+      vision: true,
+      modes: true,
+    },
+    modes: BASIC_LLM_MODES,
+    tools: BASIC_LLM_TOOLS,
+  },
+  'gpt-5-mini': {
+    id: 'gpt-5-mini',
+    code: 'gpt-5-mini',
+    name: 'Gpt-5 mini',
+    description: 'OpenAI',
+    provider: LLMProvider.OPENAI,
+    features: {
+      thinkingEffortOptions: [
+        {
+          key: 'none',
+          label: 'None',
+        },
+        {
+          key: 'minimal',
+          label: 'Minimal',
+        },
+        {
+          key: 'low',
+          label: 'Low',
+        },
+        {
+          key: 'medium',
+          label: 'Medium',
+        },
+        {
+          key: 'high',
+          label: 'High',
+        },
+        {
+          key: 'xhigh',
+          label: 'Extra High',
+        },
+      ],
+      tools: true,
+      vision: true,
+      modes: true,
+    },
+    modes: BASIC_LLM_MODES,
+    tools: BASIC_LLM_TOOLS,
+  },
+  'gpt-5-nano': {
+    id: 'gpt-5-nano',
+    code: 'gpt-5-nano',
+    name: 'Gpt-5 nano',
+    description: 'OpenAI',
+    provider: LLMProvider.OPENAI,
+    features: {
+      thinkingEffortOptions: [
+        {
+          key: 'none',
+          label: 'None',
+        },
+        {
+          key: 'minimal',
+          label: 'Minimal',
+        },
+        {
+          key: 'low',
+          label: 'Low',
+        },
+        {
+          key: 'medium',
+          label: 'Medium',
+        },
+        {
+          key: 'high',
+          label: 'High',
+        },
+        {
+          key: 'xhigh',
+          label: 'Extra High',
+        },
+      ],
+      tools: true,
+      vision: true,
       modes: true,
     },
     modes: BASIC_LLM_MODES,
@@ -320,8 +439,13 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
   },
 }
 
+export const LLM_DEFAULT_MODEL = Object.values(LLM_CONFIGS)[0].code
+
 export const LLM_QUICK_STARTER_PROMPTS: string[] = [
   'How do you prevent unnecessary re-renders?',
   'What are React Server Components (RSCs)?',
   'How do you handle async data in useEffect?',
+  'How many Rs are in the word "strawberry"?',
+  "What's current weather is like in Kathmandu ?",
+  'What is the meaning of life?',
 ]

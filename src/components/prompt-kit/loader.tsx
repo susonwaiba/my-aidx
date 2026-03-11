@@ -440,17 +440,17 @@ export function TextDotsLoader({
 
   return (
     <div className={cn('inline-flex items-center', className)}>
-      <span className={cn('text-primary font-medium', textSizes[size])}>
+      <span className={cn('font-medium', textSizes[size])}>
         {text}
       </span>
       <span className="inline-flex">
-        <span className="text-primary animate-[loading-dots_1.4s_infinite_0.2s]">
+        <span className="animate-[loading-dots_1.4s_infinite_0.2s]">
           .
         </span>
-        <span className="text-primary animate-[loading-dots_1.4s_infinite_0.4s]">
+        <span className="animate-[loading-dots_1.4s_infinite_0.4s]">
           .
         </span>
-        <span className="text-primary animate-[loading-dots_1.4s_infinite_0.6s]">
+        <span className="animate-[loading-dots_1.4s_infinite_0.6s]">
           .
         </span>
       </span>

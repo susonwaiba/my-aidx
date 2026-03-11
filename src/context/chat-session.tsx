@@ -1,49 +1,123 @@
+import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { Message, MessageTool } from '@generated/prisma'
 import { createContext, useContext, useState } from 'react'
 
 const CHAT_SESSION_CONFIG_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_chat_session_config`
 
 export interface ChatSessionConfig {
   selectedModel?: string
-  enableThinking?: boolean
-  thinking?: string
+  think?: boolean
+  thinkingEffort?: string
   enableTools?: boolean
   allowedTools?: string[]
+}
+
+export type ChatSessionMessage = Message & {
+  MessageTool?: MessageTool[]
 }
 
 export interface ChatSessionContextValue {
   isLoading: boolean
   isGenerating: boolean
   setIsGenerating: (val: boolean) => void
-  selectedChat: any
-  setSelectedChat: (data: any) => void
   chatMessages: {
-    items: any[]
+    items: ChatSessionMessage[]
     rowCount: number
   }
-  setChatMessages: (data: { items: any[]; rowCount: number }) => void
+  setChatMessages: (data: {
+    items: ChatSessionMessage[]
+    rowCount: number
+  }) => void
   chatSessionConfig: ChatSessionConfig
   setChatSessionConfig: (config: ChatSessionConfig) => void
 
-  appendMessage: (data: any) => void
-  appendSteam: (data: any) => void
+  appendMessage: (data: Partial<ChatSessionMessage>) => void
+  appendSteam: (data: Partial<ChatSessionMessage>) => void
+
+  clearMessageForRegenerate: (messageId: string) => void
+  messageLikeUpdated: (data: { messageId: string; likeValue?: number }) => void
 }
 
 export const initialChatSessionContextValue: ChatSessionContextValue = {
-  isLoading: false,
+  isLoading: true,
   isGenerating: false,
   setIsGenerating: (val: boolean) => {},
-  selectedChat: undefined,
-  setSelectedChat: (data: any) => {},
   chatMessages: {
     items: [],
     rowCount: 0,
   },
-  setChatMessages: (data: any) => {},
+  setChatMessages: (data: { items: Message[]; rowCount: number }) => {},
   chatSessionConfig: {},
   setChatSessionConfig: (config: ChatSessionConfig) => {},
 
-  appendMessage: (data: any) => {},
-  appendSteam: (data: any) => {},
+  appendMessage: (data: Partial<ChatSessionMessage>) => {},
+  appendSteam: (data: Partial<ChatSessionMessage>) => {},
+
+  clearMessageForRegenerate: (messageId: string) => {},
+  messageLikeUpdated: (data: { messageId: string; likeValue?: number }) => {},
+}
+
+const updateMessageResponseJson = (r1: any, r2: any): any => {
+  const r3 = r1
+    ? {
+        ...r1,
+        name: r2?.name ? r2.name : r1.name,
+        content: r1.content + r2?.content,
+        additional_kwargs: {
+          reasoning_content: r2.additional_kwargs?.reasoning_content
+            ? r1.additional_kwargs?.reasoning_content +
+              r2.additional_kwargs?.reasoning_content
+            : r1.additional_kwargs?.reasoning_content,
+        },
+        response_metadata: r2.response_metadata
+          ? r2.response_metadata
+          : r1?.response_metadata,
+        tool_calls: r2?.tool_calls?.length ? r2.tool_calls : r1.tool_calls,
+        tool_call_chunks: r2?.tool_call_chunks?.length
+          ? r2.tool_call_chunks
+          : r1.tool_call_chunks,
+        invalid_tool_calls: r2?.invalid_tool_calls?.length
+          ? r2.invalid_tool_calls
+          : r1.invalid_tool_calls,
+        usage_metadata: r2?.usage_metadata
+          ? r2.usage_metadata
+          : r1.usage_metadata,
+      }
+    : r2
+  return r3
+}
+
+const updateMessageWithData = (message: ChatSessionMessage, data: any) => {
+  if (data?.reasoning) {
+    if (!message.reasoning) {
+      message.reasoning = data?.reasoning
+    } else {
+      message.reasoning = message.reasoning + data?.reasoning
+    }
+  }
+  if (data?.content) {
+    message.content = message.content + data?.content
+  }
+  if (data?.responseJson) {
+    message.responseJson = message.responseJson
+      ? updateMessageResponseJson(message?.responseJson, data?.responseJson)
+      : data?.responseJson
+  }
+  if (data?.MessageTool && data?.MessageTool?.length) {
+    if (message['MessageTool']) {
+      for (const messageTool of data.MessageTool) {
+        const alreadyExists = message['MessageTool']?.find(
+          (val) => val.id === messageTool.id
+        )
+        if (!alreadyExists) {
+          message['MessageTool'].push(messageTool)
+        }
+      }
+    } else {
+      message['MessageTool'] = data?.MessageTool
+    }
+  }
+  return message
 }
 
 export const ChatSessionContext = createContext<ChatSessionContextValue>(
@@ -57,16 +131,18 @@ export function ChatSessionContextProvider({
   children,
 }: ChatSessionContextProviderProps) {
   const [chatSessionConfig, setChatSessionConfig] = useState<ChatSessionConfig>(
-    JSON.parse(localStorage.getItem(CHAT_SESSION_CONFIG_STORAGE_KEY) ?? '{}')
+    JSON.parse(
+      localStorage.getItem(CHAT_SESSION_CONFIG_STORAGE_KEY) ??
+        JSON.stringify({
+          selectedModel: LLM_DEFAULT_MODEL,
+        } as ChatSessionConfig)
+    )
   )
   const [isGenerating, setIsGenerating] = useState(
     initialChatSessionContextValue.isGenerating
   )
   const [isLoading, setIsLoading] = useState(
     initialChatSessionContextValue.isLoading
-  )
-  const [selectedChat, setSelectedChat] = useState(
-    initialChatSessionContextValue.selectedChat
   )
   const [chatMessages, setChatMessages] = useState(
     initialChatSessionContextValue.chatMessages
@@ -104,6 +180,27 @@ export function ChatSessionContextProvider({
   const appendMessage = (data: any) => {
     setChatMessages((prev) => {
       const newItems = [...prev.items]
+
+      const lastMessage = newItems[newItems.length - 1]
+      if (lastMessage) {
+        if (lastMessage?.id === data.id) {
+          newItems[newItems.length - 1].responseJson = data.responseJson
+          return {
+            items: newItems,
+            rowCount: prev.rowCount,
+          }
+        }
+      } else {
+        const secondLastMessage = newItems[prev.items.length - 2]
+        if (secondLastMessage?.id === data.id) {
+          newItems[newItems.length - 1].responseJson = data.responseJson
+          return {
+            items: newItems,
+            rowCount: prev.rowCount,
+          }
+        }
+      }
+
       newItems.push(data)
       return {
         items: newItems,
@@ -116,22 +213,25 @@ export function ChatSessionContextProvider({
   const appendSteam = (data: any) => {
     if (data.id) {
       setChatMessages((prev) => {
-        console.log('appendSteam -> prev ->', prev)
         const newItems = [...prev.items]
         const lastMessage = newItems[newItems.length - 1]
         if (lastMessage) {
-          console.log('lastMessage ->', lastMessage)
-          if (lastMessage.id === data.id) {
-            lastMessage.content = lastMessage.content + data?.content
+          if (lastMessage?.id === data.id) {
+            newItems[newItems.length - 1] = updateMessageWithData(
+              lastMessage,
+              data
+            )
             return {
               items: newItems,
               rowCount: prev.rowCount,
             }
           } else {
             const secondLastMessage = newItems[prev.items.length - 2]
-            if (secondLastMessage.id === data.id) {
-              secondLastMessage.content =
-                secondLastMessage.content + data?.content
+            if (secondLastMessage?.id === data.id) {
+              newItems[newItems.length - 2] = updateMessageWithData(
+                secondLastMessage,
+                data
+              )
               return {
                 items: newItems,
                 rowCount: prev.rowCount,
@@ -144,20 +244,44 @@ export function ChatSessionContextProvider({
     }
   }
 
+  const clearMessageForRegenerate = (messageId: string) => {
+    setChatMessages((prev) => {
+      const newMessages = { ...prev }
+      const index = newMessages.items.findIndex((msg) => msg.id === messageId)
+      newMessages.items = newMessages.items.slice(0, index)
+      newMessages.rowCount = newMessages.items.length
+      return newMessages
+    })
+  }
+
+  const handleMessageLikeUpdated = (data: {
+    messageId: string
+    likeValue?: number
+  }) => {
+    setChatMessages((prev) => {
+      const newMessages = { ...prev }
+      const item = newMessages.items.find((msg) => msg.id === data.messageId)
+      if (item) {
+        item.like = data?.likeValue ?? 0
+      }
+      return newMessages
+    })
+  }
+
   return (
     <ChatSessionContext.Provider
       value={{
         isLoading,
         isGenerating,
         setIsGenerating,
-        selectedChat,
-        setSelectedChat,
         chatMessages,
         setChatMessages: handleSetChatMessages,
         chatSessionConfig,
         setChatSessionConfig: handleChatSessionConfig,
         appendMessage,
         appendSteam,
+        clearMessageForRegenerate,
+        messageLikeUpdated: handleMessageLikeUpdated,
       }}
     >
       {children}

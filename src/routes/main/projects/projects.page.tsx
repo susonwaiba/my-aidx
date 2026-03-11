@@ -6,15 +6,9 @@ import {
   useUpdateProject,
   useDeleteProject,
 } from '@/lib/query-hooks'
-import {
-  useChatContext,
-  CHAT_STATE_ACTION,
-} from '@/components/chat-provider/chat-provider'
+import { ChatHeader } from '@/components/chat-layout/chat-header'
 
 export function ProjectsPage() {
-  const { state, dispatch } = useChatContext()
-  const selectedProjectId = state.currentProjectId
-
   // React Query hooks
   const { data: projects = [], isLoading, error } = useProjects()
   const createProjectMutation = useCreateProject()
@@ -40,22 +34,9 @@ export function ProjectsPage() {
   const handleDeleteProject = async (id: string) => {
     try {
       await deleteProjectMutation.mutateAsync(id)
-      if (selectedProjectId === id) {
-        dispatch({
-          type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
-          payload: undefined,
-        })
-      }
     } catch (error) {
       console.error('Failed to delete project:', error)
     }
-  }
-
-  const handleSelectProject = (projectId: string | null) => {
-    dispatch({
-      type: CHAT_STATE_ACTION.SET_CURRENT_PROJECT_ID,
-      payload: projectId || undefined,
-    })
   }
 
   if (isLoading) {
@@ -81,14 +62,13 @@ export function ProjectsPage() {
   }
 
   return (
-    <div className="container mx-auto py-6 px-4">
+    <div className="px-4">
+      <ChatHeader />
       <ProjectsList
         projects={projects}
-        selectedProjectId={selectedProjectId}
         onCreate={handleCreateProject}
         onEdit={handleEditProject}
         onDelete={handleDeleteProject}
-        onSelectProject={handleSelectProject}
         isPending={
           createProjectMutation.isPending ||
           updateProjectMutation.isPending ||

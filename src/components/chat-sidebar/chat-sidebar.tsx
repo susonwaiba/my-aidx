@@ -6,8 +6,12 @@ import {
   X,
   CheckCircle,
   Edit,
+  EllipsisIcon,
+  TrashIcon,
+  ArchiveIcon,
+  PencilIcon,
+  DownloadIcon,
 } from 'lucide-react'
-import { useState } from 'react'
 
 import {
   Sidebar,
@@ -24,56 +28,30 @@ import {
 } from '@/components/ui/sidebar'
 import { Link, useLocation } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import {
-  useChatContext,
-  CHAT_STATE_ACTION,
-} from '@/components/chat-provider/chat-provider'
-import { useGenericGet, useUpdateProject } from '@/lib/query-hooks'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { ProjectsForm } from '@/components/projects/projects-form'
-import { ProjectFormSchema } from '@/lib/zod/project-schema'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
-import { useChatSessionContext } from '@/context/chat-session'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { formatShortestDate } from '@/lib/formatters'
 
 export function ChatSidebar() {
-  const { isLoading, recentChats, selectedProject } = useChatSidebarContext()
-  const { setSelectedChat } = useChatSessionContext()
+  const { isLoading, recentChats, selectedProject, setSelectedChat } =
+    useChatSidebarContext()
+  const location = useLocation()
   const { state: sidebarState } = useSidebar()
-  console.log(' - loaded -> chat sidebar', recentChats)
-  // const location = useLocation()
-  // const {
-  //   state: { sidebarChats, isSidebarLoading, currentProjectId },
-  //   dispatch,
-  // } = useChatContext()
-  // const [isEditingProject, setIsEditingProject] = useState(false)
-  //
-  // // React Query hooks
-  // const { data: selectedProject, isLoading: isLoadingProject } = useGenericGet(
-  //   ['project', currentProjectId || ''],
-  //   '/projects',
-  //   currentProjectId ? { projectId: currentProjectId } : undefined
-  // )
-  // const updateProjectMutation = useUpdateProject()
-  //
-  // const handleEditProject = async (data: ProjectFormSchema) => {
-  //   if (!selectedProject) return
-  //
-  //   try {
-  //     await updateProjectMutation.mutateAsync({ id: selectedProject.id, data })
-  //     setIsEditingProject(false)
-  //   } catch (error) {
-  //     console.error('Failed to update project:', error)
-  //   }
-  // }
 
   return (
     <Sidebar>
-      <SidebarContent className="gap-0 relative" style={{ minHeight: '100vh' }}>
+      <SidebarContent className="gap-0 relative h-[100svh]">
         <SidebarHeader className="sticky top-0 left-0 bg-sidebar z-10 w-full">
           <div className="flex items-center justify-between">
             <div className="py-2 px-2 font-bold">AI-DX</div>
@@ -119,7 +97,7 @@ export function ChatSidebar() {
                 <SidebarMenuButton asChild>
                   <Link
                     to={selectedProject ? `/p/${selectedProject.id}` : `/`}
-                    className={`${location.pathname === '/' ? 'bg-accent' : ''}`}
+                    className={`${location.pathname === '/' || (selectedProject && location.pathname === `/p/${selectedProject.id}`) ? 'bg-accent' : ''}`}
                   >
                     <SquarePenIcon />
                     <span>New chat</span>
@@ -129,7 +107,11 @@ export function ChatSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <Link
-                    to={'/projects'}
+                    to={
+                      selectedProject
+                        ? `/p/${selectedProject.id}/projects`
+                        : '/projects'
+                    }
                     className={`${location.pathname === '/projects' ? 'bg-accent' : ''}`}
                   >
                     <FolderIcon />
@@ -144,7 +126,7 @@ export function ChatSidebar() {
         {/* Project Indicator */}
         {selectedProject ? (
           <SidebarGroup className="py-0">
-            <SidebarGroupLabel>Active Project</SidebarGroupLabel>
+            <SidebarGroupLabel>Active project</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
@@ -166,15 +148,17 @@ export function ChatSidebar() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
-                      {/* <Button */}
-                      {/*   variant="ghost" */}
-                      {/*   size="sm" */}
-                      {/*   className="h-6 w-6 p-0" */}
-                      {/*   title="Edit project" */}
-                      {/*   onClick={() => setIsEditingProject(true)} */}
-                      {/* > */}
-                      {/*   <Edit className="w-3 h-3" /> */}
-                      {/* </Button> */}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0"
+                        title="Edit project"
+                        asChild
+                      >
+                        <Link to={`/p/${selectedProject.id}/edit`}>
+                          <Edit className="w-3 h-3" />
+                        </Link>
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -193,14 +177,14 @@ export function ChatSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ) : null}
-        <SidebarGroup className="py-0">
-          <SidebarGroupLabel>Chats</SidebarGroupLabel>
+        <SidebarGroup className="pt-0 pb-8">
+          <SidebarGroupLabel>Recent chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {isLoading ? (
                 <SidebarMenuItem>
-                  <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
-                    <span>Loading chats...</span>
+                  <div className="flex items-center justify-center">
+                    <Spinner />
                   </div>
                 </SidebarMenuItem>
               ) : recentChats?.rowCount === 0 ? (
@@ -213,19 +197,86 @@ export function ChatSidebar() {
                 recentChats?.items?.map((chat) => (
                   <SidebarMenuItem key={chat.id}>
                     <SidebarMenuButton asChild>
-                      <Link
-                        to={
-                          selectedProject
-                            ? `/p/${selectedProject.id}/c/${chat.id}`
-                            : `/c/${chat.id}`
-                        }
-                        className={`${location.pathname === `/c/${chat.id}` || (selectedProject && location.pathname === `/p/${selectedProject.id}/c/${chat.id}`) ? 'bg-accent' : ''}`}
-                        onClick={() => {
-                          setSelectedChat(chat)
-                        }}
+                      <div
+                        className={`group/sidebar-chat-item gap-0 !p-0 ${location.pathname === `/c/${chat.id}` || (selectedProject && location.pathname === `/p/${selectedProject.id}/c/${chat.id}`) ? 'bg-accent' : ''}`}
                       >
-                        <span>{chat.title}</span>
-                      </Link>
+                        <Link
+                          className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2"
+                          to={
+                            selectedProject
+                              ? `/p/${selectedProject.id}/c/${chat.id}`
+                              : `/c/${chat.id}`
+                          }
+                          onClick={() => {
+                            setSelectedChat(chat)
+                          }}
+                        >
+                          {chat.title}
+                        </Link>
+                        <div className="pr-2">
+                          {chat.isGenerating ? (
+                            <Spinner />
+                          ) : (
+                            <>
+                              <div>
+                                <DropdownMenu modal={false}>
+                                  <DropdownMenuTrigger asChild>
+                                    <button
+                                      className="border-none bg-transparent dark:bg-transparent cursor-pointer size-6 flex items-center outline-0"
+                                      title="More"
+                                    >
+                                      <div className="block group-hover/sidebar-chat-item:hidden group-focus/sidebar-chat-item:hidden group-active/sidebar-chat-item:hidden px-1">
+                                        <span className="text-xs text-foreground/50">
+                                          {formatShortestDate(chat.updatedAt)}
+                                        </span>
+                                      </div>
+                                      <div className="hidden group-hover/sidebar-chat-item:block group-focus/sidebar-chat-item:block group-active/sidebar-chat-item:block px-1">
+                                        <EllipsisIcon className="size-4" />
+                                      </div>
+                                    </button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent
+                                    className="w-40"
+                                    // side="right"
+                                    align="start"
+                                  >
+                                    <DropdownMenuGroup>
+                                      <DropdownMenuSub>
+                                        <DropdownMenuSubTrigger>
+                                          <DownloadIcon />
+                                          Download
+                                        </DropdownMenuSubTrigger>
+                                        <DropdownMenuPortal>
+                                          <DropdownMenuSubContent>
+                                            <DropdownMenuItem>
+                                              Export chat (.json)
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem>
+                                              Export text (.txt)
+                                            </DropdownMenuItem>
+                                          </DropdownMenuSubContent>
+                                        </DropdownMenuPortal>
+                                      </DropdownMenuSub>
+                                      <DropdownMenuItem>
+                                        <PencilIcon />
+                                        <span>Edit</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem>
+                                        <ArchiveIcon />
+                                        <span>Archive</span>
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem variant="destructive">
+                                        <TrashIcon />
+                                        <span>Delete</span>
+                                      </DropdownMenuItem>
+                                    </DropdownMenuGroup>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))
@@ -234,27 +285,6 @@ export function ChatSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-
-      {/* Edit Project Dialog */}
-      {/* <Dialog open={isEditingProject} onOpenChange={setIsEditingProject}> */}
-      {/*   <DialogContent className="max-w-2xl"> */}
-      {/*     <DialogHeader> */}
-      {/*       <DialogTitle>Edit Project</DialogTitle> */}
-      {/*     </DialogHeader> */}
-      {/*     {selectedProject && ( */}
-      {/*       <ProjectsForm */}
-      {/*         onSubmit={handleEditProject} */}
-      {/*         isPending={updateProjectMutation.isPending} */}
-      {/*         formData={{ */}
-      {/*           name: selectedProject.name, */}
-      {/*           description: selectedProject.description || '', */}
-      {/*           systemPrompt: selectedProject.systemPrompt || '', */}
-      {/*         }} */}
-      {/*         onCancel={() => setIsEditingProject(false)} */}
-      {/*       /> */}
-      {/*     )} */}
-      {/*   </DialogContent> */}
-      {/* </Dialog> */}
     </Sidebar>
   )
 }

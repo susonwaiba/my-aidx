@@ -12,13 +12,35 @@ import { toast } from 'sonner'
 export interface WebSocketContextValue {
   isLoading: boolean
   sendChatMessage: (payload: ChatMessage) => void
-  cancelGeneration: (sessionId: string) => void
+  cancelGeneration: (chatId: string) => void
+  regenerateMessage: (payload: {
+    chatId: string
+    messageId: string
+    model?: string
+    config?: Record<string, any>
+  }) => void
+  likeMessage: (payload: {
+    chatId: string
+    messageId: string
+    value: number
+  }) => void
 }
 
 export const initialWebSocketContextValue: WebSocketContextValue = {
   isLoading: false,
   sendChatMessage: (payload: ChatMessage) => {},
-  cancelGeneration: (sessionId: string) => {},
+  cancelGeneration: (chatId: string) => {},
+  regenerateMessage: (payload: {
+    chatId: string
+    messageId: string
+    model?: string
+    config?: Record<string, any>
+  }) => {},
+  likeMessage: (payload: {
+    chatId: string
+    messageId: string
+    value: number
+  }) => {},
 }
 
 export const WebSocketContext = createContext<WebSocketContextValue>(
@@ -33,14 +55,20 @@ export function WebSocketContextProvider({
 }: WebSocketContextProviderProps) {
   const { id: chatId, pid: projectId } = useParams({ strict: false })
   const navigate = useNavigate()
-  const { setRecentChats, prependRecentChat, setSelectedProject } =
-    useChatSidebarContext()
+  const {
+    setRecentChats,
+    prependRecentChat,
+    setSelectedProject,
+    setSelectedChat,
+    updateChatData,
+  } = useChatSidebarContext()
   const {
     setChatMessages,
-    setSelectedChat,
     appendMessage,
     appendSteam,
     setIsGenerating,
+    clearMessageForRegenerate,
+    messageLikeUpdated,
   } = useChatSessionContext()
   const {
     connect,
@@ -51,7 +79,6 @@ export function WebSocketContextProvider({
     disconnect,
   } = useWebSocket({
     onMessage: (message: WebSocketMessage) => {
-      console.log('WebSocketContextProvider -> onMessage ->', message)
       if (message.type === 'message_stream') {
         appendSteam(message.payload as any)
       } else if (message.type === 'message_stream_start') {
@@ -74,12 +101,31 @@ export function WebSocketContextProvider({
       } else if (message.type === 'new_chat_start') {
         setSelectedChat(message.payload)
         prependRecentChat(message.payload)
-        navigate({ to: `/c/${message.payload.id}` })
+        navigate({
+          to: message.payload?.projectId
+            ? `/p/${message.payload?.projectId}/c/${message.payload.id}`
+            : `/c/${message.payload.id}`,
+        })
+      } else if (message.type === 'update_chat') {
+        updateChatData(message.payload)
       } else if (message.type === 'project') {
         setSelectedProject(message.payload)
       } else if (message.type === 'message_stream_end') {
         setIsGenerating(false)
+        appendMessage(message.payload as any)
+      } else if (message.type === 'toast_notification') {
+        if (message.payload?.message) {
+          toast.info(message.payload?.message)
+        }
+      } else if (message.type === 'cancelled') {
+        setIsGenerating(false)
+        toast.info('Generation cancelled')
+      } else if (message.type === 'message_like_updated') {
+        if (message.payload.messageId) {
+          messageLikeUpdated(message.payload)
+        }
       } else if (message.type === 'error') {
+        setIsGenerating(false)
         toast.error(message.payload?.message ?? 'AI generation failed')
       }
     },
@@ -88,7 +134,6 @@ export function WebSocketContextProvider({
     },
     onClose: () => {},
   })
-  console.log('isConnected->', isConnected)
 
   // Connect to WebSocket on mount
   useEffect(() => {
@@ -126,8 +171,44 @@ export function WebSocketContextProvider({
       })
     } else if (!chatId) {
       setSelectedChat(undefined)
+      setChatMessages({
+        items: [],
+        rowCount: 0,
+      })
     }
+    // if (document) {
+    //   const wrapper = document.getElementById('app-main-chat-input-wrapper')
+    //   if (wrapper) {
+    //     const textarea = wrapper?.querySelector('textarea')
+    //     if (textarea) {
+    //       textarea.focus()
+    //     }
+    //   }
+    // }
   }, [isConnected, chatId])
+
+  const handleRegenerateMessage = (payload: {
+    chatId: string
+    messageId: string
+    model?: string
+  }) => {
+    clearMessageForRegenerate(payload.messageId)
+    sendMessage({
+      type: 'regenerate_message',
+      payload: payload,
+    })
+  }
+
+  const handleLikeMessage = (payload: {
+    chatId: string
+    messageId: string
+    value: number
+  }) => {
+    sendMessage({
+      type: 'like_message',
+      payload: payload,
+    })
+  }
 
   return (
     <WebSocketContext.Provider
@@ -135,6 +216,8 @@ export function WebSocketContextProvider({
         ...initialWebSocketContextValue,
         sendChatMessage,
         cancelGeneration,
+        regenerateMessage: handleRegenerateMessage,
+        likeMessage: handleLikeMessage,
       }}
     >
       {children}

@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Edit, Trash2, Plus, Check } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +23,7 @@ import { ProjectsForm } from './projects-form'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
 import { formatDateTime } from '@/lib/formatters'
 import { Link } from '@tanstack/react-router'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
 
 interface Project {
   id: string
@@ -35,23 +36,20 @@ interface Project {
 
 interface ProjectsListProps {
   projects: Project[]
-  selectedProjectId?: string
   onEdit: (id: string, data: ProjectFormSchema) => void
   onDelete: (id: string) => void
   onCreate: (data: ProjectFormSchema) => void
-  onSelectProject: (projectId: string | null) => void
   isPending?: boolean
 }
 
 export function ProjectsList({
   projects,
-  selectedProjectId,
   onEdit,
   onDelete,
   onCreate,
-  onSelectProject,
   isPending = false,
 }: ProjectsListProps) {
+  const { selectedProject } = useChatSidebarContext()
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [deletingProject, setDeletingProject] = useState<Project | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
@@ -85,72 +83,76 @@ export function ProjectsList({
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 px-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
         {/* Project Cards */}
         {projects.map((project) => (
           <Card
             key={project.id}
             className={`transition-all hover:shadow-md relative ${
-              selectedProjectId === project.id ? 'ring-2 ring-primary' : ''
+              selectedProject?.id === project.id ? 'ring-2 ring-primary' : ''
             }`}
           >
-            {selectedProjectId === project.id && (
+            {selectedProject?.id === project.id && (
               <div className="absolute -top-2 -right-2 z-10">
                 <Check className="w-5 h-5 text-primary bg-background rounded-full p-0.5" />
               </div>
             )}
             <CardHeader>
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <CardTitle className="text-lg">{project.name}</CardTitle>
-                  <div className="flex items-center gap-2 mt-2">
-                    <Badge variant="secondary">
-                      Created: {formatDateTime(project.createdAt)}
+              <div className="flex-1">
+                <CardTitle className="text-lg">{project.name}</CardTitle>
+                <div className="flex flex-col justify-center gap-2 mt-2">
+                  <Badge variant="secondary">
+                    Created: {formatDateTime(project.createdAt)}
+                  </Badge>
+                  {project.updatedAt !== project.createdAt && (
+                    <Badge variant="outline">
+                      Updated: {formatDateTime(project.updatedAt)}
                     </Badge>
-                    {project.updatedAt !== project.createdAt && (
-                      <Badge variant="outline">
-                        Updated: {formatDateTime(project.updatedAt)}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <div
-                  className="flex gap-2"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setEditingProject(project)}
-                  >
-                    <Edit className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeletingProject(project)}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                  )}
                 </div>
               </div>
             </CardHeader>
-            <CardContent>
-              {project.description && (
-                <p className="text-muted-foreground mb-2">
-                  {project.description}
-                </p>
-              )}
-              {project.systemPrompt && (
-                <div className="text-xs text-muted-foreground">
-                  <span className="font-medium">System Prompt:</span>
-                  <p className="mt-1 line-clamp-2">{project.systemPrompt}</p>
-                </div>
-              )}
-              <Button>
-                <Link to={`/p/${project.id}`}>Switch</Link>
-              </Button>
-            </CardContent>
+            {project.description || project.systemPrompt ? (
+              <CardContent>
+                {project.description && (
+                  <p className="text-muted-foreground mb-2">
+                    {project.description}
+                  </p>
+                )}
+                {project.systemPrompt && (
+                  <div className="text-xs text-muted-foreground">
+                    <span className="font-medium">System Prompt:</span>
+                    <p className="mt-1 line-clamp-2">{project.systemPrompt}</p>
+                  </div>
+                )}
+              </CardContent>
+            ) : null}
+            <div className="flex items-center gap-4 px-6">
+              <div className="grow">
+                <Button>
+                  <Link to={`/p/${project.id}`}>Switch</Link>
+                </Button>
+              </div>
+              <div
+                className="flex items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingProject(project)}
+                >
+                  <Edit className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDeletingProject(project)}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
           </Card>
         ))}
       </div>
@@ -234,4 +236,3 @@ export function ProjectsList({
     </div>
   )
 }
-

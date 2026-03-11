@@ -1,10 +1,16 @@
-import { cn } from '@/lib/utils'
+import { cn, cn } from '@/lib/utils'
 import { marked } from 'marked'
-import { memo, useId, useMemo } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import ReactMarkdown, { Components } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
-import { CodeBlock, CodeBlockCode } from '@/components/prompt-kit/code-block'
+import {
+  CodeBlock,
+  CodeBlockCode,
+  CodeBlockGroup,
+} from '@/components/prompt-kit/code-block'
+import { Button } from '@/components/ui/button'
+import { CheckIcon, CopyIcon } from 'lucide-react'
 
 export type MarkdownProps = {
   children: string
@@ -26,6 +32,14 @@ function extractLanguage(className?: string): string {
 
 const INITIAL_COMPONENTS: Partial<Components> = {
   code: function CodeComponent({ className, children, ...props }) {
+    const [copied, setCopied] = useState(false)
+
+    const handleCopy = (text: string) => {
+      navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
+
     const isInline =
       !props.node?.position?.start.line ||
       props.node?.position?.start.line === props.node?.position?.end.line
@@ -47,7 +61,21 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     const language = extractLanguage(className)
 
     return (
-      <CodeBlock className={className}>
+      <CodeBlock className={cn('relative', className)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 absolute top-0 right-0"
+          onClick={() => {
+            handleCopy(children as string)
+          }}
+        >
+          {copied ? (
+            <CheckIcon className="h-4 w-4 text-green-500" />
+          ) : (
+            <CopyIcon className="h-4 w-4" />
+          )}
+        </Button>
         <CodeBlockCode code={children as string} language={language} />
       </CodeBlock>
     )

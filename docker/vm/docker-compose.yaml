@@ -1,0 +1,6 @@
+services:
+  dx-node:
+    image: dx-node:latest
+    build:
+      context: .
+      dockerfile: ./node/Dockerfile

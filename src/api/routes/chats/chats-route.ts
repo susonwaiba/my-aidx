@@ -104,10 +104,13 @@ export const chatsRoute = {
         while (loopCounter > 0) {
           if (abortController.signal.aborted) {
             console.log('Generation cancelled')
-            return new Response(JSON.stringify({ message: 'Generation cancelled' }), {
-              status: 200,
-              headers: { 'Content-Type': 'application/json' },
-            })
+            return new Response(
+              JSON.stringify({ message: 'Generation cancelled' }),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              }
+            )
           }
 
           console.log('Current -> loopCounter2:', loopCounter2)
@@ -186,10 +189,13 @@ export const chatsRoute = {
           } catch (error) {
             if (error instanceof Error && error.name === 'AbortError') {
               console.log('Completion was cancelled')
-              return new Response(JSON.stringify({ message: 'Generation cancelled' }), {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-              })
+              return new Response(
+                JSON.stringify({ message: 'Generation cancelled' }),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json' },
+                }
+              )
             }
             throw error
           }
@@ -218,17 +224,11 @@ export const chatsRoute = {
                   })
                 } catch (error) {
                   const errorMessage =
-                    error instanceof Error
-                      ? error.message
-                      : 'Unknown error'
+                    error instanceof Error ? error.message : 'Unknown error'
                   toolMessage += `Error occurred while using tool: ${errorMessage}`
                 }
                 console.log(
-                  'Tool message: ' +
-                    functionName +
-                    ' -> ' +
-                    argJson +
-                    ' ->',
+                  'Tool message: ' + functionName + ' -> ' + argJson + ' ->',
                   toolMessage
                 )
                 // Save the complete tool message
@@ -262,10 +262,13 @@ export const chatsRoute = {
         }
 
         console.log('End of generation')
-        return new Response(JSON.stringify({ message: 'Generation completed' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        })
+        return new Response(
+          JSON.stringify({ message: 'Generation completed' }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
       } catch (error) {
         // Clean up on error
         activeGenerations.delete(sessionId)
@@ -356,9 +359,13 @@ export const chatsRoute = {
 
         if (chat.projectId) {
           setupDockerContainerForProject({
+            userId: chat.userId,
             projectId: chat.projectId,
             onMessage: async (message) => {
-              console.log('Setup container message:---------------------------------->', message)
+              console.log(
+                'Setup container message:---------------------------------->',
+                message
+              )
               return Promise.resolve()
             },
           })

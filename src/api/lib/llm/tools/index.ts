@@ -17,8 +17,8 @@ import {
 } from '@/api/lib/llm/tools/build-project'
 import { callMcpFunction, loadMcpTools } from '@/api/lib/llm/mcp'
 import {
-  restartDevServer,
-  restartDevServerTool,
+  startRestartDevServer,
+  startRestartDevServerTool,
 } from '@/api/lib/llm/tools/restart-dev-server'
 
 export const TOOLS: ChatCompletionTool[] = [
@@ -27,26 +27,44 @@ export const TOOLS: ChatCompletionTool[] = [
   // lintFixerTool,
   // testRunnerTool,
   // testCoverageRunnerTool,
-  restartDevServerTool,
+  startRestartDevServerTool,
   buildProjectTool,
 ]
 
 const TOOLS_FOR_PROJECT: string[] = [
   'terminal',
-  'restart_dev_server',
+  'start_restart_dev_server',
   'build_project',
   // 'lint_fixer',
   // 'test_runner',
   // 'test_coverage_runner',
 ]
 
-const TOOLS_NOT_FOR_PROJECT: string[] = ['get_current_weather']
+const TOOLS_NOT_FOR_PROJECT: string[] = ['get_current_weather', 'read_file']
 
-const TOOLS_UPDATE_DATA: Record<string, { description: string }> = {
+const TOOLS_UPDATE_DATA: Record<
+  string,
+  { name?: string; description?: string }
+> = {
   // write_file: {
   //   description:
   //     "Create a new file with content or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.",
   // },
+  definition: {
+    name: 'lsp_definition',
+  },
+  diagnostics: {
+    name: 'lsp_diagnostics',
+  },
+  hover: {
+    name: 'lsp_hover',
+  },
+  references: {
+    name: 'lsp_references',
+  },
+  rename_symbol: {
+    name: 'lsp_rename_symbol',
+  },
 }
 
 export type GetToolsArgs = {
@@ -79,15 +97,31 @@ export const getTools = async ({
     tools = await loadMcpTools({ projectId, chatId, tools })
   }
 
+  return mapAndOverwriteTools(tools)
+}
+
+export const mapAndOverwriteTools = (tools: ChatCompletionTool[]) => {
   for (const tool of tools) {
     const functionTool = tool.function
     if (TOOLS_UPDATE_DATA[functionTool.name]) {
-      functionTool.description =
-        TOOLS_UPDATE_DATA[functionTool.name].description
+      if (TOOLS_UPDATE_DATA[functionTool.name].name) {
+        functionTool.name = TOOLS_UPDATE_DATA[functionTool.name].name
+      } else if (TOOLS_UPDATE_DATA[functionTool.name].description) {
+        functionTool.description =
+          TOOLS_UPDATE_DATA[functionTool.name].description
+      }
     }
   }
-
   return tools
+}
+
+export const mapAndRollbackToolName = (name: string) => {
+  for (const key of Object.keys(TOOLS_UPDATE_DATA)) {
+    if (TOOLS_UPDATE_DATA[key]?.name === name) {
+      return key
+    }
+  }
+  return name
 }
 
 export const mapOpenAIToolsToClaude = (
@@ -134,14 +168,15 @@ export const callFunction = async ({
     return await testCoverageRunner({ ...args, projectId })
   } else if (name === 'lint_fixer' && projectId) {
     return await lintFixer({ ...args, projectId })
-  } else if (name === 'restart_dev_server' && projectId) {
-    return await restartDevServer({ ...args, projectId })
+  } else if (name === 'start_restart_dev_server' && projectId) {
+    return await startRestartDevServer({ ...args, projectId })
   } else if (name === 'build_project' && projectId) {
     return await buildProject({ ...args, projectId })
   } else if (projectId) {
+    const aName = mapAndRollbackToolName(name)
     return callMcpFunction({
       projectId: projectId,
-      name,
+      name: aName,
       args,
     })
   }

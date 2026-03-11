@@ -18,7 +18,12 @@ export function App() {
         <AuthProvider>
           <RouterProvider router={router} />
         </AuthProvider>
-        <Toaster />
+        <Toaster
+          position="top-right"
+          offset={{
+            top: 64,
+          }}
+        />
         <TanStackDevtools
           plugins={[
             {

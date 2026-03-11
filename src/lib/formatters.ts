@@ -43,6 +43,40 @@ export const formatChatDate = (date: Date | string | null | undefined) => {
   }
 }
 
+export const formatShortestDate = (
+  date: Date | string | null | undefined
+): string => {
+  if (!date) return '-'
+
+  try {
+    const dateObj = date instanceof Date ? date : new Date(date)
+
+    if (isNaN(dateObj.getTime())) return '-'
+
+    const now = new Date()
+    const diffMs = now.getTime() - dateObj.getTime()
+
+    const seconds = Math.floor(diffMs / 1000)
+    const minutes = Math.floor(seconds / 60)
+    const hours = Math.floor(minutes / 60)
+    const days = Math.floor(hours / 24)
+    const months = Math.floor(days / 30)
+    const years = Math.floor(days / 365)
+
+    if (years > 0) return `${years}Y`
+    if (months > 0) return `${months}M`
+    if (days > 0) return `${days}d`
+    if (hours > 0) return `${hours}h`
+    if (minutes > 0) return `${minutes}m`
+    if (seconds > 0) return `${seconds}s`
+
+    return '1s'
+  } catch (error) {
+    console.error('Error formatting chat date:', error, date)
+    return 'Invalid date'
+  }
+}
+
 export function formatDateTime(date: Date | string | null | undefined) {
   if (!date) {
     return null

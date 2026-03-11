@@ -1,9 +1,7 @@
 import { db } from '@/api/lib/db'
 import { getCurrentUser } from '@/api/lib/auth'
-import { createCompletionWithTools } from '@/api/lib/llm/completion'
 import { calculateTokenUsage } from '@/api/lib/llm/token-helper'
-import { callFunction, getTools } from '@/api/lib/llm/tools'
-import { mapMessagesChatCompletion } from '@/api/lib/llm/message-helper'
+import { mapDbMessagesForLlm } from '@/llm/message-helper'
 import {
   systemPromptCodingAgent,
   systemPromptHelpfulAssistant,
@@ -13,6 +11,9 @@ import { env } from '@/env'
 import { getRecentChats } from '@/api/services/chat.services'
 import { getChatMessages } from '@/api/services/message.services'
 import { getProject } from '@/api/services/project.services'
+import { setupDockerContainerForProject } from '@/api/lib/docker'
+import { createCompletion } from '@/llm/completion'
+import { Chat, Message } from '@generated/prisma'
 
 export interface WebSocketMessage {
   type: string
@@ -26,10 +27,11 @@ export interface ChatMessage {
   chatId?: string
   projectId?: string
   token?: string
+  config?: Record<string, any>
 }
 
 export interface CancelMessage {
-  sessionId: string
+  chatId: string
 }
 
 // Store active WebSocket connections and generation sessions
@@ -92,23 +94,36 @@ export class WebSocketManager {
   private async handleMessage(data: WebSocketMessage) {
     switch (data.type) {
       case 'fetch_project': {
-        if (data.payload?.projectId) {
+        if (data.payload?.id) {
           getProject({ id: data.payload.id }).then((val) => {
             this.sendMessage({
               type: 'project',
               payload: val,
             })
           })
+          if (this.userId) {
+            setupDockerContainerForProject({
+              userId: this.userId,
+              projectId: data.payload.id,
+              onMessage: async (message) => {
+                this.sendMessage({
+                  type: 'toast_notification',
+                  payload: message,
+                })
+                console.log('Setup container message:', message)
+              },
+            })
+          }
         }
         break
       }
       case 'fetch_recent_chats': {
         if (data.payload?.projectId) {
-          getProject({ id: data.payload.id }).then((val) => {
-            this.sendMessage({
-              type: 'project',
-              payload: val,
-            })
+          this.handleMessage({
+            type: 'fetch_project',
+            payload: {
+              id: data.payload?.projectId,
+            },
           })
         }
         getRecentChats(data.payload).then((val) => {
@@ -140,6 +155,48 @@ export class WebSocketManager {
       case 'cancel_generation':
         await this.handleCancelGeneration(data.payload)
         break
+      case 'regenerate_message':
+        await this.handleRegenerateMessage(data.payload)
+        break
+      case 'like_message': {
+        const { chatId, messageId, value } = data.payload as any
+        const message = await db.message.findFirst({
+          where: {
+            id: messageId,
+            chatId,
+          },
+        })
+        if (!message) {
+          this.sendMessage({
+            type: 'error',
+            payload: { message: 'Message not found' },
+          })
+          return
+        }
+        await db.message.update({
+          where: {
+            id: messageId,
+            chatId,
+          },
+          data: {
+            like: value,
+          },
+        })
+        this.sendMessage({
+          type: 'message_like_updated',
+          payload: {
+            messageId,
+            likeValue: value,
+            message:
+              value === 0
+                ? 'Like removed'
+                : value > 0
+                  ? 'Message liked'
+                  : 'Message disliked',
+          },
+        })
+        break
+      }
       default:
         this.sendMessage({
           type: 'error',
@@ -202,7 +259,13 @@ export class WebSocketManager {
     }
 
     try {
-      const { message, model = LLM_DEFAULT_MODEL, chatId, projectId } = payload
+      const {
+        message,
+        model = LLM_DEFAULT_MODEL,
+        chatId,
+        projectId,
+        config,
+      } = payload
 
       const modelNames = Object.keys(LLM_CONFIGS)
       if (!modelNames?.includes(model)) {
@@ -213,11 +276,13 @@ export class WebSocketManager {
         return
       }
 
-      let chat = chatId
-        ? await db.chat.findUnique({ where: { id: chatId } })
+      let chat: Chat | null = chatId
+        ? await db.chat.findUnique({
+            where: { id: chatId, userId: this.userId },
+          })
         : null
 
-      if (chatId && (!chat || chat.userId !== this.userId)) {
+      if (chatId && !chat) {
         this.sendMessage({
           type: 'error',
           payload: { message: 'Chat not found' },
@@ -233,13 +298,24 @@ export class WebSocketManager {
             userId: this.userId,
             title: title,
             projectId: projectId ? projectId : null,
+            isGenerating: true,
           },
         })
       }
 
+      // Send new chat info if it's a new chat else send updated chat
+      if (!chatId) {
+        this.sendMessage({ type: 'new_chat_start', payload: chat })
+      } else {
+        chat = await db.chat.update({
+          where: { id: chat.id },
+          data: { isGenerating: true },
+        })
+        this.sendMessage({ type: 'update_chat', payload: chat })
+      }
+
       // Calculate token usage for user message
       const userTokenUsage = calculateTokenUsage(message)
-
       // Save user message
       const userMessage = await db.message.create({
         data: {
@@ -253,16 +329,6 @@ export class WebSocketManager {
         },
       })
 
-      // Create a unique session ID for this generation
-      this.sessionId = `${chat!.id}-${Date.now()}-${Math.random()}`
-      const abortController = new AbortController()
-      activeGenerations.set(this.sessionId, abortController)
-
-      // Send new chat info if it's a new chat
-      if (!chatId) {
-        this.sendMessage({ type: 'new_chat_start', payload: chat })
-      }
-
       // Send user message confirmation
       this.sendMessage({
         type: 'user_message',
@@ -270,7 +336,7 @@ export class WebSocketManager {
       })
 
       // Start AI generation
-      await this.generateAIResponse(chat!, userMessage, model, abortController)
+      await this.generateAIResponse({ chat, model, config })
     } catch (error) {
       console.error('Chat message error:', error)
       this.sendMessage({
@@ -280,13 +346,23 @@ export class WebSocketManager {
     }
   }
 
-  private async generateAIResponse(
-    chat: any,
-    userMessage: any,
-    model: string,
-    abortController: AbortController
-  ) {
+  private async generateAIResponse({
+    chat,
+    model,
+    config,
+    parentMessageId,
+    rootMessageId,
+  }: {
+    chat: Chat
+    model: string
+    config?: Record<string, any>
+    parentMessageId?: string
+    rootMessageId?: string
+  }) {
     try {
+      const abortController = new AbortController()
+      activeGenerations.set(chat.id, abortController)
+
       // Default system prompt if none is specified in the project
       let systemPrompt = systemPromptHelpfulAssistant
 
@@ -306,268 +382,139 @@ export class WebSocketManager {
         }
       }
 
-      let loopCounter = 1
-      while (loopCounter > 0) {
-        if (abortController.signal.aborted) {
-          console.debug('Generation cancelled')
-          return
-        }
+      // Get chat history to provide context
+      const messages = await db.message.findMany({
+        where: {
+          chatId: chat.id,
+          deletedAt: null,
+        },
+        include: {
+          MessageTool: true,
+        },
+        orderBy: {
+          createdAt: 'asc',
+        },
+      })
+      const formattedMessages = mapDbMessagesForLlm(messages)
 
-        // Get chat history to provide context
-        const messages = await db.message.findMany({
-          where: {
-            chatId: chat.id,
-            deletedAt: null,
-          },
-          orderBy: {
-            createdAt: 'asc',
-          },
-        })
+      // if (abortController.signal.aborted) {
+      //   console.debug('Generation cancelled')
+      //   return
+      // }
 
-        const formattedMessages = mapMessagesChatCompletion(messages)
-        let finalToolCalls: any[] = []
-
-        // Create an AbortController for the completion
-        const completionAbortController = new AbortController()
-
-        // Create empty AI message record for streaming
-        const emptyAiMessage = await db.message.create({
-          data: {
-            userId: chat.userId,
-            projectId: chat.projectId,
-            chatId: chat.id,
-            content: '', // Empty content initially
-            role: 'assistant',
-            model: model,
-            tokenUsage: 0, // Will be updated later
-            rawResponseJson: null,
-          },
-        })
-
-        // Send the empty AI message ID to frontend
-        console.debug('Sending AI message_stream_start:', {
-          messageId: emptyAiMessage.id,
+      // Create empty AI message record for streaming
+      let emptyAiMessage: Message = await db.message.create({
+        data: {
+          userId: chat.userId,
+          projectId: chat.projectId,
+          chatId: chat.id,
+          content: '', // Empty content initially
           role: 'assistant',
           model: model,
-        })
-        this.sendMessage({
-          type: 'message_stream_start',
-          payload: emptyAiMessage,
-        })
+          parentMessageId: parentMessageId,
+          rootMessageId: rootMessageId,
+          tokenUsage: 0, // Will be updated later
+        },
+      })
+      // Send the empty AI message ID to frontend
+      this.sendMessage({
+        type: 'message_stream_start',
+        payload: emptyAiMessage,
+      })
 
-        // Small delay to ensure message_stream_start is processed before streaming begins
-        // await new Promise((resolve) => setTimeout(resolve, 10))
-
-        try {
-          await createCompletionWithTools({
-            model,
-            systemPrompt: systemPrompt,
-            messages: formattedMessages,
-            projectId: chat.projectId ?? undefined,
-            debug: 2,
-            tools: chat.projectId
-              ? await getTools({
-                  projectId: chat.projectId ?? undefined,
-                })
-              : [],
-            onMessage: async ({ message }) => {
-              if (completionAbortController.signal.aborted) return
-              // console.debug('Streaming AI message to client:', {
-              //   messageId: emptyAiMessage.id,
-              //   content: message?.content,
-              //   role: message?.role,
-              // })
-              this.sendMessage({
-                type: 'message_stream',
-                payload: {
-                  id: emptyAiMessage.id,
-                  finish_reason: null,
-                  ...message,
-                },
-              })
-            },
-            onReasoning: async ({ message }) => {
-              this.sendMessage({
-                type: 'reasoning_message_stream',
-                payload: {
-                  id: emptyAiMessage.id,
-                  finish_reason: null,
-                  ...message,
-                },
-              })
-            },
-            onToolsCall: async ({ tools }) => {
-              if (completionAbortController.signal.aborted) return
-              finalToolCalls = tools
-              console.debug('Tools called:', tools)
-            },
-            onFinalMessage: async ({ message }) => {
-              let content = message?.content?.toString() ?? ''
-              if (abortController.signal.aborted) {
-                content += '\n\n-- Cancelled by user'
-              }
-
-              // Calculate token usage for assistant message
-              const assistantTokenUsage = calculateTokenUsage(content)
-
-              // Update the existing message with final content and token usage
-              const updatedAiMessage = await db.message.update({
-                where: { id: emptyAiMessage.id },
-                data: {
-                  content: content,
-                  tokenUsage: assistantTokenUsage,
-                  rawResponseJson: JSON.stringify(message),
-                },
-              })
-
-              // Send message_stream_end to indicate this message's streaming is complete
-              this.sendMessage({
-                type: 'message_stream_end',
-                payload: {
-                  id: emptyAiMessage.id,
-                  message: { ...updatedAiMessage },
-                },
-              })
-
-              // Continue to next iteration
-              // loopCounter++
-            },
-            abortSignal: completionAbortController.signal,
-          })
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') {
-            console.debug('Completion was cancelled')
-            return
-          }
-          throw error
-        }
-
-        // Handle tool calls
-        if (finalToolCalls?.length && !abortController.signal.aborted) {
-          for (const callIndex in finalToolCalls) {
-            if (abortController.signal.aborted) break
-
-            const toolCall = finalToolCalls[callIndex]
-            const functionName = toolCall.function?.name
-
-            if (functionName) {
-              const argJson =
-                toolCall.function?.arguments &&
-                toolCall.function?.arguments !== ''
-                  ? toolCall.function?.arguments
-                  : '{}'
-
-              const args = JSON.parse(argJson)
-              let toolMessage = ''
-
-              // Create empty tool message record for streaming
-              const emptyToolMessage = await db.message.create({
-                data: {
-                  userId: chat.userId,
-                  projectId: chat.projectId,
-                  chatId: chat.id,
-                  content: '', // Empty content initially
-                  role: 'tool',
-                  model: model,
-                  tokenUsage: 0, // Will be updated later
-                  rawResponseJson: null,
-                },
-              })
-
-              // Send the empty tool message ID to frontend with tool call information
-              console.debug('Sending tool message_stream_start:', {
-                messageId: emptyToolMessage.id,
-                role: 'tool',
+      const toolIdVsMessageId: Record<string, string> = {}
+      await createCompletion({
+        model: model,
+        think: config?.think,
+        // verbose: true,
+        systemPrompt: systemPrompt,
+        messages: formattedMessages,
+        onMessage: async (val) => {
+          if (
+            val.id &&
+            emptyAiMessage?.responseJson !== null &&
+            (emptyAiMessage?.responseJson as any)?.id !== val.id
+          ) {
+            // Create empty AI message record for streaming
+            emptyAiMessage = await db.message.create({
+              data: {
+                userId: chat.userId,
+                projectId: chat.projectId,
+                chatId: chat.id,
+                content: '', // Empty content initially
+                role: 'assistant',
                 model: model,
-                functionName: functionName,
-                toolCall: toolCall,
-              })
-              this.sendMessage({
-                type: 'message_stream_start',
-                payload: {
-                  id: emptyToolMessage.id,
-                  role: 'tool',
-                  model: model,
-                  functionName: functionName,
-                  toolCall: toolCall,
-                },
-              })
+                tokenUsage: 0, // Will be updated later
+              },
+            })
 
-              // Small delay to ensure message_stream_start is processed before streaming begins
-              await new Promise((resolve) => setTimeout(resolve, 10))
-
-              try {
-                toolMessage = await callFunction({
-                  name: functionName,
-                  args: args,
-                  projectId: chat?.projectId ?? undefined,
-                })
-              } catch (error) {
-                const errorMessage =
-                  error instanceof Error ? error.message : 'Unknown error'
-                toolMessage += `Error occurred while using tool: ${errorMessage}`
+            // Send the empty AI message ID to frontend
+            this.sendMessage({
+              type: 'message_stream_start',
+              payload: emptyAiMessage,
+            })
+          }
+          this.sendMessage({
+            type: 'message_stream',
+            payload: {
+              id: emptyAiMessage.id,
+              responseJson: val._printableFields,
+            },
+          })
+          if (val.tool_calls) {
+            for (const tool of val.tool_calls) {
+              if (tool.id) {
+                toolIdVsMessageId[tool.id] = emptyAiMessage.id
               }
-
-              console.log(
-                'Tool message: ' + functionName + ' -> ' + argJson + ' ->',
-                toolMessage
-              )
-
-              // Calculate token usage for tool message
-              const toolTokenUsage = calculateTokenUsage(toolMessage)
-              const rawResponseJson = JSON.stringify({ toolCall })
-
-              // Update the existing tool message with final content and token usage
-              await db.message.update({
-                where: { id: emptyToolMessage.id },
-                data: {
-                  content: toolMessage,
-                  tokenUsage: toolTokenUsage,
-                  rawResponseJson: rawResponseJson,
-                },
-              })
-
-              // Send the result back to the client
-              console.debug('Sending tool message stream:', {
-                messageId: emptyToolMessage.id,
-                content: toolMessage,
-                functionName: functionName,
-              })
-              this.sendMessage({
-                type: 'message_stream',
-                payload: {
-                  id: emptyToolMessage.id,
-                  message: {
-                    role: 'tool',
-                    content: toolMessage,
-                    rawResponseJson: rawResponseJson,
-                  },
-                  tokenUsage: toolTokenUsage,
-                  finish_reason: null,
-                },
-              })
-
-              // Send message_stream_end to indicate this tool message's streaming is complete
-              this.sendMessage({
-                type: 'message_stream_end',
-                payload: {
-                  id: emptyToolMessage.id,
-                  message: {
-                    role: 'tool',
-                    content: toolMessage,
-                    rawResponseJson: rawResponseJson,
-                  },
-                },
-              })
-
-              // Continue to next iteration
-              loopCounter++
             }
           }
-        }
-
-        loopCounter--
-      }
+        },
+        onFinalMessage: async (val) => {
+          this.sendMessage({
+            type: 'message_stream_end',
+            payload: {
+              id: emptyAiMessage.id,
+              responseJson: val._printableFields,
+            },
+          })
+          emptyAiMessage = await db.message.update({
+            where: { id: emptyAiMessage.id },
+            data: {
+              content: val.content.toString(),
+              responseJson: val._printableFields as any,
+            },
+          })
+          // emptyAiMessage = null
+        },
+        onToolMessage: async (val) => {
+          if (val.id) {
+            if (val.id.startsWith('run-') && val.id.includes('-tool-')) {
+              const previousId = val.id.split('-tool-')[1]
+              if (previousId && toolIdVsMessageId[previousId]) {
+                const newMessageTool = await db.messageTool.create({
+                  data: {
+                    chatId: chat.id,
+                    messageId: toolIdVsMessageId[previousId],
+                    toolCallId: previousId,
+                    responseJson: {
+                      ...val._printableFields,
+                      status: val.lc_kwargs.status,
+                    },
+                  },
+                })
+                this.sendMessage({
+                  type: 'message_stream',
+                  payload: {
+                    id: toolIdVsMessageId[previousId],
+                    MessageTool: [newMessageTool],
+                  },
+                })
+              }
+            }
+          }
+        },
+        abortSignal: abortController.signal,
+      })
 
       this.sendMessage({ type: 'end', payload: {} })
       console.log('End of generation')
@@ -578,28 +525,117 @@ export class WebSocketManager {
         payload: { message: 'AI generation failed' },
       })
     } finally {
-      // Clean up the session
-      if (this.sessionId) {
-        activeGenerations.delete(this.sessionId)
-        this.sessionId = null
+      activeGenerations.delete(chat.id)
+      const updatedChat = await db.chat.update({
+        where: { id: chat.id },
+        data: { isGenerating: false },
+      })
+      this.sendMessage({ type: 'update_chat', payload: updatedChat })
+    }
+  }
+
+  private async handleRegenerateMessage(payload: any) {
+    if (!this.userId) {
+      console.debug('WebSocket chat message rejected: Not authenticated')
+      this.sendMessage({
+        type: 'error',
+        payload: {
+          message: 'Not authenticated. Please provide a valid token.',
+        },
+      })
+      return
+    }
+
+    try {
+      const { model = LLM_DEFAULT_MODEL, chatId, messageId, config } = payload
+
+      const modelNames = Object.keys(LLM_CONFIGS)
+      if (!modelNames?.includes(model)) {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Unknown model!' },
+        })
+        return
       }
+
+      let chat: Chat | null = chatId
+        ? await db.chat.findUnique({
+            where: { id: chatId, userId: this.userId },
+          })
+        : null
+
+      if (!chat) {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Chat not found' },
+        })
+        return
+      } else {
+        chat = await db.chat.update({
+          where: { id: chat.id },
+          data: { isGenerating: true },
+        })
+        this.sendMessage({ type: 'update_chat', payload: chat })
+      }
+
+      const targetMessage = await db.message.findFirst({
+        where: {
+          id: messageId,
+          chatId,
+        },
+      })
+      if (!targetMessage) {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Message not found' },
+        })
+        return
+      }
+      await db.message.updateMany({
+        where: {
+          chatId: chat.id,
+          createdAt: {
+            gte: targetMessage?.createdAt,
+          },
+        },
+        data: {
+          deletedAt: new Date(),
+        },
+      })
+
+      // Start AI generation
+      await this.generateAIResponse({
+        chat,
+        model,
+        config,
+        parentMessageId: targetMessage.id,
+        rootMessageId: targetMessage.rootMessageId ?? targetMessage.id,
+      })
+    } catch (error) {
+      console.error('Chat message error:', error)
+      this.sendMessage({
+        type: 'error',
+        payload: { message: 'Internal server error' },
+      })
     }
   }
 
   private async handleCancelGeneration(payload: CancelMessage) {
-    const { sessionId } = payload
-    const abortController = activeGenerations.get(sessionId)
+    const { chatId } = payload
+    if (chatId) {
+      const abortController = activeGenerations.get(chatId)
 
-    if (abortController) {
-      abortController.abort()
-      activeGenerations.delete(sessionId)
-      console.log(`Generation cancelled for session: ${sessionId}`)
-      this.sendMessage({ type: 'cancelled', payload: { sessionId } })
-    } else {
-      this.sendMessage({
-        type: 'error',
-        payload: { message: 'Session not found' },
-      })
+      if (abortController) {
+        abortController.abort()
+        activeGenerations.delete(chatId)
+        console.log(`Generation cancelled:`, { chatId })
+        this.sendMessage({ type: 'cancelled', payload: { chatId } })
+      } else {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Chat not found' },
+        })
+      }
     }
   }
 

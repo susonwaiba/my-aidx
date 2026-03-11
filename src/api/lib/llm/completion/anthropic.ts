@@ -69,14 +69,14 @@ export const createAnthropicCompletion = async (
   }
   const finalToolCalls: Array<ChatCompletionChunk.Choice.Delta.ToolCall> = []
   let finalText = ''
-  
+
   // Check for cancellation periodically
   const checkCancellation = () => {
     if (props.abortSignal?.aborted) {
       throw new Error('AbortError')
     }
   }
-  
+
   try {
     await anthropic.messages
       .stream({
@@ -112,20 +112,24 @@ export const createAnthropicCompletion = async (
       .on('message', (message) => {
         checkCancellation()
         if (props.debug) {
-          console.debug('claude -> on -> finalMessage:', JSON.stringify(message))
+          console.debug(
+            'claude -> on -> finalMessage:',
+            JSON.stringify(message)
+          )
         }
         if (message?.content) {
           for (const messageContentIndex in message.content) {
             const messageContent = message.content[messageContentIndex]
             if (messageContent?.type === 'tool_use') {
-              const openAiToolCall: ChatCompletionChunk.Choice.Delta.ToolCall = {
-                id: messageContent.id,
-                index: Number(messageContentIndex),
-                type: 'function',
-                function: {
-                  name: messageContent.name,
-                },
-              }
+              const openAiToolCall: ChatCompletionChunk.Choice.Delta.ToolCall =
+                {
+                  id: messageContent.id,
+                  index: Number(messageContentIndex),
+                  type: 'function',
+                  function: {
+                    name: messageContent.name,
+                  },
+                }
               if (
                 messageContent.input &&
                 Object.keys(messageContent.input).length > 0
@@ -150,19 +154,21 @@ export const createAnthropicCompletion = async (
       .done()
   } catch (error) {
     if (error instanceof Error && error.message === 'AbortError') {
-      console.debug('Anthropic completion was cancelled, saving partial content')
+      console.debug(
+        'Anthropic completion was cancelled, saving partial content'
+      )
       // Don't re-throw, we want to save the partial content
     } else {
       throw error
     }
   }
-  
+
   if (props.onToolsCall && Object.keys(finalToolCalls).length > 0) {
     props.onToolsCall({
       tools: finalToolCalls,
     })
   }
-  
+
   if (props?.onFinalMessage) {
     await props?.onFinalMessage({
       message: {

@@ -45,18 +45,18 @@ model User {
 }
 
 model Project {
-  id             String           @id @default(uuid())
-  User           User             @relation(fields: [userId], references: [id])
-  userId         String
-  name           String
-  description    String?
-  systemPrompt   String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @default(now()) @updatedAt
-  deletedAt      DateTime?
-  Chat           Chat[]
-  Message        Message[]
-  CoderWorkspace CoderWorkspace[]
+  id              String            @id @default(uuid())
+  User            User              @relation(fields: [userId], references: [id])
+  userId          String
+  name            String
+  description     String?
+  systemPrompt    String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @default(now()) @updatedAt
+  deletedAt       DateTime?
+  Chat            Chat[]
+  Message         Message[]
+  CoderWorkspace  CoderWorkspace[]
   DockerContainer DockerContainer[]
 }
 
@@ -69,34 +69,62 @@ model Chat {
   CoderWorkspace   CoderWorkspace? @relation(fields: [coderWorkspaceId], references: [id])
   coderWorkspaceId String?
   title            String
+  isGenerating     Boolean         @default(false)
+  summary          String?
   // Fork-related fields
   parentChatId     String?
   parentChat       Chat?           @relation("ChatFork", fields: [parentChatId], references: [id])
   forks            Chat[]          @relation("ChatFork")
-  forkMessageId    String?         // The message ID that was forked from
+  forkMessageId    String? // The message ID that was forked from
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @default(now()) @updatedAt
   deletedAt        DateTime?
   Message          Message[]
+  MessageTool      MessageTool[]
 }
 
 model Message {
-  id              String    @id @default(uuid())
-  User            User      @relation(fields: [userId], references: [id])
+  id              String        @id @default(uuid())
+  User            User          @relation(fields: [userId], references: [id])
   userId          String
-  Project         Project?  @relation(fields: [projectId], references: [id])
+  Project         Project?      @relation(fields: [projectId], references: [id])
   projectId       String?
-  Chat            Chat      @relation(fields: [chatId], references: [id])
+  Chat            Chat          @relation(fields: [chatId], references: [id])
   chatId          String
   content         String
+  reasoning       String?
   role            String
   model           String
+  isSummarized    Boolean       @default(false)
   rawResponseJson String?
   rawToolCallJson String?
-  tokenUsage      Int       @default(0)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @default(now()) @updatedAt
+  responseJson    Json?
+  toolCallJson    Json?
+  tokenUsage      Int           @default(0)
+  like            Int           @default(0)
+  ParentMessage   Message?      @relation("ParentMessage", fields: [parentMessageId], references: [id])
+  parentMessageId String?
+  RootMessage     Message?      @relation("RelatedMessage", fields: [rootMessageId], references: [id])
+  rootMessageId   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @default(now()) @updatedAt
   deletedAt       DateTime?
+  MessageTool     MessageTool[]
+  ChildMessages   Message[]     @relation("ParentMessage")
+  RelatedMessages Message[]     @relation("RelatedMessage")
+}
+
+model MessageTool {
+  id           String    @id @default(uuid())
+  Chat         Chat      @relation(fields: [chatId], references: [id])
+  chatId       String
+  Message      Message   @relation(fields: [messageId], references: [id])
+  messageId    String
+  toolCallId   String
+  responseJson Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+  deletedAt    DateTime?
 }
 
 model TikToken {
@@ -175,28 +203,28 @@ model CoderWorkspace {
 }
 
 model Prompt {
-  id        String   @id @default(uuid())
-  User      User     @relation(fields: [userId], references: [id])
+  id        String    @id @default(uuid())
+  User      User      @relation(fields: [userId], references: [id])
   userId    String
   title     String
   content   String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
   deletedAt DateTime?
 }
 
 model DockerContainer {
-  id          String   @id @default(uuid())
-  Project     Project  @relation(fields: [projectId], references: [id])
+  id          String    @id @default(uuid())
+  Project     Project   @relation(fields: [projectId], references: [id])
   projectId   String
   name        String
   image       String
-  status      String   @default("stopped")
+  status      String    @default("stopped")
   port        Int?
-  environment String?  // JSON string for environment variables
-  volumes     String?  // JSON string for volume mounts
+  environment String? // JSON string for environment variables
+  volumes     String? // JSON string for volume mounts
   command     String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @default(now()) @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
   deletedAt   DateTime?
 }

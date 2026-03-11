@@ -14,6 +14,9 @@ export async function getChatMessages({
   }
   const items = await db.message.findMany({
     where,
+    include: {
+      MessageTool: true,
+    },
     orderBy: {
       createdAt: 'asc',
     },

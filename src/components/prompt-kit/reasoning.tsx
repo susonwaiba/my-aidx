@@ -99,7 +99,7 @@ function ReasoningTrigger({
       onClick={() => onOpenChange(!isOpen)}
       {...props}
     >
-      <span className="text-primary">{children}</span>
+      <span>{children}</span>
       <div
         className={cn(
           'transform transition-transform',
@@ -169,7 +169,7 @@ function ReasoningContent({
       <div
         ref={innerRef}
         className={cn(
-          'text-muted-foreground prose prose-sm dark:prose-invert',
+          'text-muted-foreground prose prose-sm dark:prose-invert max-w-full',
           contentClassName
         )}
       >

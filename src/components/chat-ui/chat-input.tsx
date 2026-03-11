@@ -1,11 +1,5 @@
 import { useRef, useState } from 'react'
-import {
-  ArrowUpIcon,
-  PaperclipIcon,
-  PlusIcon,
-  SquareIcon,
-  XIcon,
-} from 'lucide-react'
+import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   PromptInput,
@@ -18,26 +12,34 @@ import ChatSessionConfig from '@/components/chat-ui/chat-session-config'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
+import ChatAddInput from '@/components/chat-ui/chat-add-input'
 
 export function ChatInput() {
-  const { sendChatMessage } = useWebSocketContext()
-  const { selectedChat, chatSessionConfig } = useChatSessionContext()
+  const { sendChatMessage, cancelGeneration } = useWebSocketContext()
+  const { selectedProject, selectedChat } = useChatSidebarContext()
+  const { isGenerating, chatSessionConfig } = useChatSessionContext()
   const [input, setInput] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
   const handleSubmit = () => {
     if (input.trim() || files.length > 0) {
-      setIsLoading(true)
       sendChatMessage({
         chatId: selectedChat?.id,
         message: input,
         model: chatSessionConfig?.selectedModel || LLM_DEFAULT_MODEL,
+        projectId: selectedProject?.id,
+        config: chatSessionConfig,
       })
-      setIsLoading(false)
       setInput('')
       setFiles([])
+    }
+  }
+
+  const handleCancelGeneration = () => {
+    if (selectedChat?.id) {
+      cancelGeneration(selectedChat.id)
     }
   }
 
@@ -59,7 +61,7 @@ export function ChatInput() {
     <PromptInput
       value={input}
       onValueChange={setInput}
-      isLoading={isLoading}
+      isLoading={isGenerating}
       onSubmit={handleSubmit}
       className="w-full max-w-(--breakpoint-md)"
     >
@@ -84,52 +86,42 @@ export function ChatInput() {
         </div>
       )}
 
-      <PromptInputTextarea autoFocus placeholder="Ask me anything..." />
+      <PromptInputTextarea placeholder="Ask me anything..." />
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
-        <div className="flex items-center gap-2">
-          <PromptInputAction tooltip="Add">
-            <label className="hover:bg-secondary-foreground/10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-2xl">
-              <PlusIcon className="size-5" />
-            </label>
-          </PromptInputAction>
-          <PromptInputAction tooltip="Attach files">
-            <label
-              htmlFor="file-upload"
-              className="hover:bg-secondary-foreground/10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-2xl"
-            >
-              <input
-                type="file"
-                multiple
-                onChange={handleFileChange}
-                className="hidden"
-                id="file-upload"
-              />
-              <PaperclipIcon className="size-5" />
-            </label>
-          </PromptInputAction>
-          <div className="flex items-center">
-            <ChatSessionConfig isLoading={isLoading} />
-            <ModelSelector isLoading={isLoading} />
-          </div>
+        <div className="flex items-center gap-1">
+          <ModelSelector isLoading={isGenerating} />
+          <ChatSessionConfig isLoading={isGenerating} />
         </div>
-
-        <PromptInputAction
-          tooltip={isLoading ? 'Stop generation' : 'Send message'}
-        >
-          <Button
-            variant="default"
-            size="icon"
-            className="h-8 w-8 rounded-full"
-            onClick={handleSubmit}
-          >
-            {isLoading ? (
-              <SquareIcon className="size-5 fill-current" />
-            ) : (
-              <ArrowUpIcon className="size-5" />
-            )}
-          </Button>
-        </PromptInputAction>
+        <div className="flex items-center gap-2">
+          <ChatAddInput
+            isLoading={isGenerating}
+            handleFileChange={handleFileChange}
+          />
+          {isGenerating ? (
+            <PromptInputAction tooltip={'Stop generation'}>
+              <Button
+                variant="default"
+                size="icon"
+                className="h-8 w-8 rounded-full cursor-pointer"
+                onClick={handleCancelGeneration}
+              >
+                <SquareIcon className="size-5 fill-current" />
+              </Button>
+            </PromptInputAction>
+          ) : (
+            <PromptInputAction tooltip={'Send message'}>
+              <Button
+                variant="default"
+                size="icon"
+                className="h-8 w-8 rounded-full cursor-pointer"
+                onClick={handleSubmit}
+              >
+                <ArrowUpIcon className="size-5" />
+              </Button>
+            </PromptInputAction>
+          )}
+        </div>
       </PromptInputActions>
     </PromptInput>
   )

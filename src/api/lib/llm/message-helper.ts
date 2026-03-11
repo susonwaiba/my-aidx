@@ -18,7 +18,7 @@ export const mapMessagesChatCompletion = (
 
   for (let i = 0; i < messages.length; i++) {
     const msg = messages[i]
-    
+
     if (msg?.role === 'user') {
       const message: ChatCompletionUserMessageParam = {
         role: 'user',
@@ -32,19 +32,26 @@ export const mapMessagesChatCompletion = (
       // Check if this assistant message has tool calls
       let hasToolCalls = false
       let toolCalls: any[] = []
-      
+
       if (msg.rawResponseJson && msg.rawResponseJson !== '') {
         try {
           const rawResponse = JSON.parse(msg.rawResponseJson)
-          if (rawResponse?.tool_calls && Array.isArray(rawResponse.tool_calls) && rawResponse.tool_calls.length > 0) {
+          if (
+            rawResponse?.tool_calls &&
+            Array.isArray(rawResponse.tool_calls) &&
+            rawResponse.tool_calls.length > 0
+          ) {
             hasToolCalls = true
             toolCalls = rawResponse.tool_calls
           }
         } catch (error) {
-          console.error('Error parsing assistant message rawResponseJson:', error)
+          console.error(
+            'Error parsing assistant message rawResponseJson:',
+            error
+          )
         }
       }
-      
+
       if (hasToolCalls) {
         // For messages with tool calls, create assistant message with tool_calls
         const message: ChatCompletionAssistantMessageParam = {
@@ -53,20 +60,26 @@ export const mapMessagesChatCompletion = (
           tool_calls: toolCalls,
         }
         result.push(message)
-        
+
         // Now we need to find the corresponding tool results for these tool calls
         // Look ahead in the messages to find tool messages that correspond to these tool calls
-        const toolCallIds = toolCalls.map(tc => tc.id)
+        const toolCallIds = toolCalls.map((tc) => tc.id)
         const foundToolResults = new Set<string>()
-        
+
         // Find the next tool messages that correspond to these tool calls
         for (let j = i + 1; j < messages.length; j++) {
           const nextMsg = messages[j]
-          if (nextMsg.role === 'tool' && !processedToolMessageIds.has(nextMsg.id.toString())) {
+          if (
+            nextMsg.role === 'tool' &&
+            !processedToolMessageIds.has(nextMsg.id.toString())
+          ) {
             try {
               if (nextMsg.rawResponseJson && nextMsg.rawResponseJson !== '') {
                 const toolResponse = JSON.parse(nextMsg.rawResponseJson)
-                if (toolResponse?.toolCall?.id && toolCallIds.includes(toolResponse.toolCall.id)) {
+                if (
+                  toolResponse?.toolCall?.id &&
+                  toolCallIds.includes(toolResponse.toolCall.id)
+                ) {
                   // This tool message corresponds to one of our tool calls
                   const toolMessage: ChatCompletionToolMessageParam = {
                     role: 'tool',
@@ -86,7 +99,7 @@ export const mapMessagesChatCompletion = (
             break
           }
         }
-        
+
         // Check if we have all tool results, if not, create empty tool results for missing ones
         for (const toolCallId of toolCallIds) {
           if (!foundToolResults.has(toolCallId)) {

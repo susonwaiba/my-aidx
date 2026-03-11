@@ -67,7 +67,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       // First refresh the token to ensure it's valid and up-to-date
       const tokenRefreshed = await refreshToken()
-      
+
       if (tokenRefreshed) {
         // Then fetch the current user with the fresh token
         const user = await fetchCurrentUser()

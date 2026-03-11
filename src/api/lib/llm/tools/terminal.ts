@@ -26,30 +26,28 @@ const UNSAFE_COMMANDS = ['ls -R', 'npm run dev', 'cd /project && npm run dev']
 export type TerminalArgs = {
   command: string
   cwd?: string
-  user?: string
   projectId?: string
 }
 
 export const terminal = async ({
   command,
   cwd,
-  user,
   projectId,
 }: TerminalArgs): Promise<string> => {
   if (!projectId) {
     return 'Project ID is required to execute bash commands.'
   }
 
-  if (
-    command === 'ls -R' ||
-    command === 'ls -R .' ||
-    command === 'ls -R ./' ||
-    command === 'ls -R /'
-  ) {
-    throw new Error(
-      'Use `git ls-files` command instead to list all files in project.'
-    )
-  }
+  // if (
+  //   command === 'ls -R' ||
+  //   command === 'ls -R .' ||
+  //   command === 'ls -R ./' ||
+  //   command === 'ls -R /'
+  // ) {
+  //   throw new Error(
+  //     'Use `git ls-files` command instead to list all files in project.'
+  //   )
+  // }
 
   if (UNSAFE_COMMANDS.includes(command)) {
     throw new Error(
@@ -80,11 +78,7 @@ export const terminal = async ({
       reject(err)
     })
     const onComplete = () => {
-      const completeOutput = output.join('')
-      if (completeOutput && completeOutput !== '') {
-        resolve(completeOutput)
-      }
-      resolve('Ok')
+      resolve(output.join(''))
     }
     stream.on('end', () => {
       onComplete()

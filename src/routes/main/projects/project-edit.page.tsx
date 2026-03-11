@@ -1,0 +1,61 @@
+import { ChatHeader } from '@/components/chat-layout/chat-header'
+import { ProjectsForm } from '@/components/projects/projects-form'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
+import { useUpdateProject } from '@/lib/query-hooks'
+import { ProjectFormSchema } from '@/lib/zod/project-schema'
+import { toast } from 'sonner'
+
+export function ProjectEditPage() {
+  const { selectedProject, setSelectedProject } = useChatSidebarContext()
+  const updateProjectMutation = useUpdateProject()
+
+  const handleEdit = async (data: ProjectFormSchema) => {
+    if (selectedProject?.id) {
+      try {
+        const res = await updateProjectMutation.mutateAsync({
+          id: selectedProject.id,
+          data,
+        })
+        if (res?.id) {
+          setSelectedProject(res)
+          toast.success('Project updated successfully!')
+        }
+      } catch (error: any) {
+        toast.error('Failed to update project: ' + error?.message)
+      }
+    }
+  }
+
+  return (
+    <div className="px-4">
+      <ChatHeader />
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <h2 className="text-2xl font-bold">{selectedProject?.name}</h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          {selectedProject?.id && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Edit project</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ProjectsForm
+                  onSubmit={handleEdit}
+                  isPending={updateProjectMutation.isPending}
+                  formData={{
+                    name: selectedProject?.name ?? '',
+                    description: selectedProject?.description ?? '',
+                    systemPrompt: selectedProject?.systemPrompt ?? '',
+                  }}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

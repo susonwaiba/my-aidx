@@ -1,6 +1,7 @@
 'use client'
 
 import { Button, buttonVariants } from '@/components/ui/button'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { type VariantProps } from 'class-variance-authority'
 import { ChevronDown } from 'lucide-react'
@@ -16,26 +17,31 @@ function ScrollButton({
   className,
   variant = 'outline',
   size = 'sm',
+  children,
   ...props
 }: ScrollButtonProps) {
+  const isMobile = useIsMobile()
   const { isAtBottom, scrollToBottom } = useStickToBottomContext()
 
   return (
-    <Button
-      variant={variant}
-      size={size}
-      className={cn(
-        'h-10 w-10 rounded-full transition-all duration-150 ease-out',
-        !isAtBottom
-          ? 'translate-y-0 scale-100 opacity-100'
-          : 'pointer-events-none translate-y-4 scale-95 opacity-0',
-        className
-      )}
-      onClick={() => scrollToBottom()}
-      {...props}
-    >
-      <ChevronDown className="h-5 w-5" />
-    </Button>
+    <>
+      <Button
+        variant={variant}
+        size={size}
+        className={cn(
+          'absolute size-8 rounded-full transition-all duration-150 ease-out right-[50%] translate-x-[50%] top-[-42px]',
+          !isAtBottom
+            ? 'translate-y-0 scale-100 opacity-100'
+            : 'pointer-events-none translate-y-4 scale-95 opacity-0',
+          className
+        )}
+        onClick={() => scrollToBottom()}
+        {...props}
+      >
+        <ChevronDown className="size-5" />
+      </Button>
+      {isAtBottom || !isMobile ? children : null}
+    </>
   )
 }
 

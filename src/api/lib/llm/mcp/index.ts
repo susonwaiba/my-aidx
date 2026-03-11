@@ -30,8 +30,8 @@ const MCP_TOOLS_CONFIG: Record<
   file_system: {
     write_file: {
       enable: true,
-      description:
-        'Create a new file with content or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.',
+      // description:
+      //   'Create a new file with content or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.',
     },
     edit_file: {
       enable: true,
