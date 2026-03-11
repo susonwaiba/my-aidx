@@ -5,8 +5,9 @@ import { UnauthorizedError, handleServerErrorResponse } from '@/lib/errors'
 import { WebSocketManager } from '@/api/lib/websocket/websocket-manager'
 import index from './index.html'
 import { env } from '@/env'
+import { WebsocketData } from '@/types/websocket'
 
-const server = serve({
+const server: Bun.Server<WebsocketData> = serve({
   routes: {
     // Serve index.html for all unmatched routes.
     '/*': index,
@@ -29,7 +30,9 @@ const server = serve({
     // Only handle WebSocket upgrades for the /ws/chat path
     if (url.pathname === '/ws') {
       const token = url.searchParams.get('token')
-      const success = server.upgrade(req, { data: { token } })
+      const success = server.upgrade(req, {
+        data: { token: token ?? undefined },
+      })
       if (success) {
         // Bun automatically returns a 101 Switching Protocols
         // if the upgrade succeeds
@@ -45,7 +48,7 @@ const server = serve({
     })
   },
   websocket: {
-    open(ws) {
+    open(ws: Bun.ServerWebSocket<WebsocketData>) {
       const manager = new WebSocketManager(ws as any)
       // Store the manager with the WebSocket for later use
       ;(ws as any).manager = manager

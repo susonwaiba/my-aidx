@@ -32,7 +32,6 @@ import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { Spinner } from '@/components/ui/spinner'
 import {
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuPortal,
@@ -41,6 +40,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { formatShortestDate } from '@/lib/formatters'
 
 export function ChatSidebar() {
@@ -225,20 +225,37 @@ export function ChatSidebar() {
                                       className="border-none bg-transparent dark:bg-transparent cursor-pointer size-6 flex items-center outline-0"
                                       title="More"
                                     >
-                                      <div className="block group-hover/sidebar-chat-item:hidden group-focus/sidebar-chat-item:hidden group-active/sidebar-chat-item:hidden px-1">
-                                        <span className="text-xs text-foreground/50">
-                                          {formatShortestDate(chat.updatedAt)}
-                                        </span>
-                                      </div>
-                                      <div className="hidden group-hover/sidebar-chat-item:block group-focus/sidebar-chat-item:block group-active/sidebar-chat-item:block px-1">
-                                        <EllipsisIcon className="size-4" />
-                                      </div>
+                                      {location.pathname === `/c/${chat.id}` ||
+                                      (selectedProject &&
+                                        location.pathname ===
+                                          `/p/${selectedProject.id}/c/${chat.id}`) ? (
+                                        <>
+                                          <div className="px-1">
+                                            <EllipsisIcon className="size-4" />
+                                          </div>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <div className="flex items-center justify-center size-6 group-hover/sidebar-chat-item:hidden group-focus/sidebar-chat-item:hidden group-active/sidebar-chat-item:hidden">
+                                            <span className="text-xs text-foreground/50">
+                                              {formatShortestDate(
+                                                chat.updatedAt
+                                              )}
+                                            </span>
+                                          </div>
+                                          <div className="hidden group-hover/sidebar-chat-item:block group-focus/sidebar-chat-item:block group-active/sidebar-chat-item:block px-1">
+                                            <EllipsisIcon className="size-4" />
+                                          </div>
+                                        </>
+                                      )}
                                     </button>
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent
-                                    className="w-40"
+                                  <DropdownMenuPrimitive.Content
+                                    className="w-40 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
                                     // side="right"
                                     align="start"
+                                    sideOffset={4}
+                                    data-slot="dropdown-menu-content"
                                   >
                                     <DropdownMenuGroup>
                                       <DropdownMenuSub>
@@ -270,7 +287,7 @@ export function ChatSidebar() {
                                         <span>Delete</span>
                                       </DropdownMenuItem>
                                     </DropdownMenuGroup>
-                                  </DropdownMenuContent>
+                                  </DropdownMenuPrimitive.Content>
                                 </DropdownMenu>
                               </div>
                             </>

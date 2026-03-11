@@ -14,6 +14,7 @@ import { getProject } from '@/api/services/project.services'
 import { setupDockerContainerForProject } from '@/api/lib/docker'
 import { createCompletion } from '@/llm/completion'
 import { Chat, Message } from '@generated/prisma'
+import { WebsocketData } from '@/types/websocket'
 
 export interface WebSocketMessage {
   type: string
@@ -35,15 +36,15 @@ export interface CancelMessage {
 }
 
 // Store active WebSocket connections and generation sessions
-const activeConnections = new Map<string, WebSocket>()
+const activeConnections = new Map<string, Bun.ServerWebSocket<WebsocketData>>()
 const activeGenerations = new Map<string, AbortController>()
 
 export class WebSocketManager {
-  private ws: any // Bun's WebSocket type
+  private ws: Bun.ServerWebSocket<WebsocketData> // Bun's WebSocket type
   private userId: string | null = null
   private sessionId: string | null = null
 
-  constructor(ws: any) {
+  constructor(ws: Bun.ServerWebSocket<WebsocketData>) {
     this.ws = ws
     this.setupEventHandlers()
   }
