@@ -42,10 +42,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { formatShortestDate } from '@/lib/formatters'
+import { useChatSessionContext } from '@/context/chat-session'
 
 export function ChatSidebar() {
   const { isLoading, recentChats, selectedProject, setSelectedChat } =
     useChatSidebarContext()
+  const { setIsGenerating } = useChatSessionContext()
   const location = useLocation()
   const { state: sidebarState } = useSidebar()
 
@@ -209,6 +211,7 @@ export function ChatSidebar() {
                           }
                           onClick={() => {
                             setSelectedChat(chat)
+                            setIsGenerating(!!chat.isGenerating)
                           }}
                         >
                           {chat.title}

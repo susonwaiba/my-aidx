@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
 import { useChatSessionContext } from '@/context/chat-session'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 interface ChatSessionConfigProps {
   isLoading?: boolean
@@ -30,6 +31,7 @@ interface ChatSessionConfigProps {
 export default function ChatSessionConfig({
   isLoading,
 }: ChatSessionConfigProps) {
+  const isMobile = useIsMobile()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const state = useContext(ChatContext)
   const dispatch = useContext(ChatDispatchContext)
@@ -74,7 +76,7 @@ export default function ChatSessionConfig({
         <PopoverContent align="start" className="w-84 p-0 mr-2">
           <div className="">
             <div className="p-2 border-b border-border">
-              {Object.keys(LLM_CONFIGS)?.length > 6 ? (
+              {Object.keys(LLM_CONFIGS)?.length > 6 && !isMobile ? (
                 <div className="relative mb-2">
                   <Input
                     type="text"

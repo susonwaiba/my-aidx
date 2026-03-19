@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react'
+import { useEffect, useRef, useCallback, useState } from 'react'
 
 export interface WebSocketMessage {
   type: string
@@ -32,11 +32,17 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const reconnectAttemptsRef = useRef(0)
   const maxReconnectAttempts = 5
 
-  // Memoize the options to prevent unnecessary reconnections
-  const memoizedOptions = useMemo(
-    () => options,
-    [options.onMessage, options.onError, options.onClose, options.onOpen]
-  )
+  const onMessageRef = useRef<UseWebSocketOptions['onMessage']>(null)
+  const onErrorRef = useRef<UseWebSocketOptions['onError']>(null)
+  const onCloseRef = useRef<UseWebSocketOptions['onClose']>(null)
+  const onOpenRef = useRef<UseWebSocketOptions['onOpen']>(null)
+
+  useEffect(() => {
+    onMessageRef.current = options.onMessage
+    onErrorRef.current = options.onError
+    onCloseRef.current = options.onClose
+    onOpenRef.current = options.onOpen
+  }, [options.onMessage, options.onError, options.onClose, options.onOpen])
 
   const connect = useCallback(async () => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -65,13 +71,13 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
         setIsConnected(true)
         setIsConnecting(false)
         reconnectAttemptsRef.current = 0
-        memoizedOptions.onOpen?.()
+        onOpenRef.current?.()
       }
 
       ws.onmessage = (event) => {
         try {
           const message: WebSocketMessage = JSON.parse(event.data)
-          memoizedOptions.onMessage?.(message)
+          onMessageRef.current?.(message)
         } catch (error) {
           console.error('Error parsing WebSocket message:', error)
         }
@@ -80,7 +86,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       ws.onclose = (event) => {
         setIsConnected(false)
         setIsConnecting(false)
-        memoizedOptions.onClose?.()
+        onCloseRef.current?.()
 
         // Attempt to reconnect if not a normal closure
         if (
@@ -105,13 +111,13 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       ws.onerror = (error) => {
         console.error('WebSocket error:', error)
         setIsConnecting(false)
-        memoizedOptions.onError?.(error)
+        onErrorRef.current?.(error)
       }
     } catch (error) {
       console.error('Error creating WebSocket connection:', error)
       setIsConnecting(false)
     }
-  }, [memoizedOptions])
+  }, [])
 
   const disconnect = useCallback(() => {
     if (reconnectTimeoutRef.current) {

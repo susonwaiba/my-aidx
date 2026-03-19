@@ -82,11 +82,10 @@ export function ChatUi() {
         </ChatContainerContent>
         <div
           id="app-main-chat-input-wrapper"
-          className="absolute w-full md:w-3xl md:left-[50%] md:-translate-x-[50%] px-4 md:px-0 mx-auto bottom-4"
+          className="absolute w-full md:w-3xl md:left-[50%] md:-translate-x-[50%] px-4 md:px-0 mx-auto bottom-4 overscroll-none"
         >
-          <ScrollButton className="shadow-sm" size="icon-xs">
-            <ChatInput />
-          </ScrollButton>
+          <ScrollButton className="shadow-sm" size="icon-xs" />
+          <ChatInput />
         </div>
       </ChatContainerRoot>
     </div>

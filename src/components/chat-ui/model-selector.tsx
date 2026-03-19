@@ -9,12 +9,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BrainIcon, WrenchIcon, XIcon, EyeIcon, CheckIcon } from 'lucide-react'
 import { useChatSessionContext } from '@/context/chat-session'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 interface ModelSelectorProps {
   isLoading?: boolean
 }
 
 export default function ModelSelector({ isLoading }: ModelSelectorProps) {
+  const isMobile = useIsMobile()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [modelSearchQuery, setModelSearchQuery] = useState('')
@@ -44,7 +46,7 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
       <PopoverContent align="start" className="w-84 p-0 mr-2">
         <div className="">
           <div className="p-2 border-b border-border">
-            {Object.keys(LLM_CONFIGS)?.length > 6 ? (
+            {Object.keys(LLM_CONFIGS)?.length > 6 && !isMobile ? (
               <div className="relative mb-2">
                 <Input
                   type="text"
@@ -64,7 +66,9 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                   </button>
                 )}
               </div>
-            ) : null}
+            ) : (
+              <div>Models</div>
+            )}
           </div>
           <div
             className="overflow-y-auto flex flex-col gap-1 p-2"

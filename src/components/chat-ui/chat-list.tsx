@@ -52,6 +52,7 @@ export function ChatList(props: ChatListProps) {
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
+  // console.log('chatMessages --->', chatMessages)
 
   return (
     <>

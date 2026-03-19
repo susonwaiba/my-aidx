@@ -82,6 +82,16 @@ export function ChatSidebarContextProvider({
       }
       return newRecentChats
     })
+
+    // Keep the selected chat in sync so components that
+    // rely on it (like inputs and headers) see the
+    // latest per-chat state such as `isGenerating`.
+    setSelectedChat((prev) => {
+      if (prev && prev.id === chat.id) {
+        return chat
+      }
+      return prev
+    })
   }
 
   return (

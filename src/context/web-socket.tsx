@@ -6,7 +6,7 @@ import {
   WebSocketMessage,
 } from '@/hooks/use-web-socket'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { createContext, useContext, useEffect } from 'react'
+import { createContext, useCallback, useContext, useEffect } from 'react'
 import { toast } from 'sonner'
 
 export interface WebSocketContextValue {
@@ -66,23 +66,16 @@ export function WebSocketContextProvider({
     setChatMessages,
     appendMessage,
     appendSteam,
-    setIsGenerating,
     clearMessageForRegenerate,
     messageLikeUpdated,
+    setIsGenerating,
   } = useChatSessionContext()
-  const {
-    connect,
-    isConnected,
-    sendMessage,
-    sendChatMessage,
-    cancelGeneration,
-    disconnect,
-  } = useWebSocket({
-    onMessage: (message: WebSocketMessage) => {
+
+  const onMessage = useCallback(
+    (message: WebSocketMessage) => {
       if (message.type === 'message_stream') {
         appendSteam(message.payload as any)
       } else if (message.type === 'message_stream_start') {
-        setIsGenerating(true)
         appendMessage(message.payload as any)
       } else if (message.type === 'chat_messages') {
         setChatMessages(message.payload)
@@ -101,6 +94,7 @@ export function WebSocketContextProvider({
       } else if (message.type === 'new_chat_start') {
         setSelectedChat(message.payload)
         prependRecentChat(message.payload)
+        setIsGenerating(!!message.payload.isGenerating)
         navigate({
           to: message.payload?.projectId
             ? `/p/${message.payload?.projectId}/c/${message.payload.id}`
@@ -108,27 +102,54 @@ export function WebSocketContextProvider({
         })
       } else if (message.type === 'update_chat') {
         updateChatData(message.payload)
+        if (message.payload?.id && message.payload.id === chatId) {
+          setIsGenerating(!!message.payload.isGenerating)
+        }
       } else if (message.type === 'project') {
         setSelectedProject(message.payload)
       } else if (message.type === 'message_stream_end') {
-        setIsGenerating(false)
-        appendMessage(message.payload as any)
+        if (message.payload?.chatId && message.payload.chatId === chatId) {
+          appendMessage(message.payload as any)
+        }
       } else if (message.type === 'toast_notification') {
         if (message.payload?.message) {
           toast.info(message.payload?.message)
         }
       } else if (message.type === 'cancelled') {
-        setIsGenerating(false)
         toast.info('Generation cancelled')
       } else if (message.type === 'message_like_updated') {
         if (message.payload.messageId) {
           messageLikeUpdated(message.payload)
         }
       } else if (message.type === 'error') {
-        setIsGenerating(false)
         toast.error(message.payload?.message ?? 'AI generation failed')
       }
     },
+    [
+      appendMessage,
+      appendSteam,
+      chatId,
+      messageLikeUpdated,
+      navigate,
+      prependRecentChat,
+      setChatMessages,
+      setIsGenerating,
+      setRecentChats,
+      setSelectedChat,
+      setSelectedProject,
+      updateChatData,
+    ]
+  )
+
+  const {
+    connect,
+    isConnected,
+    sendMessage,
+    sendChatMessage,
+    cancelGeneration,
+    disconnect,
+  } = useWebSocket({
+    onMessage,
     onError: (error: Event) => {
       console.error('Error -> WebSocketContextProvider ->', error)
     },
@@ -175,6 +196,7 @@ export function WebSocketContextProvider({
         items: [],
         rowCount: 0,
       })
+      setIsGenerating(false)
     }
     // if (document) {
     //   const wrapper = document.getElementById('app-main-chat-input-wrapper')

@@ -27,3 +27,18 @@ export async function getChats(props: GetChatsProps) {
 export async function getRecentChats(props: GetChatsProps) {
   return await getChats(props)
 }
+
+export interface GetChatProps {
+  id: string
+}
+
+export async function getChat(props: GetChatProps) {
+  const where = {
+    id: props.id,
+    deletedAt: null,
+  }
+  const item = await db.chat.findFirst({
+    where,
+  })
+  return item
+}

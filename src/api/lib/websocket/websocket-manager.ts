@@ -39,6 +39,19 @@ export interface CancelMessage {
 const activeConnections = new Map<string, Bun.ServerWebSocket<WebsocketData>>()
 const activeGenerations = new Map<string, AbortController>()
 
+interface ActiveGenerationState {
+  chatId: string
+  userId: string
+  messageId: string
+  message: Message
+  chunks: WebSocketMessage[]
+}
+
+// Track in-flight generations so we can re-stream
+// partial results to a new WebSocket connection when
+// the user refreshes the page and reconnects.
+const activeGenerationStates = new Map<string, ActiveGenerationState>() // key: chatId
+
 export class WebSocketManager {
   private ws: Bun.ServerWebSocket<WebsocketData> // Bun's WebSocket type
   private userId: string | null = null
@@ -137,6 +150,13 @@ export class WebSocketManager {
       }
       case 'fetch_chat_messages':
         if (data.payload?.chatId) {
+          // After reconnect, re-stream any active generations
+          // for this user so that the client can reconstruct
+          // in-progress responses after a page refresh.
+          this.replayActiveGenerationsForUser(data.payload.chatId)
+          // getChat({ id: data.payload.chatId }).then((val) => {
+          //   this.sendMessage({ type: 'update_chat', payload: val })
+          // })
           getChatMessages(data.payload).then((val) => {
             this.sendMessage({
               type: 'chat_messages',
@@ -242,6 +262,27 @@ export class WebSocketManager {
             (error instanceof Error ? error.message : 'Unknown error'),
         },
       })
+    }
+  }
+
+  private replayActiveGenerationsForUser(chatId: string) {
+    if (!this.userId) return
+
+    for (const state of activeGenerationStates.values()) {
+      if (state.userId !== this.userId && chatId !== state.message.chatId) {
+        continue
+      }
+
+      // Re-send the start event for this AI message
+      this.sendMessage({
+        type: 'message_stream_start',
+        payload: state.message,
+      })
+
+      // Re-send all buffered stream events in order
+      for (const chunk of state.chunks) {
+        this.sendMessage(chunk)
+      }
     }
   }
 
@@ -423,6 +464,16 @@ export class WebSocketManager {
         payload: emptyAiMessage,
       })
 
+      // Track this in-flight generation so we can
+      // replay partial results on reconnect.
+      activeGenerationStates.set(chat.id, {
+        chatId: chat.id,
+        userId: chat.userId,
+        messageId: emptyAiMessage.id,
+        message: emptyAiMessage,
+        chunks: [],
+      })
+
       const toolIdVsMessageId: Record<string, string> = {}
       await createCompletion({
         model: model,
@@ -454,14 +505,29 @@ export class WebSocketManager {
               type: 'message_stream_start',
               payload: emptyAiMessage,
             })
+
+            // Reset active generation state for this chat
+            activeGenerationStates.set(chat.id, {
+              chatId: chat.id,
+              userId: chat.userId,
+              messageId: emptyAiMessage.id,
+              message: emptyAiMessage,
+              chunks: [],
+            })
           }
-          this.sendMessage({
+          const streamChunk: WebSocketMessage = {
             type: 'message_stream',
             payload: {
               id: emptyAiMessage.id,
               responseJson: val._printableFields,
             },
-          })
+          }
+          this.sendMessage(streamChunk)
+
+          const state = activeGenerationStates.get(chat.id)
+          if (state) {
+            state.chunks.push(streamChunk)
+          }
           if (val.tool_calls) {
             for (const tool of val.tool_calls) {
               if (tool.id) {
@@ -471,13 +537,21 @@ export class WebSocketManager {
           }
         },
         onFinalMessage: async (val) => {
-          this.sendMessage({
+          const endChunk: WebSocketMessage = {
             type: 'message_stream_end',
             payload: {
               id: emptyAiMessage.id,
+              chatId: emptyAiMessage.chatId,
+              projectId: emptyAiMessage.projectId,
               responseJson: val._printableFields,
             },
-          })
+          }
+          this.sendMessage(endChunk)
+
+          const state = activeGenerationStates.get(chat.id)
+          if (state) {
+            state.chunks.push(endChunk)
+          }
           emptyAiMessage = await db.message.update({
             where: { id: emptyAiMessage.id },
             data: {
@@ -503,13 +577,19 @@ export class WebSocketManager {
                     },
                   },
                 })
-                this.sendMessage({
+                const toolChunk: WebSocketMessage = {
                   type: 'message_stream',
                   payload: {
                     id: toolIdVsMessageId[previousId],
                     MessageTool: [newMessageTool],
                   },
-                })
+                }
+                this.sendMessage(toolChunk)
+
+                const state = activeGenerationStates.get(chat.id)
+                if (state) {
+                  state.chunks.push(toolChunk)
+                }
               }
             }
           }
@@ -527,6 +607,7 @@ export class WebSocketManager {
       })
     } finally {
       activeGenerations.delete(chat.id)
+      activeGenerationStates.delete(chat.id)
       const updatedChat = await db.chat.update({
         where: { id: chat.id },
         data: { isGenerating: false },
@@ -642,7 +723,15 @@ export class WebSocketManager {
 
   private sendMessage(message: WebSocketMessage) {
     try {
-      this.ws.send(JSON.stringify(message))
+      // Prefer the latest active connection for this user so that
+      // long-running generations can continue streaming even if the
+      // client refreshes and establishes a new WebSocket connection.
+      const targetWs =
+        this.userId && activeConnections.get(this.userId)
+          ? activeConnections.get(this.userId)!
+          : this.ws
+
+      targetWs.send(JSON.stringify(message))
     } catch (error) {
       console.error('Error sending WebSocket message:', error)
     }

@@ -207,7 +207,6 @@ export function ChatSessionContextProvider({
         rowCount: prev.rowCount + 1,
       }
     })
-    setIsLoading(false)
   }
 
   const appendSteam = (data: any) => {
