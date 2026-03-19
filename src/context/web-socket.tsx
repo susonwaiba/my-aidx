@@ -89,12 +89,15 @@ export function WebSocketContextProvider({
           )
           if (chat) {
             setSelectedChat(chat)
+            if (chat.isGenerating) {
+              setIsGenerating(chat.isGenerating)
+            }
           }
         }
       } else if (message.type === 'new_chat_start') {
         setSelectedChat(message.payload)
         prependRecentChat(message.payload)
-        setIsGenerating(!!message.payload.isGenerating)
+        setIsGenerating(true)
         navigate({
           to: message.payload?.projectId
             ? `/p/${message.payload?.projectId}/c/${message.payload.id}`

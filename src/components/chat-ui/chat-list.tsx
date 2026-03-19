@@ -211,14 +211,14 @@ export function ChatList(props: ChatListProps) {
                   className={`flex flex-col ${message.role === 'user' ? 'items-end' : ''} md:px-10`}
                 >
                   <div
-                    className={`prose prose-sm md:prose-base dark:prose-invert min-h-4 max-w-full ${message.role === 'user' ? 'inline bg-muted px-3 py-1 rounded-lg mb-4' : ''}`}
+                    className={`min-h-4 max-w-full ${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg mb-4' : ''}`}
                   >
                     {message.role === 'assistant' ? (
-                      <Markdown>
+                      <Markdown className="prose prose-sm md:prose-base dark:prose-invert">
                         {(message?.responseJson as any)?.content ?? ''}
                       </Markdown>
                     ) : (
-                      <div className="whitespace-pre-line">
+                      <div className="prose prose-sm md:prose-base dark:prose-invert">
                         {message.content}
                       </div>
                     )}
@@ -251,7 +251,10 @@ export function ChatList(props: ChatListProps) {
                   )}
 
                   {isLastMessage && isGenerating ? (
-                    <Loader variant="loading-dots" text="Generating" />
+                    <div className="py-4 flex items-center gap-4">
+                      <Loader variant="pulse-dot" />
+                      <Loader variant="loading-dots" text="Generating" />
+                    </div>
                   ) : null}
                   {(isLastMessage && !isGenerating) || !isLastMessage ? (
                     <MessageActions

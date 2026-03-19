@@ -15,6 +15,7 @@ import { setupDockerContainerForProject } from '@/api/lib/docker'
 import { createCompletion } from '@/llm/completion'
 import { Chat, Message } from '@generated/prisma'
 import { WebsocketData } from '@/types/websocket'
+import { mergeMessageWithData } from '@/lib/chat-helper'
 
 export interface WebSocketMessage {
   type: string
@@ -35,9 +36,25 @@ export interface CancelMessage {
   chatId: string
 }
 
-// Store active WebSocket connections and generation sessions
-const activeConnections = new Map<string, Bun.ServerWebSocket<WebsocketData>>()
-const activeGenerations = new Map<string, AbortController>()
+// Centralized tracking for all websocket-related state per user
+interface UserWebSocketSession {
+  connection?: Bun.ServerWebSocket<WebsocketData>
+  generations: Record<string, AbortController> // key: chatId
+  generationStates: Record<string, ActiveGenerationState> // key: chatId
+}
+
+const userSessions: Record<string, UserWebSocketSession> = {}
+
+function getOrCreateUserSession(userId: string): UserWebSocketSession {
+  if (!userSessions[userId]) {
+    userSessions[userId] = {
+      connection: undefined,
+      generations: {},
+      generationStates: {},
+    }
+  }
+  return userSessions[userId]
+}
 
 interface ActiveGenerationState {
   chatId: string
@@ -47,15 +64,9 @@ interface ActiveGenerationState {
   chunks: WebSocketMessage[]
 }
 
-// Track in-flight generations so we can re-stream
-// partial results to a new WebSocket connection when
-// the user refreshes the page and reconnects.
-const activeGenerationStates = new Map<string, ActiveGenerationState>() // key: chatId
-
 export class WebSocketManager {
   private ws: Bun.ServerWebSocket<WebsocketData> // Bun's WebSocket type
   private userId: string | null = null
-  private sessionId: string | null = null
 
   constructor(ws: Bun.ServerWebSocket<WebsocketData>) {
     this.ws = ws
@@ -248,8 +259,9 @@ export class WebSocketManager {
       console.debug('WebSocket authentication successful for user:', user.id)
       this.userId = user.id
 
-      // Store connection with user ID
-      activeConnections.set(user.id, this.ws)
+      // Store/update connection for this user
+      const session = getOrCreateUserSession(user.id)
+      session.connection = this.ws
 
       this.sendMessage({ type: 'authenticated', payload: { userId: user.id } })
     } catch (error) {
@@ -268,22 +280,27 @@ export class WebSocketManager {
   private replayActiveGenerationsForUser(chatId: string) {
     if (!this.userId) return
 
-    for (const state of activeGenerationStates.values()) {
-      if (state.userId !== this.userId && chatId !== state.message.chatId) {
-        continue
-      }
+    const session = userSessions[this.userId]
+    if (!session) return
 
-      // Re-send the start event for this AI message
-      this.sendMessage({
-        type: 'message_stream_start',
-        payload: state.message,
-      })
+    const state = session.generationStates[chatId]
+    if (!state) return
 
-      // Re-send all buffered stream events in order
-      for (const chunk of state.chunks) {
-        this.sendMessage(chunk)
-      }
+    // Rebuild a single merged message from the original message and all chunks
+    let mergedMessage: any = {
+      ...state.message,
+      MessageTool: (state.message as any)['MessageTool'] ?? [],
     }
+
+    for (const chunk of state.chunks) {
+      mergedMessage = mergeMessageWithData(mergedMessage, chunk.payload)
+    }
+
+    // Send a single start event with the fully merged message
+    this.sendMessage({
+      type: 'message_stream_start',
+      payload: mergedMessage,
+    })
   }
 
   private async handleChatMessage(payload: ChatMessage) {
@@ -402,8 +419,13 @@ export class WebSocketManager {
     rootMessageId?: string
   }) {
     try {
+      if (!this.userId) {
+        throw new Error('User not authenticated for AI response generation')
+      }
+
+      const requestUserSession = getOrCreateUserSession(this.userId)
       const abortController = new AbortController()
-      activeGenerations.set(chat.id, abortController)
+      requestUserSession.generations[chat.id] = abortController
 
       // Default system prompt if none is specified in the project
       let systemPrompt = systemPromptHelpfulAssistant
@@ -464,15 +486,15 @@ export class WebSocketManager {
         payload: emptyAiMessage,
       })
 
-      // Track this in-flight generation so we can
-      // replay partial results on reconnect.
-      activeGenerationStates.set(chat.id, {
+      const generationSession = getOrCreateUserSession(chat.userId)
+      // Track this in-flight generation so we can replay partial results on reconnect.
+      generationSession.generationStates[chat.id] = {
         chatId: chat.id,
         userId: chat.userId,
         messageId: emptyAiMessage.id,
         message: emptyAiMessage,
         chunks: [],
-      })
+      }
 
       const toolIdVsMessageId: Record<string, string> = {}
       await createCompletion({
@@ -507,13 +529,14 @@ export class WebSocketManager {
             })
 
             // Reset active generation state for this chat
-            activeGenerationStates.set(chat.id, {
+            const generationSession = getOrCreateUserSession(chat.userId)
+            generationSession.generationStates[chat.id] = {
               chatId: chat.id,
               userId: chat.userId,
               messageId: emptyAiMessage.id,
               message: emptyAiMessage,
               chunks: [],
-            })
+            }
           }
           const streamChunk: WebSocketMessage = {
             type: 'message_stream',
@@ -524,9 +547,12 @@ export class WebSocketManager {
           }
           this.sendMessage(streamChunk)
 
-          const state = activeGenerationStates.get(chat.id)
-          if (state) {
-            state.chunks.push(streamChunk)
+          const generationSession = userSessions[chat.userId]
+          if (generationSession) {
+            const state = generationSession.generationStates[chat.id]
+            if (state) {
+              state.chunks.push(streamChunk)
+            }
           }
           if (val.tool_calls) {
             for (const tool of val.tool_calls) {
@@ -548,9 +574,12 @@ export class WebSocketManager {
           }
           this.sendMessage(endChunk)
 
-          const state = activeGenerationStates.get(chat.id)
-          if (state) {
-            state.chunks.push(endChunk)
+          const generationSession = userSessions[chat.userId]
+          if (generationSession) {
+            const state = generationSession.generationStates[chat.id]
+            if (state) {
+              state.chunks.push(endChunk)
+            }
           }
           emptyAiMessage = await db.message.update({
             where: { id: emptyAiMessage.id },
@@ -586,9 +615,12 @@ export class WebSocketManager {
                 }
                 this.sendMessage(toolChunk)
 
-                const state = activeGenerationStates.get(chat.id)
-                if (state) {
-                  state.chunks.push(toolChunk)
+                const generationSession = userSessions[chat.userId]
+                if (generationSession) {
+                  const state = generationSession.generationStates[chat.id]
+                  if (state) {
+                    state.chunks.push(toolChunk)
+                  }
                 }
               }
             }
@@ -606,8 +638,11 @@ export class WebSocketManager {
         payload: { message: 'AI generation failed' },
       })
     } finally {
-      activeGenerations.delete(chat.id)
-      activeGenerationStates.delete(chat.id)
+      const session = userSessions[chat.userId]
+      if (session) {
+        delete session.generations[chat.id]
+        delete session.generationStates[chat.id]
+      }
       const updatedChat = await db.chat.update({
         where: { id: chat.id },
         data: { isGenerating: false },
@@ -705,19 +740,32 @@ export class WebSocketManager {
   private async handleCancelGeneration(payload: CancelMessage) {
     const { chatId } = payload
     if (chatId) {
-      const abortController = activeGenerations.get(chatId)
+      if (!this.userId) {
+        this.sendMessage({
+          type: 'error',
+          payload: {
+            message: 'Not authenticated. Please provide a valid token.',
+          },
+        })
+        return
+      }
 
-      if (abortController) {
-        abortController.abort()
-        activeGenerations.delete(chatId)
-        console.log(`Generation cancelled:`, { chatId })
-        this.sendMessage({ type: 'cancelled', payload: { chatId } })
-      } else {
+      const session = userSessions[this.userId]
+      const abortController = session?.generations[chatId]
+
+      if (!abortController) {
         this.sendMessage({
           type: 'error',
           payload: { message: 'Chat not found' },
         })
+        return
       }
+
+      abortController.abort()
+      delete session.generations[chatId]
+      delete session.generationStates[chatId]
+      console.log(`Generation cancelled:`, { chatId })
+      this.sendMessage({ type: 'cancelled', payload: { chatId } })
     }
   }
 
@@ -726,10 +774,13 @@ export class WebSocketManager {
       // Prefer the latest active connection for this user so that
       // long-running generations can continue streaming even if the
       // client refreshes and establishes a new WebSocket connection.
-      const targetWs =
-        this.userId && activeConnections.get(this.userId)
-          ? activeConnections.get(this.userId)!
-          : this.ws
+      let targetWs = this.ws
+      if (this.userId) {
+        const session = userSessions[this.userId]
+        if (session?.connection) {
+          targetWs = session.connection
+        }
+      }
 
       targetWs.send(JSON.stringify(message))
     } catch (error) {
@@ -739,10 +790,18 @@ export class WebSocketManager {
 
   private cleanup() {
     if (this.userId) {
-      activeConnections.delete(this.userId)
-    }
-    if (this.sessionId) {
-      activeGenerations.delete(this.sessionId)
+      const session = userSessions[this.userId]
+      if (session) {
+        session.connection = undefined
+        // Leave generations and states as-is; they are managed per chat lifecycle
+        if (
+          !session.connection &&
+          Object.keys(session.generations).length === 0 &&
+          Object.keys(session.generationStates).length === 0
+        ) {
+          delete userSessions[this.userId]
+        }
+      }
     }
   }
 }

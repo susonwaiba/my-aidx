@@ -1,0 +1,69 @@
+import { Message, MessageTool } from '@generated/prisma'
+
+export const mergeMessageResponseJson = (r1: any, r2: any): any => {
+  const r3 = r1
+    ? {
+        ...r1,
+        name: r2?.name ? r2.name : r1.name,
+        content: r1.content + r2?.content,
+        additional_kwargs: {
+          reasoning_content: r2.additional_kwargs?.reasoning_content
+            ? r1.additional_kwargs?.reasoning_content +
+              r2.additional_kwargs?.reasoning_content
+            : r1.additional_kwargs?.reasoning_content,
+        },
+        response_metadata: r2.response_metadata
+          ? r2.response_metadata
+          : r1?.response_metadata,
+        tool_calls: r2?.tool_calls?.length ? r2.tool_calls : r1.tool_calls,
+        tool_call_chunks: r2?.tool_call_chunks?.length
+          ? r2.tool_call_chunks
+          : r1.tool_call_chunks,
+        invalid_tool_calls: r2?.invalid_tool_calls?.length
+          ? r2.invalid_tool_calls
+          : r1.invalid_tool_calls,
+        usage_metadata: r2?.usage_metadata
+          ? r2.usage_metadata
+          : r1.usage_metadata,
+      }
+    : r2
+  return r3
+}
+
+export const mergeMessageWithData = (
+  message: Message & {
+    MessageTool?: MessageTool[]
+  },
+  data: any
+) => {
+  if (data?.reasoning) {
+    if (!message.reasoning) {
+      message.reasoning = data?.reasoning
+    } else {
+      message.reasoning = message.reasoning + data?.reasoning
+    }
+  }
+  if (data?.content) {
+    message.content = message.content + data?.content
+  }
+  if (data?.responseJson) {
+    message.responseJson = message.responseJson
+      ? mergeMessageResponseJson(message?.responseJson, data?.responseJson)
+      : data?.responseJson
+  }
+  if (data?.MessageTool && data?.MessageTool?.length) {
+    if (message['MessageTool']) {
+      for (const messageTool of data.MessageTool) {
+        const alreadyExists = message['MessageTool']?.find(
+          (val) => val.id === messageTool.id
+        )
+        if (!alreadyExists) {
+          message['MessageTool'].push(messageTool)
+        }
+      }
+    } else {
+      message['MessageTool'] = data?.MessageTool
+    }
+  }
+  return message
+}
