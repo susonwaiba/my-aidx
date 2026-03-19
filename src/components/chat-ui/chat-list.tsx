@@ -52,7 +52,6 @@ export function ChatList(props: ChatListProps) {
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
-  // console.log('chatMessages --->', chatMessages)
 
   return (
     <>
@@ -259,7 +258,7 @@ export function ChatList(props: ChatListProps) {
                   {(isLastMessage && !isGenerating) || !isLastMessage ? (
                     <MessageActions
                       className={cn(
-                        '-ml-2.5 flex gap-0 md:opacity-0 transition-opacity duration-150 group-hover:opacity-100',
+                        '-ml-2.5 py-4 flex gap-0 md:opacity-0 transition-opacity duration-150 group-hover:opacity-100',
                         isLastMessage && 'opacity-100 md:opacity-100'
                       )}
                     >
