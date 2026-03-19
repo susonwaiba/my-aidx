@@ -63,7 +63,7 @@ export function ChatInput() {
       onValueChange={setInput}
       isLoading={isGenerating}
       onSubmit={handleSubmit}
-      className="w-full max-w-(--breakpoint-md)"
+      className="w-full"
     >
       {files.length > 0 && (
         <div className="flex flex-wrap gap-2 pb-2">

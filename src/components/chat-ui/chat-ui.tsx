@@ -63,7 +63,7 @@ export function ChatUi() {
             </div>
           ) : (
             <>
-              <div className="w-full md:w-3xl mx-auto px-4">
+              <div className="w-full md:w-4xl mx-auto px-4">
                 {/* Chat creation date header */}
                 <div className="flex justify-center pb-4">
                   <div className="inline-flex items-center px-3 py-1 rounded-full bg-muted/50 text-xs text-muted-foreground border border-border/50">
@@ -82,10 +82,12 @@ export function ChatUi() {
         </ChatContainerContent>
         <div
           id="app-main-chat-input-wrapper"
-          className="absolute w-full md:w-3xl md:left-[50%] md:-translate-x-[50%] px-4 md:px-0 mx-auto bottom-4 overscroll-none"
+          className="absolute w-full md:w-4xl md:left-[50%] md:-translate-x-[50%] mx-auto bottom-0 overscroll-none"
         >
           <ScrollButton className="shadow-sm" size="icon-xs" />
-          <ChatInput />
+          <div className="bg-background pb-4 px-2 md:px-10">
+            <ChatInput />
+          </div>
         </div>
       </ChatContainerRoot>
     </div>
