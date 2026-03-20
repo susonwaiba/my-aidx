@@ -5,10 +5,10 @@ import {
   ChatContainerContent,
   ChatContainerRoot,
   ChatContainerScrollAnchor,
-} from '@/components/prompt-kit/chat-container'
+} from '@/components/ui/chat-container'
 import { ChatHeader } from '@/components/chat-layout/chat-header'
 import { formatChatDate } from '@/lib/formatters'
-import { ScrollButton } from '@/components/prompt-kit/scroll-button'
+import { ScrollButton } from '@/components/ui/scroll-button'
 import { setReactInputValue } from '@/lib/vanilla-js-helper'
 import { Spinner } from '@/components/ui/spinner'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
@@ -36,7 +36,9 @@ export function ChatUi() {
           >
             <div className="w-full md:w-4xl mx-auto">
               <div className="absolute bottom-0 w-full md:w-4xl">
-                <ScrollButton className="shadow-sm" size="icon-xs" />
+                <div className="flex justify-center pb-4">
+                  <ScrollButton className="shadow-sm" size="xs" />
+                </div>
                 <div className="bg-background pb-4 px-2 md:px-10">
                   <ChatInput />
                 </div>

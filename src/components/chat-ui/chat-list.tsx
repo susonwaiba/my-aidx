@@ -4,7 +4,7 @@ import {
   MessageAction,
   MessageActions,
   MessageAvatar,
-} from '@/components/prompt-kit/message'
+} from '@/components/ui/message'
 import { Markdown } from '@/components/prompt-kit/markdown'
 import { Tool } from '@/components/prompt-kit/tool'
 import {
@@ -26,12 +26,12 @@ import { cn } from '@/lib/utils'
 import { useChatSessionContext } from '@/context/chat-session'
 import { formatDateTime } from '@/lib/formatters'
 import { LLM_CONFIGS, LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
-import { Loader } from '@/components/prompt-kit/loader'
+import { Loader } from '@/components/ui/loader'
 import {
   Reasoning,
   ReasoningContent,
   ReasoningTrigger,
-} from '@/components/prompt-kit/reasoning'
+} from '@/components/ui/reasoning'
 import { ChatUsageContent } from '@/components/chat-ui/chat-usage-content'
 import { useWebSocketContext } from '@/context/web-socket'
 import { ChatSimpleInput } from '@/components/chat-ui/chat-simple-input'
@@ -204,7 +204,9 @@ export function ChatList(props: ChatListProps) {
                     className="md:px-10 pt-2 md:pt-0"
                   >
                     <ReasoningTrigger className="text-sm">
-                      Show reasoning
+                      <span className="text-muted-foreground">
+                        Show reasoning
+                      </span>
                     </ReasoningTrigger>
                     <ReasoningContent className="border-l-2 border-l-slate-200 px-2 dark:border-l-slate-700 whitespace-pre-line">
                       {(message.responseJson as any)?.additional_kwargs
@@ -365,7 +367,7 @@ export function ChatList(props: ChatListProps) {
                             >
                               <ThumbsDownIcon
                                 className={
-                                  message.like < 0 ? 'fill-primary' : ''
+                                  message.like < 0 ? 'fill-red-500/50' : ''
                                 }
                               />
                             </Button>

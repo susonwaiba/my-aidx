@@ -631,12 +631,14 @@ export class WebSocketManager {
 
       this.sendMessage({ type: 'end', payload: {} })
       console.log('End of generation')
-    } catch (error) {
+    } catch (error: any) {
       console.error('AI generation error:', error)
-      this.sendMessage({
-        type: 'error',
-        payload: { message: 'AI generation failed' },
-      })
+      if (error?.name !== 'AbortError') {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'AI generation failed' },
+        })
+      }
     } finally {
       const session = userSessions[chat.userId]
       if (session) {
