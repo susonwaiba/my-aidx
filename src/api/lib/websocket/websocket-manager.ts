@@ -193,6 +193,9 @@ export class WebSocketManager {
       case 'fork_chat':
         await this.handleForkChat(data.payload)
         break
+      case 'edit_message':
+        await this.handleEditMessage(data.payload)
+        break
       case 'like_message': {
         const { chatId, messageId, value } = data.payload as any
         const message = await db.message.findFirst({
@@ -738,6 +741,60 @@ export class WebSocketManager {
       this.sendMessage({
         type: 'error',
         payload: { message: 'Internal server error' },
+      })
+    }
+  }
+
+  private async handleEditMessage(payload: {
+    chatId: string
+    messageId: string
+    content: string
+  }) {
+    if (!this.userId) {
+      this.sendMessage({
+        type: 'error',
+        payload: { message: 'Not authenticated. Please provide a valid token.' },
+      })
+      return
+    }
+
+    try {
+      const { chatId, messageId, content } = payload
+
+      const message = await db.message.findFirst({
+        where: { id: messageId, chatId, userId: this.userId, deletedAt: null },
+        include: { MessageTool: true },
+      })
+      if (!message) {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Message not found' },
+        })
+        return
+      }
+
+      const updateData: Record<string, any> = { content }
+
+      if (message.role === 'assistant' && message.responseJson) {
+        const responseJson = { ...(message.responseJson as any), content }
+        updateData.responseJson = responseJson
+      }
+
+      const updatedMessage = await db.message.update({
+        where: { id: messageId },
+        data: updateData,
+        include: { MessageTool: true },
+      })
+
+      this.sendMessage({
+        type: 'message_edited',
+        payload: updatedMessage,
+      })
+    } catch (error) {
+      console.error('Edit message error:', error)
+      this.sendMessage({
+        type: 'error',
+        payload: { message: 'Failed to edit message' },
       })
     }
   }

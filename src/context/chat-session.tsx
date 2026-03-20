@@ -37,6 +37,7 @@ export interface ChatSessionContextValue {
 
   clearMessageForRegenerate: (messageId: string) => void
   messageLikeUpdated: (data: { messageId: string; likeValue?: number }) => void
+  updateMessage: (data: ChatSessionMessage) => void
 }
 
 export const initialChatSessionContextValue: ChatSessionContextValue = {
@@ -56,6 +57,7 @@ export const initialChatSessionContextValue: ChatSessionContextValue = {
 
   clearMessageForRegenerate: (messageId: string) => {},
   messageLikeUpdated: (data: { messageId: string; likeValue?: number }) => {},
+  updateMessage: (data: ChatSessionMessage) => {},
 }
 
 export const ChatSessionContext = createContext<ChatSessionContextValue>(
@@ -191,6 +193,15 @@ export function ChatSessionContextProvider({
     })
   }
 
+  const handleUpdateMessage = (data: ChatSessionMessage) => {
+    setChatMessages((prev) => {
+      const newItems = prev.items.map((msg) =>
+        msg.id === data.id ? { ...msg, ...data } : msg
+      )
+      return { items: newItems, rowCount: prev.rowCount }
+    })
+  }
+
   const handleMessageLikeUpdated = (data: {
     messageId: string
     likeValue?: number
@@ -219,6 +230,7 @@ export function ChatSessionContextProvider({
         appendSteam,
         clearMessageForRegenerate,
         messageLikeUpdated: handleMessageLikeUpdated,
+        updateMessage: handleUpdateMessage,
       }}
     >
       {children}

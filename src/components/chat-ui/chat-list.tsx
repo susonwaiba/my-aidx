@@ -14,7 +14,6 @@ import {
 } from '@/components/prompt-kit/code-block'
 import { Button } from '@/components/ui/button'
 import {
-  CheckIcon,
   CopyIcon,
   GitForkIcon,
   PencilIcon,
@@ -85,6 +84,8 @@ export function ChatList(props: ChatListProps) {
                   </div>
                 ) : null}
                 <ChatSimpleInput
+                  chatId={message.chatId}
+                  messageId={message.id}
                   defaultValue={
                     message.role === 'assistant'
                       ? ((message?.responseJson as any)?.content ??
@@ -140,11 +141,7 @@ export function ChatList(props: ChatListProps) {
                               handleCopy(message.content)
                             }}
                           >
-                            {copied ? (
-                              <CheckIcon className="h-4 w-4 text-green-500" />
-                            ) : (
-                              <CopyIcon className="h-4 w-4" />
-                            )}
+                            <CopyIcon className="h-4 w-4" />
                           </Button>
                         </CodeBlockGroup>
                         <CodeBlockCode

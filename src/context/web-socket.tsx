@@ -25,6 +25,11 @@ export interface WebSocketContextValue {
     value: number
   }) => void
   forkChat: (payload: { chatId: string; messageId: string }) => void
+  editMessage: (payload: {
+    chatId: string
+    messageId: string
+    content: string
+  }) => boolean
 }
 
 export const initialWebSocketContextValue: WebSocketContextValue = {
@@ -43,6 +48,7 @@ export const initialWebSocketContextValue: WebSocketContextValue = {
     value: number
   }) => {},
   forkChat: (payload: { chatId: string; messageId: string }) => {},
+  editMessage: () => false,
 }
 
 export const WebSocketContext = createContext<WebSocketContextValue>(
@@ -70,6 +76,7 @@ export function WebSocketContextProvider({
     appendSteam,
     clearMessageForRegenerate,
     messageLikeUpdated,
+    updateMessage,
     setIsGenerating,
   } = useChatSessionContext()
 
@@ -126,6 +133,9 @@ export function WebSocketContextProvider({
         if (message.payload.messageId) {
           messageLikeUpdated(message.payload)
         }
+      } else if (message.type === 'message_edited') {
+        updateMessage(message.payload)
+        toast.success('Message updated')
       } else if (message.type === 'fork_chat_created') {
         setSelectedChat(message.payload)
         prependRecentChat(message.payload)
@@ -144,6 +154,7 @@ export function WebSocketContextProvider({
       appendSteam,
       chatId,
       messageLikeUpdated,
+      updateMessage,
       navigate,
       prependRecentChat,
       setChatMessages,
@@ -235,6 +246,21 @@ export function WebSocketContextProvider({
     })
   }
 
+  const handleEditMessage = (payload: {
+    chatId: string
+    messageId: string
+    content: string
+  }) => {
+    const sent = sendMessage({
+      type: 'edit_message',
+      payload,
+    })
+    if (!sent) {
+      toast.error('Not connected to chat. Wait for the connection, then try again.')
+    }
+    return sent
+  }
+
   const handleForkChat = (payload: {
     chatId: string
     messageId: string
@@ -265,6 +291,7 @@ export function WebSocketContextProvider({
         regenerateMessage: handleRegenerateMessage,
         likeMessage: handleLikeMessage,
         forkChat: handleForkChat,
+        editMessage: handleEditMessage,
       }}
     >
       {children}

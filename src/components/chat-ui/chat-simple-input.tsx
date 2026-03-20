@@ -7,30 +7,57 @@ import {
 } from '@/components/prompt-kit/prompt-input'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
-import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
-import { useChatSidebarContext } from '@/context/chat-sidebar'
 
 export interface ChatSimpleInputProps {
   defaultValue?: string
+  chatId: string
+  messageId: string
   onCancel?: () => void
 }
 
+function editBaselineToString(value: unknown) {
+  if (value == null) return ''
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) {
+    return value
+      .map((block: unknown) =>
+        typeof block === 'string'
+          ? block
+          : block &&
+              typeof block === 'object' &&
+              'text' in block &&
+              typeof (block as { text?: unknown }).text === 'string'
+            ? (block as { text: string }).text
+            : ''
+      )
+      .join('')
+  }
+  return String(value)
+}
+
 export function ChatSimpleInput(props: ChatSimpleInputProps) {
-  const { sendChatMessage } = useWebSocketContext()
-  const { selectedProject, selectedChat } = useChatSidebarContext()
-  const { isGenerating, chatSessionConfig } = useChatSessionContext()
-  const [input, setInput] = useState(props.defaultValue ?? '')
+  const { editMessage } = useWebSocketContext()
+  const { isGenerating } = useChatSessionContext()
+  const [input, setInput] = useState(() =>
+    editBaselineToString(props.defaultValue)
+  )
 
   const handleSubmit = () => {
-    if (input.trim()) {
-      // sendChatMessage({
-      //   chatId: selectedChat?.id,
-      //   message: input,
-      //   model: chatSessionConfig?.selectedModel || LLM_DEFAULT_MODEL,
-      //   projectId: selectedProject?.id,
-      // })
-      setInput('')
+    const text = String(input)
+    if (!text.trim()) {
+      props.onCancel?.()
+      return
     }
+    const baseline = editBaselineToString(props.defaultValue)
+    if (text !== baseline) {
+      const sent = editMessage({
+        chatId: props.chatId,
+        messageId: props.messageId,
+        content: text,
+      })
+      if (!sent) return
+    }
+    props.onCancel?.()
   }
 
   return (
@@ -48,6 +75,7 @@ export function ChatSimpleInput(props: ChatSimpleInputProps) {
 
         <div className="flex items-center gap-2">
           <Button
+            type="button"
             variant="outline"
             onClick={() => {
               if (props.onCancel) {
@@ -57,7 +85,7 @@ export function ChatSimpleInput(props: ChatSimpleInputProps) {
           >
             Cancel
           </Button>
-          <Button variant="default" onClick={handleSubmit}>
+          <Button type="button" variant="default" onClick={handleSubmit}>
             Save
           </Button>
         </div>
