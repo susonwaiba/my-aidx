@@ -14,6 +14,7 @@ import { getProject } from '@/api/services/project.services'
 import { setupDockerContainerForProject } from '@/api/lib/docker'
 import { createCompletion } from '@/llm/completion'
 import { Chat, Message } from '@generated/prisma'
+import { ProjectType } from '@/lib/project-type'
 import { WebsocketData } from '@/types/websocket'
 import { mergeMessageWithData } from '@/lib/chat-helper'
 
@@ -125,20 +126,23 @@ export class WebSocketManager {
               type: 'project',
               payload: val,
             })
+            if (
+              this.userId &&
+              val?.type === ProjectType.DOCKER_CONTAINER_NEXTJS
+            ) {
+              setupDockerContainerForProject({
+                userId: this.userId,
+                projectId: data.payload.id,
+                onMessage: async (message) => {
+                  this.sendMessage({
+                    type: 'toast_notification',
+                    payload: message,
+                  })
+                  console.log('Setup container message:', message)
+                },
+              })
+            }
           })
-          if (this.userId) {
-            setupDockerContainerForProject({
-              userId: this.userId,
-              projectId: data.payload.id,
-              onMessage: async (message) => {
-                this.sendMessage({
-                  type: 'toast_notification',
-                  payload: message,
-                })
-                console.log('Setup container message:', message)
-              },
-            })
-          }
         }
         break
       }
@@ -433,21 +437,25 @@ export class WebSocketManager {
       const abortController = new AbortController()
       requestUserSession.generations[chat.id] = abortController
 
-      // Default system prompt if none is specified in the project
       let systemPrompt = systemPromptHelpfulAssistant
 
-      // If chat has a projectId, check if the project has a custom systemPrompt
       if (chat.projectId) {
         const project = await db.project.findUnique({
           where: { id: chat.projectId },
+          select: { systemPrompt: true, type: true },
         })
-        if (
+        if (project?.type === ProjectType.DEFAULT) {
+          systemPrompt =
+            project.systemPrompt && project.systemPrompt.trim() !== ''
+              ? project.systemPrompt
+              : systemPromptHelpfulAssistant
+        } else if (
           project &&
           project.systemPrompt &&
           project.systemPrompt.trim() !== ''
         ) {
           systemPrompt = project.systemPrompt
-        } else {
+        } else if (project) {
           systemPrompt = systemPromptCodingAgent
         }
       }

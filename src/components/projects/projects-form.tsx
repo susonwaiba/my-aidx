@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -11,7 +12,15 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { ProjectFormSchema, projectFormSchema } from '@/lib/zod/project-schema'
+import { ProjectType } from '@/lib/project-type'
 import { useEffect } from 'react'
 
 interface ProjectsFormProps {
@@ -29,23 +38,33 @@ export function ProjectsForm({
 }: ProjectsFormProps) {
   const form = useForm<ProjectFormSchema>({
     resolver: zodResolver(projectFormSchema),
-    defaultValues: formData || {
-      name: '',
-      description: '',
-      systemPrompt: '',
-    },
+    defaultValues: formData
+      ? {
+          ...formData,
+          type: formData.type ?? ProjectType.DEFAULT,
+        }
+      : {
+          name: '',
+          description: '',
+          systemPrompt: '',
+          type: ProjectType.DEFAULT,
+        },
   })
 
   // Reset form when formData changes (for edit mode)
   useEffect(() => {
     if (formData) {
-      form.reset(formData)
+      form.reset({
+        ...formData,
+        type: formData.type ?? ProjectType.DEFAULT,
+      })
     } else {
       // Reset to empty values for create mode
       form.reset({
         name: '',
         description: '',
         systemPrompt: '',
+        type: ProjectType.DEFAULT,
       })
     }
   }, [formData, form])
@@ -66,6 +85,40 @@ export function ProjectsForm({
                   disabled={isPending}
                 />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="type"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Project type</FormLabel>
+              <Select
+                value={field.value ?? ProjectType.DEFAULT}
+                onValueChange={field.onChange}
+                disabled={isPending}
+              >
+                <FormControl>
+                  <SelectTrigger className="w-full max-w-md">
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value={ProjectType.DEFAULT}>
+                    Default (system prompt only)
+                  </SelectItem>
+                  <SelectItem value={ProjectType.DOCKER_CONTAINER_NEXTJS}>
+                    Docker — Next.js container
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Default projects use your system prompt only. Docker projects
+                enable the dev container, terminal, and workspace tools.
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

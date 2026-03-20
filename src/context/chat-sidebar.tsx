@@ -1,4 +1,4 @@
-import { Chat, Project } from '@generated/prisma'
+import type { Chat, Project } from '@generated/prisma'
 import { createContext, useContext, useState } from 'react'
 
 export interface ChatSidebarContextValue {

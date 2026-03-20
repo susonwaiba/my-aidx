@@ -3,6 +3,7 @@ import {
   ChatCompletionTool,
   ChatCompletionChunk,
 } from 'openai/resources/chat'
+import { ProjectType } from '@/lib/project-type'
 import { getTools } from '@/api/lib/llm/tools'
 import { createAnthropicCompletion } from '@/api/lib/llm/completion/anthropic'
 import { createOpenAiCompletion } from '@/api/lib/llm/completion/openai'
@@ -14,6 +15,7 @@ export type CreateCompletionProps = {
   max_tokens?: number
   temperature?: number
   projectId?: string
+  projectType?: ProjectType
   tools?: Array<ChatCompletionTool>
   debug?: boolean | 0 | 1 | 2 | 3
   onMessage?: (props: {
@@ -51,6 +53,7 @@ export const createCompletionWithTools = async (
     ...(props.tools ?? []),
     ...(await getTools({
       projectId: props?.projectId,
+      projectType: props?.projectType,
     })),
   ]
   return await createCompletion({

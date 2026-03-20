@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import { ProjectsForm } from './projects-form'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
+import { ProjectType } from '@/lib/project-type'
 import { formatDateTime } from '@/lib/formatters'
 import { Link } from '@tanstack/react-router'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
@@ -28,6 +29,7 @@ import { useChatSidebarContext } from '@/context/chat-sidebar'
 interface Project {
   id: string
   name: string
+  type?: ProjectType
   description?: string
   systemPrompt?: string
   createdAt: string
@@ -101,6 +103,17 @@ export function ProjectsList({
               <div className="flex-1">
                 <CardTitle className="text-lg">{project.name}</CardTitle>
                 <div className="flex flex-col justify-center gap-2 mt-2">
+                  <Badge
+                    variant={
+                      project.type === ProjectType.DOCKER_CONTAINER_NEXTJS
+                        ? 'default'
+                        : 'outline'
+                    }
+                  >
+                    {project.type === ProjectType.DOCKER_CONTAINER_NEXTJS
+                      ? 'Docker / Next.js'
+                      : 'Default'}
+                  </Badge>
                   <Badge variant="secondary">
                     Created: {formatDateTime(project.createdAt)}
                   </Badge>
@@ -202,6 +215,9 @@ export function ProjectsList({
                 name: editingProject.name,
                 description: editingProject.description || '',
                 systemPrompt: editingProject.systemPrompt || '',
+                type:
+                  editingProject.type ??
+                  ProjectType.DEFAULT,
               }}
               onCancel={() => setEditingProject(null)}
             />

@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { useUpdateProject } from '@/lib/query-hooks'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
+import { ProjectType } from '@/lib/project-type'
 import { toast } from 'sonner'
 
 export function ProjectEditPage() {
@@ -49,6 +50,8 @@ export function ProjectEditPage() {
                     name: selectedProject?.name ?? '',
                     description: selectedProject?.description ?? '',
                     systemPrompt: selectedProject?.systemPrompt ?? '',
+                    type:
+                      selectedProject?.type ?? ProjectType.DEFAULT,
                   }}
                 />
               </CardContent>

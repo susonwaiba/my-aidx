@@ -1,5 +1,6 @@
 import { ChatCompletionTool } from 'openai/resources'
 import { Tool, ToolUnion } from '@anthropic-ai/sdk/resources'
+import { ProjectType } from '@/lib/project-type'
 import {
   getCurrentWeather,
   getCurrentWeatherTool,
@@ -70,17 +71,22 @@ const TOOLS_UPDATE_DATA: Record<
 export type GetToolsArgs = {
   projectId?: string
   chatId?: string
+  projectType?: ProjectType
 }
 
 export const getTools = async ({
   projectId,
   chatId,
+  projectType,
 }: GetToolsArgs): Promise<ChatCompletionTool[]> => {
+  const useDockerProjectTools =
+    Boolean(projectId) && projectType === ProjectType.DOCKER_CONTAINER_NEXTJS
+
   let tools = TOOLS.filter((systemTool) => {
     if (systemTool.type === 'function') {
       const functionTool = systemTool.function
       if (TOOLS_FOR_PROJECT.includes(functionTool.name)) {
-        if (!projectId) {
+        if (!useDockerProjectTools) {
           return false
         }
       }
@@ -93,7 +99,7 @@ export const getTools = async ({
     return true
   })
 
-  if (projectId) {
+  if (useDockerProjectTools) {
     tools = await loadMcpTools({ projectId, chatId, tools })
   }
 
@@ -149,30 +155,44 @@ export type CallFunctionArgs = {
   name: string
   args: any
   projectId?: string
+  projectType?: ProjectType
 }
+
+const noDockerToolsMessage =
+  'This project type does not support container or workspace tools.'
 
 export const callFunction = async ({
   name,
   args,
   projectId,
+  projectType,
 }: CallFunctionArgs) => {
+  const dockerToolsBlocked = projectType === ProjectType.DEFAULT
+
   if (name === 'get_current_weather') {
     return await getCurrentWeather(args)
   } else if (name === 'bash' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await terminal({ ...args, projectId })
   } else if (name === 'terminal' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await terminal({ ...args, projectId })
   } else if (name === 'test_runner' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await testRunner({ ...args, projectId })
   } else if (name === 'test_coverage_runner' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await testCoverageRunner({ ...args, projectId })
   } else if (name === 'lint_fixer' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await lintFixer({ ...args, projectId })
   } else if (name === 'start_restart_dev_server' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await startRestartDevServer({ ...args, projectId })
   } else if (name === 'build_project' && projectId) {
+    if (dockerToolsBlocked) return noDockerToolsMessage
     return await buildProject({ ...args, projectId })
-  } else if (projectId) {
+  } else if (projectId && !dockerToolsBlocked) {
     const aName = mapAndRollbackToolName(name)
     return callMcpFunction({
       projectId: projectId,

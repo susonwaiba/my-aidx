@@ -14,6 +14,7 @@ import {
 import { getCurrentUser } from '@/api/lib/auth'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { setupDockerContainerForProject } from '@/api/lib/docker'
+import { ProjectType } from '@/lib/project-type'
 
 // Store active generation sessions for cancellation
 const activeGenerations = new Map<string, AbortController>()
@@ -80,20 +81,30 @@ export const chatsRoute = {
       activeGenerations.set(sessionId, abortController)
 
       try {
-        // Default system prompt if none is specified in the project
-        let systemPrompt = systemPromptHelpfulAssistant
-
-        // If chat has a projectId, check if the project has a custom systemPrompt
+        let projectForChat = null as {
+          systemPrompt: string | null
+          type: ProjectType
+        } | null
         if (chat!.projectId) {
-          const project = await db.project.findUnique({
+          projectForChat = await db.project.findUnique({
             where: { id: chat!.projectId },
+            select: { systemPrompt: true, type: true },
           })
-          if (
-            project &&
-            project.systemPrompt &&
-            project.systemPrompt.trim() !== ''
+        }
+
+        let systemPrompt = systemPromptHelpfulAssistant
+        if (chat!.projectId && projectForChat) {
+          if (projectForChat.type === ProjectType.DEFAULT) {
+            systemPrompt =
+              projectForChat.systemPrompt &&
+              projectForChat.systemPrompt.trim() !== ''
+                ? projectForChat.systemPrompt
+                : systemPromptHelpfulAssistant
+          } else if (
+            projectForChat.systemPrompt &&
+            projectForChat.systemPrompt.trim() !== ''
           ) {
-            systemPrompt = project.systemPrompt
+            systemPrompt = projectForChat.systemPrompt
           } else {
             systemPrompt = systemPromptCodingAgent
           }
@@ -153,6 +164,7 @@ export const chatsRoute = {
               tools: chat!.projectId
                 ? await getTools({
                     projectId: chat!.projectId ?? undefined,
+                    projectType: projectForChat?.type,
                   })
                 : [],
               onMessage: async ({ message }) => {
@@ -221,6 +233,7 @@ export const chatsRoute = {
                     name: functionName,
                     args: args,
                     projectId: chat?.projectId ?? undefined,
+                    projectType: projectForChat?.type,
                   })
                 } catch (error) {
                   const errorMessage =
@@ -342,11 +355,13 @@ export const chatsRoute = {
           })
         }
 
+        let projectForGet = null as { type: ProjectType } | null
         if (chat?.projectId) {
-          const project = await db.project.findUnique({
+          projectForGet = await db.project.findUnique({
             where: { id: chat.projectId, userId: currentUser.id },
+            select: { type: true },
           })
-          if (!project) {
+          if (!projectForGet) {
             return new Response(
               JSON.stringify({ error: 'Project not found' }),
               {
@@ -357,7 +372,10 @@ export const chatsRoute = {
           }
         }
 
-        if (chat.projectId) {
+        if (
+          chat.projectId &&
+          projectForGet?.type === ProjectType.DOCKER_CONTAINER_NEXTJS
+        ) {
           setupDockerContainerForProject({
             userId: chat.userId,
             projectId: chat.projectId,
@@ -373,6 +391,7 @@ export const chatsRoute = {
 
         const tools = await getTools({
           projectId: chat.projectId ?? undefined,
+          projectType: projectForGet?.type,
         })
         console.log(
           'Tools for project:---------------------------------->',
