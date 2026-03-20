@@ -44,7 +44,7 @@ export interface ChatListProps {
 
 export function ChatList(props: ChatListProps) {
   const [messageEditIds, setMessageEditIds] = useState<string[]>([])
-  const { regenerateMessage, likeMessage } = useWebSocketContext()
+  const { regenerateMessage, likeMessage, forkChat } = useWebSocketContext()
   const { isLoading, chatMessages, isGenerating, chatSessionConfig } =
     useChatSessionContext()
 
@@ -380,6 +380,12 @@ export function ChatList(props: ChatListProps) {
                               variant="ghost"
                               size="icon"
                               className="rounded-full"
+                              onClick={() => {
+                                forkChat({
+                                  chatId: message.chatId,
+                                  messageId: message.id,
+                                })
+                              }}
                             >
                               <GitForkIcon className="rotate-180" />
                             </Button>

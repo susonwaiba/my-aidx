@@ -190,6 +190,9 @@ export class WebSocketManager {
       case 'regenerate_message':
         await this.handleRegenerateMessage(data.payload)
         break
+      case 'fork_chat':
+        await this.handleForkChat(data.payload)
+        break
       case 'like_message': {
         const { chatId, messageId, value } = data.payload as any
         const message = await db.message.findFirst({
@@ -735,6 +738,110 @@ export class WebSocketManager {
       this.sendMessage({
         type: 'error',
         payload: { message: 'Internal server error' },
+      })
+    }
+  }
+
+  private async handleForkChat(payload: {
+    chatId: string
+    messageId: string
+  }) {
+    if (!this.userId) {
+      this.sendMessage({
+        type: 'error',
+        payload: { message: 'Not authenticated. Please provide a valid token.' },
+      })
+      return
+    }
+
+    try {
+      const { chatId, messageId } = payload
+
+      const sourceChat = await db.chat.findUnique({
+        where: { id: chatId, userId: this.userId },
+      })
+      if (!sourceChat) {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Chat not found' },
+        })
+        return
+      }
+
+      const targetMessage = await db.message.findFirst({
+        where: { id: messageId, chatId, deletedAt: null },
+      })
+      if (!targetMessage) {
+        this.sendMessage({
+          type: 'error',
+          payload: { message: 'Message not found' },
+        })
+        return
+      }
+
+      const messagesToCopy = await db.message.findMany({
+        where: {
+          chatId,
+          deletedAt: null,
+          createdAt: { lte: targetMessage.createdAt },
+        },
+        include: { MessageTool: true },
+        orderBy: { createdAt: 'asc' },
+      })
+
+      const forkedChat = await db.chat.create({
+        data: {
+          userId: this.userId,
+          title: `Fork: ${sourceChat.title}`,
+          projectId: sourceChat.projectId,
+          parentChatId: sourceChat.id,
+          forkMessageId: messageId,
+          isGenerating: false,
+        },
+      })
+
+      for (const msg of messagesToCopy) {
+        const newMessage = await db.message.create({
+          data: {
+            userId: msg.userId,
+            projectId: msg.projectId,
+            chatId: forkedChat.id,
+            content: msg.content,
+            reasoning: msg.reasoning,
+            role: msg.role,
+            model: msg.model,
+            responseJson: msg.responseJson ?? undefined,
+            rawResponseJson: msg.rawResponseJson,
+            rawToolCallJson: msg.rawToolCallJson,
+            toolCallJson: msg.toolCallJson ?? undefined,
+            tokenUsage: msg.tokenUsage,
+            like: 0,
+          },
+        })
+
+        if (msg.MessageTool?.length) {
+          for (const tool of msg.MessageTool) {
+            await db.messageTool.create({
+              data: {
+                chatId: forkedChat.id,
+                messageId: newMessage.id,
+                toolCallId: tool.toolCallId,
+                responseJson: tool.responseJson ?? undefined,
+              },
+            })
+          }
+        }
+      }
+
+      this.sendMessage({
+        type: 'fork_chat_created',
+        payload: forkedChat,
+      })
+    } catch (error) {
+      console.error('Fork chat error:', error)
+      this.sendMessage({
+        type: 'error',
+        payload: { message: 'Failed to fork chat' },
       })
     }
   }

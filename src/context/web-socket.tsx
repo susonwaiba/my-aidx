@@ -24,6 +24,7 @@ export interface WebSocketContextValue {
     messageId: string
     value: number
   }) => void
+  forkChat: (payload: { chatId: string; messageId: string }) => void
 }
 
 export const initialWebSocketContextValue: WebSocketContextValue = {
@@ -41,6 +42,7 @@ export const initialWebSocketContextValue: WebSocketContextValue = {
     messageId: string
     value: number
   }) => {},
+  forkChat: (payload: { chatId: string; messageId: string }) => {},
 }
 
 export const WebSocketContext = createContext<WebSocketContextValue>(
@@ -124,6 +126,15 @@ export function WebSocketContextProvider({
         if (message.payload.messageId) {
           messageLikeUpdated(message.payload)
         }
+      } else if (message.type === 'fork_chat_created') {
+        setSelectedChat(message.payload)
+        prependRecentChat(message.payload)
+        navigate({
+          to: message.payload?.projectId
+            ? `/p/${message.payload.projectId}/c/${message.payload.id}`
+            : `/c/${message.payload.id}`,
+        })
+        toast.success('Chat forked successfully')
       } else if (message.type === 'error') {
         toast.error(message.payload?.message ?? 'AI generation failed')
       }
@@ -224,6 +235,16 @@ export function WebSocketContextProvider({
     })
   }
 
+  const handleForkChat = (payload: {
+    chatId: string
+    messageId: string
+  }) => {
+    sendMessage({
+      type: 'fork_chat',
+      payload,
+    })
+  }
+
   const handleLikeMessage = (payload: {
     chatId: string
     messageId: string
@@ -243,6 +264,7 @@ export function WebSocketContextProvider({
         cancelGeneration,
         regenerateMessage: handleRegenerateMessage,
         likeMessage: handleLikeMessage,
+        forkChat: handleForkChat,
       }}
     >
       {children}
