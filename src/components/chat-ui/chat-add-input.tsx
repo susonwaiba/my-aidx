@@ -30,15 +30,15 @@ export default function ChatAddInput({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-54">
         <DropdownMenuGroup>
-          <DropdownMenuItem>
+          <DropdownMenuItem className="py-2">
             <ClockPlusIcon className="size-4" />
             Reference chats
           </DropdownMenuItem>
-          <DropdownMenuItem>
+          <DropdownMenuItem className="py-2">
             <GlobeIcon className="size-4" />
             Attach webpage
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem className="py-2 cursor-pointer" asChild>
             <label htmlFor="file-upload">
               <input
                 type="file"

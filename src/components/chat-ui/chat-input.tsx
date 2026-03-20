@@ -114,8 +114,9 @@ export function ChatInput() {
               <Button
                 variant="default"
                 size="icon"
-                className="h-8 w-8 rounded-full cursor-pointer"
+                className={`size-8 rounded-full ${input === '' ? '' : 'cursor-pointer'}`}
                 onClick={handleSubmit}
+                disabled={input === ''}
               >
                 <ArrowUpIcon className="size-5" />
               </Button>

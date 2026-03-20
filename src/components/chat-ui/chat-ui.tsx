@@ -28,14 +28,27 @@ export function ChatUi() {
   return (
     <div className="relative flex h-[100svh] flex-1 flex-col overflow-hidden">
       <ChatContainerRoot className="h-full overflow-y-auto">
-        <ChatContainerContent className="pb-42 md:pb-52">
+        <ChatContainerContent className="min-h-full">
           <ChatHeader />
+          <div
+            id="app-main-chat-input-wrapper"
+            className="sticky top-[100svh] w-full z-50 h-0"
+          >
+            <div className="w-full md:w-4xl mx-auto">
+              <div className="absolute bottom-0 w-full md:w-4xl">
+                <ScrollButton className="shadow-sm" size="icon-xs" />
+                <div className="bg-background pb-4 px-2 md:px-10">
+                  <ChatInput />
+                </div>
+              </div>
+            </div>
+          </div>
           {isLoading ? (
             <div className="h-[100svh] w-full flex items-center justify-center">
               <Spinner />
             </div>
           ) : !selectedChat ? (
-            <div className="text-muted-foreground w-full md:w-3xl mx-auto px-10 pt-12">
+            <div className="text-muted-foreground w-full md:w-3xl mx-auto px-10 py-12">
               <div>
                 <div className="text-6xl font-black mb-3">AI-DX</div>
                 <div className="leading-relaxed mb-6">
@@ -78,17 +91,9 @@ export function ChatUi() {
               </div>
             </>
           )}
+          <div className="pb-52"></div>
           <ChatContainerScrollAnchor />
         </ChatContainerContent>
-        <div
-          id="app-main-chat-input-wrapper"
-          className="absolute w-full md:w-4xl md:left-[50%] md:-translate-x-[50%] mx-auto bottom-0 overscroll-none"
-        >
-          <ScrollButton className="shadow-sm" size="icon-xs" />
-          <div className="bg-background pb-4 px-2 md:px-10">
-            <ChatInput />
-          </div>
-        </div>
       </ChatContainerRoot>
     </div>
   )

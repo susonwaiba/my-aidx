@@ -35,6 +35,8 @@ import {
 import { ChatUsageContent } from '@/components/chat-ui/chat-usage-content'
 import { useWebSocketContext } from '@/context/web-socket'
 import { ChatSimpleInput } from '@/components/chat-ui/chat-simple-input'
+import { copyToClipboard } from '@/lib/browser-helper'
+import { toast } from 'sonner'
 
 export interface ChatListProps {
   loaderComponent?: React.ReactNode | React.ReactNode
@@ -45,12 +47,14 @@ export function ChatList(props: ChatListProps) {
   const { regenerateMessage, likeMessage } = useWebSocketContext()
   const { isLoading, chatMessages, isGenerating, chatSessionConfig } =
     useChatSessionContext()
-  const [copied, setCopied] = useState(false)
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handleCopy = async (text: string) => {
+    try {
+      const isCopied = await copyToClipboard(text)
+      if (isCopied) {
+        toast.success('Text copied to clipboard')
+      }
+    } catch (err: any) {}
   }
 
   return (
@@ -66,7 +70,7 @@ export function ChatList(props: ChatListProps) {
             {messageEditIds.includes(message.id) ? (
               <div className="w-full">
                 {message.role === 'assistant' ? (
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex items-center gap-2 mb-2">
                     <div>
                       <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
                     </div>
@@ -168,9 +172,11 @@ export function ChatList(props: ChatListProps) {
                 )
               })()
             ) : (
-              <div className="max-w-full">
+              <div
+                className={message.role === 'user' ? 'max-w-full' : 'w-full'}
+              >
                 {message.role === 'assistant' ? (
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2">
                     <div>
                       <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
                     </div>
@@ -195,7 +201,7 @@ export function ChatList(props: ChatListProps) {
                   ?.reasoning_content ? (
                   <Reasoning
                     isStreaming={isLastMessage && isGenerating}
-                    className="md:px-10 mb-4"
+                    className="md:px-10 pt-2 md:pt-0"
                   >
                     <ReasoningTrigger className="text-sm">
                       Show reasoning
@@ -210,16 +216,14 @@ export function ChatList(props: ChatListProps) {
                   className={`flex flex-col ${message.role === 'user' ? 'items-end' : ''} md:px-10`}
                 >
                   <div
-                    className={`min-h-4 ${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg mb-4' : ''}`}
+                    className={`prose prose-sm md:prose-base dark:prose-invert max-w-full ${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg' : ''}`}
                   >
                     {message.role === 'assistant' ? (
-                      <Markdown className="prose prose-sm md:prose-base dark:prose-invert max-w-full">
+                      <Markdown>
                         {(message?.responseJson as any)?.content ?? ''}
                       </Markdown>
                     ) : (
-                      <div className="prose prose-sm md:prose-base dark:prose-invert max-w-full">
-                        {message.content}
-                      </div>
+                      message.content
                     )}
                   </div>
                   {(message?.responseJson as any)?.tool_calls?.map(
@@ -252,7 +256,7 @@ export function ChatList(props: ChatListProps) {
                   {(message.role === 'assistant' || message.role === 'tool') &&
                   isLastMessage &&
                   isGenerating ? (
-                    <div className="py-4 flex items-center gap-4">
+                    <div className="flex items-center gap-4 py-2">
                       <Loader variant="pulse-dot" />
                       <Loader variant="loading-dots" text="Generating" />
                     </div>
@@ -260,8 +264,9 @@ export function ChatList(props: ChatListProps) {
                   {(isLastMessage && !isGenerating) || !isLastMessage ? (
                     <MessageActions
                       className={cn(
-                        '-ml-2.5 py-4 flex gap-0 md:opacity-0 transition-opacity duration-150 group-hover:opacity-100',
-                        isLastMessage && 'opacity-100 md:opacity-100'
+                        '-ml-2.5 flex gap-0 md:opacity-0 transition-opacity duration-150 group-hover:opacity-100',
+                        isLastMessage && 'opacity-100 md:opacity-100',
+                        message.role === 'user' && 'py-2'
                       )}
                     >
                       <MessageAction tooltip="Edit" delayDuration={100}>

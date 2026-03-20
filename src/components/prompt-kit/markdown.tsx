@@ -1,4 +1,4 @@
-import { cn, cn } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { marked } from 'marked'
 import { memo, useId, useMemo, useState } from 'react'
 import ReactMarkdown, { Components } from 'react-markdown'
@@ -11,6 +11,7 @@ import {
 } from '@/components/prompt-kit/code-block'
 import { Button } from '@/components/ui/button'
 import { CheckIcon, CopyIcon } from 'lucide-react'
+import { copyToClipboard } from '@/lib/browser-helper'
 
 export type MarkdownProps = {
   children: string
@@ -34,10 +35,14 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   code: function CodeComponent({ className, children, ...props }) {
     const [copied, setCopied] = useState(false)
 
-    const handleCopy = (text: string) => {
-      navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+    const handleCopy = async (text: string) => {
+      try {
+        const isCopied = await copyToClipboard(text)
+        if (isCopied) {
+          setCopied(true)
+          setTimeout(() => setCopied(false), 2000)
+        }
+      } catch (err: any) {}
     }
 
     const isInline =
