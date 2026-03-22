@@ -102,7 +102,7 @@ export function ProjectsForm({
                 disabled={isPending}
               >
                 <FormControl>
-                  <SelectTrigger className="w-full max-w-md">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
                 </FormControl>

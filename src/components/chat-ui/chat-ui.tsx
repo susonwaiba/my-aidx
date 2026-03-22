@@ -37,7 +37,7 @@ export function ChatUi() {
             <div className="w-full md:w-4xl mx-auto">
               <div className="absolute bottom-0 w-full md:w-4xl">
                 <div className="flex justify-center pb-4">
-                  <ScrollButton className="shadow-sm" size="xs" />
+                  <ScrollButton className="shadow-sm h-8 w-8" size="xs" />
                 </div>
                 <div className="bg-background pb-4 px-2 md:px-10">
                   <ChatInput />

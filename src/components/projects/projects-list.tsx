@@ -25,6 +25,7 @@ import { ProjectType } from '@/lib/project-type'
 import { formatDateTime } from '@/lib/formatters'
 import { Link } from '@tanstack/react-router'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
+import { ScrollArea } from '@/components/ui/scroll-area'
 
 interface Project {
   id: string
@@ -158,7 +159,7 @@ export function ProjectsList({
                   <Edit className="w-4 h-4" />
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="destructive"
                   size="sm"
                   onClick={() => setDeletingProject(project)}
                 >
@@ -186,15 +187,19 @@ export function ProjectsList({
 
       {/* Create Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl p-0 gap-0">
+          <DialogHeader className="px-6 py-4">
             <DialogTitle>Create New Project</DialogTitle>
           </DialogHeader>
-          <ProjectsForm
-            onSubmit={handleCreate}
-            isPending={isPending}
-            onCancel={() => setShowCreateDialog(false)}
-          />
+          <ScrollArea className="max-h-[80vh]">
+            <div className="px-6 pb-6">
+              <ProjectsForm
+                onSubmit={handleCreate}
+                isPending={isPending}
+                onCancel={() => setShowCreateDialog(false)}
+              />
+            </div>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 
@@ -203,25 +208,27 @@ export function ProjectsList({
         open={!!editingProject}
         onOpenChange={() => setEditingProject(null)}
       >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl p-0 gap-0">
+          <DialogHeader className="px-6 py-4">
             <DialogTitle>Edit Project</DialogTitle>
           </DialogHeader>
-          {editingProject && (
-            <ProjectsForm
-              onSubmit={handleEdit}
-              isPending={isPending}
-              formData={{
-                name: editingProject.name,
-                description: editingProject.description || '',
-                systemPrompt: editingProject.systemPrompt || '',
-                type:
-                  editingProject.type ??
-                  ProjectType.DEFAULT,
-              }}
-              onCancel={() => setEditingProject(null)}
-            />
-          )}
+          <ScrollArea className="max-h-[80vh]">
+            <div className="px-6 pb-6">
+              {editingProject && (
+                <ProjectsForm
+                  onSubmit={handleEdit}
+                  isPending={isPending}
+                  formData={{
+                    name: editingProject.name,
+                    description: editingProject.description || '',
+                    systemPrompt: editingProject.systemPrompt || '',
+                    type: editingProject.type ?? ProjectType.DEFAULT,
+                  }}
+                  onCancel={() => setEditingProject(null)}
+                />
+              )}
+            </div>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 
