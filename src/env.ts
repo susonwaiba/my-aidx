@@ -8,7 +8,7 @@ export const env = createEnv({
    */
   server: {
     NODE_ENV: z.enum(['development', 'production']).default('development'),
-    PORT: z.string().default("3000"),
+    PORT: z.string().default('3000'),
     DATABASE_URL: z.string().min(1),
     APP_KEY: z.string().min(1),
     APP_SECRET: z.string().min(1),
@@ -22,6 +22,7 @@ export const env = createEnv({
     AZURE_OPENAI_API_DEPLOYMENT_NAME: z.string().optional(),
     AZURE_OPENAI_API_VERSION: z.string().optional(),
     ANTHROPIC_API_KEY: z.string().optional(),
+    NVIDIA_API_KEY: z.string().optional(),
   },
   /*
    * Environment variables available on the client (and server).
@@ -57,6 +58,7 @@ export const env = createEnv({
       process.env.AZURE_OPENAI_API_DEPLOYMENT_NAME,
     AZURE_OPENAI_API_VERSION: process.env.AZURE_OPENAI_API_VERSION,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+    NVIDIA_API_KEY: process.env.NVIDIA_API_KEY,
     // NEXT
     NEXT_PUBLIC_APP_KEY: process.env.NEXT_PUBLIC_APP_KEY,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,

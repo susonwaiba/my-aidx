@@ -12,7 +12,7 @@ export interface GetOpenAIModelProps {
 
 export function getOpenAIModel(props: GetOpenAIModelProps = {}) {
   const model = new ChatOpenAI({
-    model: props?.model ?? LLM_DEFAULT_MODEL,
+    model: props?.model ? LLM_CONFIGS[props.model].code : LLM_DEFAULT_MODEL,
     verbose: props?.verbose,
   })
   return model

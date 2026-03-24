@@ -36,11 +36,11 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
           className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
           onClick={() => setIsOpen((prev: boolean) => !prev)}
         >
-          {
-            LLM_CONFIGS[
-              chatSessionConfig.selectedModel || Object.keys(LLM_CONFIGS)[0]
-            ]?.name
-          }
+          {chatSessionConfig.selectedModel
+            ? LLM_CONFIGS[chatSessionConfig.selectedModel]?.name
+            : Object.keys(LLM_CONFIGS)[0]
+              ? (Object.keys(LLM_CONFIGS)[0] as any)?.name
+              : 'Unknown'}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-84 p-0 mr-2">

@@ -187,26 +187,28 @@ export default function ChatSessionConfig({
           </div>
         </PopoverContent>
       </Popover>
-      {chatSessionConfig.selectedModel ? (
+      {chatSessionConfig?.selectedModel ? (
         <>
-          {LLM_CONFIGS[chatSessionConfig.selectedModel].features?.thinking ? (
+          {LLM_CONFIGS[chatSessionConfig.selectedModel]?.features?.thinking ? (
             <Badge
-              variant={chatSessionConfig.think ? 'secondary' : 'outline'}
-              className={`py-1.5 pl-3 pr-4 flex items-center gap-1 ${chatSessionConfig.think ? 'text-foreground/70' : 'text-foreground/50'} hover:text-foreground cursor-pointer border-border `}
+              variant={chatSessionConfig?.think ? 'secondary' : 'outline'}
+              className={`py-1.5 pl-3 pr-4 flex items-center gap-1 ${chatSessionConfig?.think ? 'text-foreground/70' : 'text-foreground/50'} hover:text-foreground cursor-pointer border-border `}
               onClick={() => {
                 setChatSessionConfig({
                   ...chatSessionConfig,
-                  think: !chatSessionConfig.think,
+                  think: !chatSessionConfig?.think,
                 })
               }}
               title={
-                chatSessionConfig.think ? 'Disable Thinking' : 'Enable Thinking'
+                chatSessionConfig?.think
+                  ? 'Disable Thinking'
+                  : 'Enable Thinking'
               }
             >
               <BrainIcon className="size-4" />
               <span>Thinking</span>
             </Badge>
-          ) : LLM_CONFIGS[chatSessionConfig.selectedModel].features
+          ) : LLM_CONFIGS[chatSessionConfig?.selectedModel]?.features
               ?.thinkingEffortOptions ? (
             <DropdownMenu>
               <DropdownMenuTrigger className="outline-0 cursor-pointer">
@@ -218,9 +220,9 @@ export default function ChatSessionConfig({
                   <span>
                     {(() => {
                       const item = LLM_CONFIGS[
-                        chatSessionConfig.selectedModel
+                        chatSessionConfig?.selectedModel
                       ].features?.thinkingEffortOptions?.find(
-                        (val) => val.key === chatSessionConfig.thinkingEffort
+                        (val) => val.key === chatSessionConfig?.thinkingEffort
                       )
                       return item?.label
                     })()}
@@ -229,12 +231,12 @@ export default function ChatSessionConfig({
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-40" align="start">
                 {LLM_CONFIGS[
-                  chatSessionConfig.selectedModel
+                  chatSessionConfig?.selectedModel
                 ].features?.thinkingEffortOptions?.map((val, index) => (
                   <DropdownMenuItem
                     key={index}
                     className={
-                      val.key === chatSessionConfig.thinkingEffort
+                      val.key === chatSessionConfig?.thinkingEffort
                         ? `bg-primary/20`
                         : ``
                     }
@@ -246,7 +248,7 @@ export default function ChatSessionConfig({
                     }}
                   >
                     <div className="size-3">
-                      {val.key === chatSessionConfig.thinkingEffort ? (
+                      {val.key === chatSessionConfig?.thinkingEffort ? (
                         <CheckIcon className="size-3" />
                       ) : null}
                     </div>

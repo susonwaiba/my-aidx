@@ -13,7 +13,7 @@ export interface GetAnthropicModelProps {
 
 export function getAnthropicModel(props: GetAnthropicModelProps = {}) {
   const model = new ChatAnthropic({
-    model: props?.model ?? LLM_DEFAULT_MODEL,
+    model: props?.model ? LLM_CONFIGS[props.model].code : LLM_DEFAULT_MODEL,
     verbose: props?.verbose,
     maxTokens: 32000,
     clientOptions:

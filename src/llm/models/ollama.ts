@@ -12,7 +12,7 @@ export interface GetOllamaModelProps {
 
 export function getOllamaModel(props: GetOllamaModelProps = {}) {
   const model = new ChatOllama({
-    model: props?.model ?? LLM_DEFAULT_MODEL,
+    model: props?.model ? LLM_CONFIGS[props.model].code : LLM_DEFAULT_MODEL,
     verbose: props?.verbose,
     temperature: props.temperature,
     maxRetries: 2,
