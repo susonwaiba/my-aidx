@@ -27,6 +27,7 @@ enum UserRole {
 enum ProjectType {
   DEFAULT
   DOCKER_CONTAINER_NEXTJS
+  LOCAL
 }
 
 model User {
@@ -55,6 +56,7 @@ model Project {
   userId          String
   type            ProjectType       @default(DEFAULT)
   name            String
+  projectPath     String?
   description     String?
   systemPrompt    String?
   createdAt       DateTime          @default(now())

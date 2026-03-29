@@ -5,6 +5,7 @@
 export const ProjectType = {
   DEFAULT: 'DEFAULT',
   DOCKER_CONTAINER_NEXTJS: 'DOCKER_CONTAINER_NEXTJS',
+  LOCAL: 'LOCAL',
 } as const
 
 export type ProjectType = (typeof ProjectType)[keyof typeof ProjectType]

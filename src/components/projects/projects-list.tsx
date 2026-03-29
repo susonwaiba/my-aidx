@@ -31,6 +31,7 @@ interface Project {
   id: string
   name: string
   type?: ProjectType
+  projectPath?: string
   description?: string
   systemPrompt?: string
   createdAt: string
@@ -223,6 +224,7 @@ export function ProjectsList({
                     description: editingProject.description || '',
                     systemPrompt: editingProject.systemPrompt || '',
                     type: editingProject.type ?? ProjectType.DEFAULT,
+                    projectPath: editingProject.projectPath,
                   }}
                   onCancel={() => setEditingProject(null)}
                 />

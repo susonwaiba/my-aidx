@@ -36,7 +36,7 @@ export function ProjectEditPage() {
           <h2 className="text-2xl font-bold">{selectedProject?.name}</h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+        <div className="mb-6">
           {selectedProject?.id && (
             <Card>
               <CardHeader>
@@ -50,8 +50,8 @@ export function ProjectEditPage() {
                     name: selectedProject?.name ?? '',
                     description: selectedProject?.description ?? '',
                     systemPrompt: selectedProject?.systemPrompt ?? '',
-                    type:
-                      selectedProject?.type ?? ProjectType.DEFAULT,
+                    type: selectedProject?.type ?? ProjectType.DEFAULT,
+                    projectPath: selectedProject?.projectPath ?? undefined,
                   }}
                 />
               </CardContent>

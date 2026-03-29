@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/select'
 import { ProjectFormSchema, projectFormSchema } from '@/lib/zod/project-schema'
 import { ProjectType } from '@/lib/project-type'
-import { useEffect } from 'react'
 
 interface ProjectsFormProps {
   onSubmit: (data: ProjectFormSchema) => void
@@ -45,29 +44,15 @@ export function ProjectsForm({
         }
       : {
           name: '',
+          projectPath: '',
           description: '',
           systemPrompt: '',
           type: ProjectType.DEFAULT,
         },
   })
 
-  // Reset form when formData changes (for edit mode)
-  useEffect(() => {
-    if (formData) {
-      form.reset({
-        ...formData,
-        type: formData.type ?? ProjectType.DEFAULT,
-      })
-    } else {
-      // Reset to empty values for create mode
-      form.reset({
-        name: '',
-        description: '',
-        systemPrompt: '',
-        type: ProjectType.DEFAULT,
-      })
-    }
-  }, [formData, form])
+  // Watch the type field to use in conditional rendering
+  const currentType = form.watch('type') as ProjectType
 
   return (
     <Form {...form}>
@@ -113,16 +98,44 @@ export function ProjectsForm({
                   <SelectItem value={ProjectType.DOCKER_CONTAINER_NEXTJS}>
                     Docker — Next.js container
                   </SelectItem>
+                  <SelectItem value={ProjectType.LOCAL}>
+                    Local — System directory path
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <FormDescription>
                 Default projects use your system prompt only. Docker projects
-                enable the dev container, terminal, and workspace tools.
+                enable the dev container, terminal, and workspace tools. Local
+                projects use an absolute path to a system directory.
               </FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
+
+        {currentType === ProjectType.LOCAL && (
+          <FormField
+            control={form.control}
+            name="projectPath"
+            defaultValue={formData?.projectPath ?? ''}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Project path</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="/path/to/project"
+                    {...field}
+                    disabled={isPending}
+                  />
+                </FormControl>
+                <FormDescription>
+                  The absolute path to your project directory on the system.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
 
         <FormField
           control={form.control}
@@ -164,7 +177,11 @@ export function ProjectsForm({
 
         <div className="flex gap-4">
           <Button type="submit" disabled={isPending}>
-            {isPending ? 'Saving...' : formData ? 'Update Project' : 'Create Project'}
+            {isPending
+              ? 'Saving...'
+              : formData
+                ? 'Update Project'
+                : 'Create Project'}
           </Button>
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel}>
@@ -175,4 +192,4 @@ export function ProjectsForm({
       </form>
     </Form>
   )
-} 
+}
