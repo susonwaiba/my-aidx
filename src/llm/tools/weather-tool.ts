@@ -1,7 +1,7 @@
 import { tool, ToolRuntime } from 'langchain'
 import z from 'zod'
 
-export const getWeatherTool = tool(
+export const weatherTool = tool(
   async (input, config: ToolRuntime) => {
     // Stream any arbitrary data
     config.writer?.(`Looking up data for location: ${input.location}`)

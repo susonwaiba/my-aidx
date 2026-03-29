@@ -439,11 +439,17 @@ export class WebSocketManager {
 
       let systemPrompt = systemPromptHelpfulAssistant
 
+      let projectInfo: { type: string; projectPath: string | null } | undefined
+
       if (chat.projectId) {
         const project = await db.project.findUnique({
           where: { id: chat.projectId },
-          select: { systemPrompt: true, type: true },
+          select: { systemPrompt: true, type: true, projectPath: true },
         })
+
+        if (project) {
+          projectInfo = { type: project.type, projectPath: project.projectPath }
+        }
         if (project?.type === ProjectType.DEFAULT) {
           systemPrompt =
             project.systemPrompt && project.systemPrompt.trim() !== ''
@@ -514,9 +520,9 @@ export class WebSocketManager {
       await createCompletion({
         model: model,
         think: config?.think,
-        // verbose: true,
         systemPrompt: systemPrompt,
         messages: formattedMessages,
+        project: projectInfo,
         onMessage: async (val) => {
           if (
             val.id &&
@@ -761,7 +767,9 @@ export class WebSocketManager {
     if (!this.userId) {
       this.sendMessage({
         type: 'error',
-        payload: { message: 'Not authenticated. Please provide a valid token.' },
+        payload: {
+          message: 'Not authenticated. Please provide a valid token.',
+        },
       })
       return
     }
@@ -807,14 +815,13 @@ export class WebSocketManager {
     }
   }
 
-  private async handleForkChat(payload: {
-    chatId: string
-    messageId: string
-  }) {
+  private async handleForkChat(payload: { chatId: string; messageId: string }) {
     if (!this.userId) {
       this.sendMessage({
         type: 'error',
-        payload: { message: 'Not authenticated. Please provide a valid token.' },
+        payload: {
+          message: 'Not authenticated. Please provide a valid token.',
+        },
       })
       return
     }

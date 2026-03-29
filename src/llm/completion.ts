@@ -1,16 +1,27 @@
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { toolErrorsMiddleware } from '@/llm/middlewares/tool-errors'
 import { resolveModel } from '@/llm/models'
-import { getWeatherTool } from '@/llm/tools/weather-tool'
+import { weatherTool } from '@/llm/tools/weather-tool'
 import { AIMessageChunk, ToolMessage } from '@langchain/core/messages'
 import { BuiltInState, createAgent, UserInput } from 'langchain'
 import { getWebBrowserTool } from '@/llm/tools/web-browser-tool'
+import { getReadFileTool } from '@/llm/tools/file-read-tool'
+import { getWriteFileTool } from '@/llm/tools/file-write-tool'
+import { getExecuteTerminalCommand } from '@/llm/tools/terminal'
+import { ProjectType } from '@/lib/project-type'
+import { calculatorTool } from '@/llm/tools/calculator-tool'
+
+export interface ProjectInfo {
+  type: string
+  projectPath: string | null
+}
 
 export interface CreateCompletionProps extends UserInput {
   model?: string
   verbose?: boolean
   systemPrompt?: string
   think?: boolean
+  project?: ProjectInfo
   onMessage?: (val: AIMessageChunk) => Promise<void>
   onFinalMessage?: (state: BuiltInState['messages'][0]) => Promise<void>
   onToolMessage?: (state: BuiltInState['messages'][0]) => Promise<void>
@@ -25,18 +36,39 @@ export const createCompletion = async (props: CreateCompletionProps) => {
     think: props.think,
   })
 
+  const isLocalProject =
+    props.project?.type === ProjectType.LOCAL && props.project?.projectPath
+
+  const localTools =
+    isLocalProject && props.project?.projectPath
+      ? [
+          getReadFileTool({
+            projectPath: props.project.projectPath,
+          }),
+          getWriteFileTool({
+            projectPath: props.project?.projectPath,
+          }),
+          getExecuteTerminalCommand({
+            projectPath: props.project?.projectPath,
+          }),
+        ]
+      : []
+
   const tools =
     props.model && LLM_CONFIGS[props.model]?.features?.tools
       ? [
-          getWeatherTool,
-          // new WebBrowser({ model, embeddings: getEmbeddings() }),
+          calculatorTool,
+          weatherTool,
           getWebBrowserTool({
             model: props.model,
             verbose: props.verbose,
             abortSignal: props.abortSignal,
           }),
+          ...localTools,
         ]
-      : undefined
+      : localTools.length > 0
+        ? localTools
+        : undefined
 
   const agent = createAgent({
     model,
@@ -50,7 +82,12 @@ export const createCompletion = async (props: CreateCompletionProps) => {
     {
       messages: props?.messages,
     },
-    { streamMode: ['updates', 'messages', 'custom'] }
+    {
+      streamMode: ['updates', 'messages', 'custom'],
+      ...(isLocalProject && {
+        state: { projectPath: props.project?.projectPath },
+      }),
+    }
   )
 
   for await (const chunk of stream) {
