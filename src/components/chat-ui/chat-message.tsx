@@ -1,0 +1,163 @@
+import { Message, MessageAvatar } from '@/components/ui/message'
+import { Markdown } from '@/components/prompt-kit/markdown'
+import { Tool } from '@/components/prompt-kit/tool'
+import { Loader } from '@/components/ui/loader'
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from '@/components/ui/reasoning'
+import { LLM_CONFIGS } from '@/lib/llmConfig'
+import { formatDateTime } from '@/lib/formatters'
+import { MessageActionsBar } from './message-actions'
+import { MessageEditForm } from './message-edit-form'
+
+interface ChatMessageProps {
+  message: {
+    id: string
+    chatId: string
+    role: string
+    content: string
+    model?: string
+    like: number
+    createdAt: Date
+    responseJson?: any
+    MessageTool?: Array<{
+      toolCallId: string
+      responseJson?: any
+    }>
+  }
+  isLastMessage: boolean
+  isGenerating: boolean
+  isEditing: boolean
+  onEdit: () => void
+  onCancelEdit: () => void
+}
+
+export function ChatMessage({
+  message,
+  isLastMessage,
+  isGenerating,
+  isEditing,
+  onEdit,
+  onCancelEdit,
+}: ChatMessageProps) {
+  if (isEditing) {
+    return (
+      <Message
+        key={`msg-${message.id}`}
+        className={`mb-4 group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+      >
+        <MessageEditForm message={message} onCancel={onCancelEdit} />
+      </Message>
+    )
+  }
+
+  return (
+    <Message
+      key={`msg-${message.id}`}
+      className={`mb-4 group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+    >
+      <div className={message.role === 'user' ? 'max-w-full' : 'w-full'}>
+        {message.role === 'assistant' ? (
+          <div className="flex items-center gap-2">
+            <div>
+              <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
+            </div>
+            <div className="text-md font-semibold">
+              {message.model && LLM_CONFIGS[message.model]
+                ? LLM_CONFIGS[message.model].name
+                : message.model}
+            </div>
+            <div className="text-xs text-muted-foreground md:hidden group-hover:inline text-right pt-1">
+              {formatDateTime(message.createdAt)}
+            </div>
+          </div>
+        ) : (
+          <div className="min-h-6 text-right md:px-10">
+            <div className="text-xs text-muted-foreground md:hidden group-hover:inline">
+              {formatDateTime(message.createdAt)}
+            </div>
+          </div>
+        )}
+        {message.role === 'assistant' &&
+        (message.responseJson as any)?.additional_kwargs?.reasoning_content ? (
+          <Reasoning
+            isStreaming={isLastMessage && isGenerating}
+            className="md:px-10 pt-2 md:pt-0"
+          >
+            <ReasoningTrigger className="text-sm">
+              <span className="text-muted-foreground">Show reasoning</span>
+            </ReasoningTrigger>
+            <ReasoningContent className="border-l-2 border-l-slate-200 px-2 dark:border-l-slate-700 whitespace-pre-line">
+              {(message.responseJson as any)?.additional_kwargs
+                ?.reasoning_content ?? ''}
+            </ReasoningContent>
+          </Reasoning>
+        ) : null}
+        <div
+          className={`flex flex-col ${message.role === 'user' ? 'items-end' : ''} md:px-10`}
+        >
+          <div
+            className={`prose prose-sm md:prose-base dark:prose-invert max-w-full ${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg' : ''}`}
+          >
+            {message.role === 'assistant' ? (
+              <Markdown>
+                {(message?.responseJson as any)?.content ?? ''}
+              </Markdown>
+            ) : (
+              message.content
+            )}
+          </div>
+          {(message?.responseJson as any)?.tool_calls?.map(
+            (item: any, tIndex: number) => {
+              const messageTool = message?.MessageTool?.find(
+                (val) => val.toolCallId === item.id
+              )
+              return (
+                <Tool
+                  key={tIndex}
+                  defaultOpen={isLastMessage}
+                  className="w-full max-w-md mb-4"
+                  toolPart={{
+                    type: item?.name ?? '',
+                    state: (messageTool?.responseJson as any)?.content
+                      ? (messageTool?.responseJson as any)?.status === 'success'
+                        ? 'output-available'
+                        : 'output-error'
+                      : 'input-streaming',
+                    input: item?.args ?? {},
+                    toolCallId: item.id,
+                    output: (messageTool?.responseJson as any)?.content,
+                  }}
+                />
+              )
+            }
+          )}
+
+          {(message.role === 'assistant' || message.role === 'tool') &&
+          isLastMessage &&
+          isGenerating ? (
+            <div className="flex items-center gap-4 py-2">
+              <Loader variant="pulse-dot" />
+              <Loader variant="loading-dots" text="Generating" />
+            </div>
+          ) : null}
+          <MessageActionsBar
+            messageId={message.id}
+            chatId={message.chatId}
+            content={message.content}
+            role={message.role}
+            like={message.like}
+            isLastMessage={isLastMessage}
+            isGenerating={isGenerating}
+            usage_metadata={(message.responseJson as any)?.usage_metadata}
+            response_metadata={(message.responseJson as any)?.response_metadata}
+            content_length={(message.responseJson as any)?.content?.length}
+            onEdit={onEdit}
+          />
+        </div>
+      </div>
+    </Message>
+  )
+}
