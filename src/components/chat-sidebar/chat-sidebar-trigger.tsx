@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { Link } from '@tanstack/react-router'
-import { PenBoxIcon, SearchIcon } from 'lucide-react'
+import { MessageCirclePlusIcon, SearchIcon } from 'lucide-react'
 
 export function ChatSidebarTrigger() {
   const { selectedProject } = useChatSidebarContext()
@@ -40,7 +40,7 @@ export function ChatSidebarTrigger() {
         asChild
       >
         <Link to={selectedProject ? `/p/${selectedProject.id}` : `/`}>
-          <PenBoxIcon className="w-4 h-4" />
+          <MessageCirclePlusIcon className="w-4 h-4" />
         </Link>
       </Button>
     </>

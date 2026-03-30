@@ -1,0 +1,152 @@
+import { Link, useLocation } from '@tanstack/react-router'
+import {
+  ArchiveIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  PencilIcon,
+  TrashIcon,
+} from 'lucide-react'
+import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
+import {
+  DropdownMenu,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@/components/ui/sidebar'
+import { formatShortestDate } from '@/lib/formatters'
+import { Spinner } from '@/components/ui/spinner'
+
+interface ChatSidebarItemProps {
+  chat: {
+    id: string
+    title: string
+    updatedAt: Date
+    isGenerating: boolean | null
+    [key: string]: unknown
+  }
+  selectedProject: { id: string } | null | undefined
+  onSelect: (chat: unknown) => void
+  setIsGenerating: (value: boolean) => void
+}
+
+export function ChatSidebarItem({
+  chat,
+  selectedProject,
+  onSelect,
+  setIsGenerating,
+}: ChatSidebarItemProps) {
+  const location = useLocation()
+
+  const isActive =
+    location.pathname === `/c/${chat.id}` ||
+    (selectedProject &&
+      location.pathname === `/p/${selectedProject.id}/c/${chat.id}`)
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild>
+        <div
+          className={`group/sidebar-chat-item gap-0 !p-0 ${isActive ? 'bg-accent' : ''}`}
+        >
+          <Link
+            className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2"
+            to={
+              selectedProject
+                ? `/p/${selectedProject.id}/c/${chat.id}`
+                : `/c/${chat.id}`
+            }
+            onClick={() => {
+              onSelect(chat)
+              setIsGenerating(!!chat.isGenerating)
+            }}
+          >
+            {chat.title}
+          </Link>
+          <div className="pr-2">
+            {chat.isGenerating ? (
+              <Spinner />
+            ) : (
+              <>
+                <div>
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="border-none bg-transparent dark:bg-transparent cursor-pointer size-6 flex items-center outline-0"
+                        title="More"
+                      >
+                        {isActive ? (
+                          <>
+                            <div className="px-1">
+                              <EllipsisIcon className="size-4" />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="flex items-center justify-center size-6 group-hover/sidebar-chat-item:hidden group-focus/sidebar-chat-item:hidden group-active/sidebar-chat-item:hidden">
+                              <span className="text-xs text-foreground/50">
+                                {formatShortestDate(chat.updatedAt)}
+                              </span>
+                            </div>
+                            <div className="hidden group-hover/sidebar-chat-item:block group-focus/sidebar-chat-item:block group-active/sidebar-chat-item:block px-1">
+                              <EllipsisIcon className="size-4" />
+                            </div>
+                          </>
+                        )}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuPrimitive.Content
+                      className="w-40 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+                      align="start"
+                      sideOffset={4}
+                      data-slot="dropdown-menu-content"
+                    >
+                      <DropdownMenuGroup>
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <DownloadIcon />
+                            Download
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuPortal>
+                            <DropdownMenuSubContent>
+                              <DropdownMenuItem>
+                                Export chat (.json)
+                              </DropdownMenuItem>
+                              <DropdownMenuItem>
+                                Export text (.txt)
+                              </DropdownMenuItem>
+                            </DropdownMenuSubContent>
+                          </DropdownMenuPortal>
+                        </DropdownMenuSub>
+                        <DropdownMenuItem>
+                          <PencilIcon />
+                          <span>Edit</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <ArchiveIcon />
+                          <span>Archive</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive">
+                          <TrashIcon />
+                          <span>Delete</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
+                    </DropdownMenuPrimitive.Content>
+                  </DropdownMenu>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
