@@ -29,7 +29,6 @@ import {
 import { Link, useLocation } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
-import { Spinner } from '@/components/ui/spinner'
 import {
   DropdownMenu,
   DropdownMenuGroup,
@@ -43,6 +42,7 @@ import {
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { formatShortestDate } from '@/lib/formatters'
 import { useChatSessionContext } from '@/context/chat-session'
+import { Spinner } from '@/components/ui/spinner'
 
 export function ChatSidebar() {
   const { isLoading, recentChats, selectedProject, setSelectedChat } =
@@ -183,13 +183,7 @@ export function ChatSidebar() {
           <SidebarGroupLabel>Recent chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {isLoading ? (
-                <SidebarMenuItem>
-                  <div className="flex items-center justify-center">
-                    <Spinner />
-                  </div>
-                </SidebarMenuItem>
-              ) : recentChats?.rowCount === 0 ? (
+              {isLoading ? null : recentChats?.rowCount === 0 ? (
                 <SidebarMenuItem>
                   <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
                     <span>No chats yet</span>

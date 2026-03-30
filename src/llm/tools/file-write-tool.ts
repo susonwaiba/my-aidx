@@ -9,9 +9,9 @@ export const getWriteFileTool = ({ projectPath }: { projectPath: string }) => {
       try {
         const fullPath = `${projectPath}/${input.relativePath}`
 
-        const dirPath = new URL(fullPath).pathname.slice(
+        const dirPath = fullPath.slice(
           0,
-          -new URL(input.relativePath).pathname.length
+          fullPath.length - input.relativePath.length
         )
         try {
           const dirExists = await Bun.file(dirPath).exists()

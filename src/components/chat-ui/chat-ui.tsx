@@ -10,7 +10,6 @@ import { ChatHeader } from '@/components/chat-layout/chat-header'
 import { formatChatDate } from '@/lib/formatters'
 import { ScrollButton } from '@/components/ui/scroll-button'
 import { setReactInputValue } from '@/lib/vanilla-js-helper'
-import { Spinner } from '@/components/ui/spinner'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 
 export function ChatUi() {
@@ -45,11 +44,7 @@ export function ChatUi() {
               </div>
             </div>
           </div>
-          {isLoading ? (
-            <div className="h-[100svh] w-full flex items-center justify-center">
-              <Spinner />
-            </div>
-          ) : !selectedChat ? (
+          {isLoading ? null : !selectedChat ? (
             <div className="text-muted-foreground w-full md:w-3xl mx-auto px-10 py-12">
               <div>
                 <div className="text-6xl font-black mb-3">AI-DX</div>

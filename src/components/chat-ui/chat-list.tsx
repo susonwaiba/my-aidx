@@ -7,11 +7,6 @@ import {
 } from '@/components/ui/message'
 import { Markdown } from '@/components/prompt-kit/markdown'
 import { Tool } from '@/components/prompt-kit/tool'
-import {
-  CodeBlock,
-  CodeBlockCode,
-  CodeBlockGroup,
-} from '@/components/prompt-kit/code-block'
 import { Button } from '@/components/ui/button'
 import {
   CopyIcon,
@@ -100,74 +95,6 @@ export function ChatList(props: ChatListProps) {
                   }}
                 />
               </div>
-            ) : message.role === 'tool' ? (
-              (() => {
-                const rawResponseJson = JSON.parse(
-                  message?.rawResponseJson ?? '{}'
-                )
-                const toolArguments = JSON.parse(
-                  rawResponseJson?.toolCall?.function?.arguments ?? '{}'
-                )
-                if (
-                  ['terminal', 'bash', 'restart_dev_server'].includes(
-                    rawResponseJson?.toolCall?.function?.name
-                  )
-                ) {
-                  return (
-                    <div className="w-full md:px-10">
-                      <Tool
-                        className="w-full max-w-md mb-4"
-                        toolPart={{
-                          type: rawResponseJson?.toolCall?.function?.name ?? '',
-                          state: 'output-available',
-                          input: toolArguments,
-                        }}
-                      />
-                      <CodeBlock>
-                        <CodeBlockGroup className="border-border border-b px-2">
-                          <div className="flex items-center gap-2">
-                            <div className="bg-primary/10 text-primary rounded px-2 py-1 text-xs font-medium">
-                              Console
-                            </div>
-                            <span className="text-muted-foreground text-sm">
-                              Output
-                            </span>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => {
-                              handleCopy(message.content)
-                            }}
-                          >
-                            <CopyIcon className="h-4 w-4" />
-                          </Button>
-                        </CodeBlockGroup>
-                        <CodeBlockCode
-                          code={message.content}
-                          language="console"
-                          className="dark:[&_pre]:!bg-background"
-                        />
-                      </CodeBlock>
-                    </div>
-                  )
-                }
-                return (
-                  <div className="w-full md:px-10">
-                    <Tool
-                      toolPart={{
-                        type: rawResponseJson?.toolCall?.function?.name ?? '',
-                        state: 'output-available',
-                        input: toolArguments,
-                        output: {
-                          result: message.content,
-                        },
-                      }}
-                    />
-                  </div>
-                )
-              })()
             ) : (
               <div
                 className={message.role === 'user' ? 'max-w-full' : 'w-full'}
