@@ -49,17 +49,26 @@ export const getExecuteTerminalCommand = ({
         config.writer?.(`Command completed with exit code: ${exitCode}`)
 
         if (exitCode === 0) {
-          // Success - return clean output without line numbers (like a terminal)
-          return { stdout: stdout, stderr: stderr }
+          return {
+            status: 'success',
+            exitCode,
+            stdout: stdout,
+            stderr: stderr,
+          }
         } else {
-          // Error - include stderr in the output for debugging
-          throw new Error(
-            `Command failed with exit code ${exitCode}: ${stderr || stdout}`
-          )
+          return {
+            status: 'error',
+            exitCode,
+            stdout: stdout,
+            stderr: stderr,
+          }
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error)
-        throw new Error(`Failed to execute command: ${msg}`)
+        return {
+          status: 'error',
+          error: `Failed to execute command: ${msg}`,
+        }
       }
     },
     {

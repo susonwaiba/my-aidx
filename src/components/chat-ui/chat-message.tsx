@@ -1,6 +1,7 @@
 import { Message, MessageAvatar } from '@/components/ui/message'
 import { Markdown } from '@/components/prompt-kit/markdown'
 import { Tool } from '@/components/prompt-kit/tool'
+import { TerminalTool } from './terminal-tool'
 import { Loader } from '@/components/ui/loader'
 import {
   Reasoning,
@@ -114,6 +115,56 @@ export function ChatMessage({
               const messageTool = message?.MessageTool?.find(
                 (val) => val.toolCallId === item.id
               )
+              const responseContent = messageTool?.responseJson?.content
+              const isTerminal = item?.name === 'execute_terminal'
+
+              if (isTerminal) {
+                let stdout: string | undefined
+                let stderr: string | undefined
+                let exitCode: number | undefined
+                let status: string | undefined
+
+                if (typeof responseContent === 'string') {
+                  try {
+                    const parsed = JSON.parse(responseContent)
+                    stdout = parsed.stdout
+                    stderr = parsed.stderr
+                    exitCode = parsed.exitCode
+                    status = parsed.status
+                  } catch {
+                    stdout = responseContent
+                  }
+                } else if (
+                  responseContent &&
+                  typeof responseContent === 'object'
+                ) {
+                  stdout = (responseContent as any).stdout
+                  stderr = (responseContent as any).stderr
+                  exitCode = (responseContent as any).exitCode
+                  status = (responseContent as any).status
+                }
+
+                return (
+                  <TerminalTool
+                    key={tIndex}
+                    defaultOpen={isLastMessage}
+                    className="w-full max-w-md mb-4"
+                    toolCallId={item.id}
+                    command={item?.args?.command ?? ''}
+                    state={
+                      responseContent
+                        ? status === 'success'
+                          ? 'output-available'
+                          : 'output-error'
+                        : 'input-streaming'
+                    }
+                    stdout={stdout}
+                    stderr={stderr}
+                    exitCode={exitCode}
+                  />
+                )
+              }
+
               return (
                 <Tool
                   key={tIndex}
@@ -121,14 +172,14 @@ export function ChatMessage({
                   className="w-full max-w-md mb-4"
                   toolPart={{
                     type: item?.name ?? '',
-                    state: (messageTool?.responseJson as any)?.content
+                    state: responseContent
                       ? (messageTool?.responseJson as any)?.status === 'success'
                         ? 'output-available'
                         : 'output-error'
                       : 'input-streaming',
                     input: item?.args ?? {},
                     toolCallId: item.id,
-                    output: (messageTool?.responseJson as any)?.content,
+                    output: responseContent,
                   }}
                 />
               )
