@@ -6,6 +6,67 @@ import {
 } from './fallback-tool-call'
 import { createCompletion, CreateCompletionProps } from './completion'
 
+const parseFallbackToolCalls = (content: string) => {
+  const matches = content.match(FALLBACK_TOOL_CALL_PATTERN) || []
+  const toolCalls: any[] = []
+  matches.forEach((match, index) => {
+    const funcMatch = match.match(
+      /<function\s+name=["']([^"']+)["']>([\s\S]*?)<\/function>/
+    )
+    if (funcMatch) {
+      const name = funcMatch[1]
+      const body = funcMatch[2]
+      const args: Record<string, unknown> = {}
+      const paramMatches = body.matchAll(
+        /<parameter\s+name=["']([^"']+)["']>([\s\S]*?)<\/parameter>/g
+      )
+      for (const pm of paramMatches) {
+        args[pm[1]] = pm[2].trim()
+      }
+      toolCalls.push({ id: `fallback-${Date.now()}-${index}`, name, args })
+    }
+  })
+  return toolCalls
+}
+
+const mockStreamWithFallback = (content: string) => ({
+  stream: async function* () {
+    const toolCalls = parseFallbackToolCalls(content)
+    const hasFallback = toolCalls.length > 0
+    yield [
+      'messages',
+      [
+        new AIMessageChunk({
+          content: content.replace(FALLBACK_TOOL_CALL_PATTERN, '').trim(),
+          ...(hasFallback ? { tool_calls: toolCalls } : {}),
+          additional_kwargs: {
+            _fallbackToolCalls: hasFallback,
+          },
+        }),
+        { langgraph_node: 'model_request' },
+      ],
+    ]
+    yield [
+      'updates',
+      {
+        model_request: {
+          messages: [
+            {
+              type: 'ai',
+              name: 'model',
+              content,
+              ...(hasFallback ? { tool_calls: toolCalls } : {}),
+              additional_kwargs: {
+                _fallbackToolCalls: hasFallback,
+              },
+            },
+          ],
+        },
+      },
+    ]
+  },
+})
+
 vi.mock('../lib/llmConfig', () => ({
   LLM_CONFIGS: {
     'claude-sonnet-4-20250514': {
@@ -33,35 +94,9 @@ vi.mock('langchain', async () => {
   return {
     ...actual,
     createAgent: vi.fn().mockImplementation(() => {
-      return {
-        stream: async function* () {
-          yield [
-            'messages',
-            [
-              new AIMessageChunk({
-                content:
-                  'Reading file<tool_call><function name="read_file"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>',
-              }),
-              { langgraph_node: 'model_request' },
-            ],
-          ]
-          yield [
-            'updates',
-            {
-              model_request: {
-                messages: [
-                  {
-                    type: 'ai',
-                    name: 'model',
-                    content:
-                      'Reading file<tool_call><function name="read_file"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>',
-                  },
-                ],
-              },
-            },
-          ]
-        },
-      }
+      return mockStreamWithFallback(
+        'Reading file<tool_call><function name="read_file"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>'
+      )
     }),
   }
 })
@@ -103,25 +138,9 @@ describe('Fallback tool call with onToolMessage', () => {
   it('should handle multiple fallback tool calls with corresponding tool messages', async () => {
     const { createAgent } = await import('langchain')
     ;(createAgent as ReturnType<typeof vi.fn>).mockImplementation(() => {
-      return {
-        stream: async function* () {
-          yield [
-            'updates',
-            {
-              model_request: {
-                messages: [
-                  {
-                    type: 'ai',
-                    name: 'model',
-                    content:
-                      '<tool_call><function name="read_file"><parameter name="relativePath">a.ts</parameter></function></tool_call> and <tool_call><function name="calculator"><parameter name="expression">1+1</parameter></function></tool_call>',
-                  },
-                ],
-              },
-            },
-          ]
-        },
-      }
+      return mockStreamWithFallback(
+        '<tool_call><function name="read_file"><parameter name="relativePath">a.ts</parameter></function></tool_call> and <tool_call><function name="calculator"><parameter name="expression">1+1</parameter></function></tool_call>'
+      )
     })
 
     const props: CreateCompletionProps = {
