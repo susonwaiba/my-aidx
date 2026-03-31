@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "skills": {
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "computedHash": "d31e234f0c90694a670222cdd1dafa853e051d7066beda389f1097c22dadd461"
+    },
+    "react": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "b838edcf3c3a56e2e2b2eef0876bc7d3c36bb79ff1026017ed14a0ea34b7ac98"
+    },
+    "react-hook-form": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "b7f82b6311d61233c17062792f6be4137cbd6284b56f8d7e60ef63c7b5836329"
+    },
+    "shadcn": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "07052dee4e12562494ea5d0f42ff577350a62024519d891e29cfdbe3985c47dc"
+    },
+    "shell": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "17c30eea0d066cc7c9ca565fa49a9550c4e40c0415b9f44cd1181b0d69198e07"
+    },
+    "tailwind": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "cbeebfbf77537127a4a309fe3439cc00027d6e6e56f0aeea74ed5537a971ac8b"
+    },
+    "tanstack-query": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "e7d35b4fa0a3f167de1f465a31e25d7087ee553ab894083716894d61ca1091f9"
+    },
+    "typescript": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "3475c8e2a2e556833213dc2d4dff19e09ef166375a203b256b0d7f04f7d5d424"
+    },
+    "vitest": {
+      "source": "pproenca/dot-skills",
+      "sourceType": "github",
+      "computedHash": "84d2d291054736df0cdee47d1a9a8d3ceb5b9e5a06afb879edff51f55ef30816"
+    }
+  }
+}
