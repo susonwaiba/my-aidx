@@ -520,6 +520,7 @@ export class WebSocketManager {
       await createCompletion({
         model: model,
         think: config?.think,
+        // verbose: true,
         systemPrompt: systemPrompt,
         messages: formattedMessages,
         project: projectInfo,
@@ -612,35 +613,48 @@ export class WebSocketManager {
         },
         onToolMessage: async (val) => {
           if (val.id) {
+            let messageId: string | undefined
+            let toolCallId: string | undefined
+
             if (val.id.startsWith('run-') && val.id.includes('-tool-')) {
               const previousId = val.id.split('-tool-')[1]
               if (previousId && toolIdVsMessageId[previousId]) {
-                const newMessageTool = await db.messageTool.create({
-                  data: {
-                    chatId: chat.id,
-                    messageId: toolIdVsMessageId[previousId],
-                    toolCallId: previousId,
-                    responseJson: {
-                      ...val._printableFields,
-                      status: val.lc_kwargs.status,
-                    },
-                  },
-                })
-                const toolChunk: WebSocketMessage = {
-                  type: 'message_stream',
-                  payload: {
-                    id: toolIdVsMessageId[previousId],
-                    MessageTool: [newMessageTool],
-                  },
-                }
-                this.sendMessage(toolChunk)
+                messageId = toolIdVsMessageId[previousId]
+                toolCallId = previousId
+              }
+            } else if (val.id.startsWith('fallback-')) {
+              if (toolIdVsMessageId[val.id]) {
+                messageId = toolIdVsMessageId[val.id]
+                toolCallId = val.id
+              }
+            }
 
-                const generationSession = userSessions[chat.userId]
-                if (generationSession) {
-                  const state = generationSession.generationStates[chat.id]
-                  if (state) {
-                    state.chunks.push(toolChunk)
-                  }
+            if (messageId && toolCallId) {
+              const newMessageTool = await db.messageTool.create({
+                data: {
+                  chatId: chat.id,
+                  messageId,
+                  toolCallId,
+                  responseJson: {
+                    ...val._printableFields,
+                    status: val.lc_kwargs.status,
+                  },
+                },
+              })
+              const toolChunk: WebSocketMessage = {
+                type: 'message_stream',
+                payload: {
+                  id: messageId,
+                  MessageTool: [newMessageTool],
+                },
+              }
+              this.sendMessage(toolChunk)
+
+              const generationSession = userSessions[chat.userId]
+              if (generationSession) {
+                const state = generationSession.generationStates[chat.id]
+                if (state) {
+                  state.chunks.push(toolChunk)
                 }
               }
             }

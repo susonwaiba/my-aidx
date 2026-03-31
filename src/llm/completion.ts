@@ -1,8 +1,14 @@
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { toolErrorsMiddleware } from '@/llm/middlewares/tool-errors'
+import { fallbackToolCallMiddleware } from '@/llm/middlewares/fallback-tool-call'
 import { resolveModel } from '@/llm/models'
 import { weatherTool } from '@/llm/tools/weather-tool'
-import { AIMessageChunk, ToolMessage } from '@langchain/core/messages'
+import {
+  AIMessageChunk,
+  ToolMessage,
+  BaseMessage,
+  HumanMessage,
+} from '@langchain/core/messages'
 import { BuiltInState, createAgent, UserInput } from 'langchain'
 import { getWebBrowserTool } from '@/llm/tools/web-browser-tool'
 import { getReadFileTool } from '@/llm/tools/file-read-tool'
@@ -10,10 +16,6 @@ import { getWriteFileTool } from '@/llm/tools/file-write-tool'
 import { getExecuteTerminalCommand } from '@/llm/tools/terminal'
 import { ProjectType } from '@/lib/project-type'
 import { calculatorTool } from '@/llm/tools/calculator-tool'
-import {
-  getFallbackToolCalls,
-  FALLBACK_TOOL_CALL_PATTERN,
-} from '@/llm/fallback-tool-call'
 import { getToolTruncationMiddleware } from '@/llm/middlewares/tool-truncation'
 
 export interface ProjectInfo {
@@ -33,54 +35,8 @@ export interface CreateCompletionProps extends UserInput {
   abortSignal?: AbortSignal
 }
 
-function processFallbackToolCalls(msg: AIMessageChunk): {
-  responseJson: Record<string, unknown>
-  cleanedContent: string
-  cleanedReasoning: string
-  hasFallback: boolean
-} {
-  let contentStr = ''
-  if (typeof msg.content === 'string') {
-    contentStr = msg.content
-  } else if (Array.isArray(msg.content)) {
-    contentStr = msg.content
-      .map((c) => (typeof c === 'string' ? c : (c as any).text || ''))
-      .join('')
-  }
-
-  const msgAny = msg as any
-  const reasoningContent = msgAny.additional_kwargs?.reasoning_content || ''
-  const combinedContent = contentStr + reasoningContent
-
-  const fallbackToolCalls = getFallbackToolCalls(combinedContent)
-  const hasStructuredToolCalls =
-    msgAny.tool_calls && msgAny.tool_calls.length > 0
-  const hasFallback = fallbackToolCalls.length > 0 && !hasStructuredToolCalls
-
-  const responseJson: Record<string, unknown> = {
-    ...msg._printableFields,
-  }
-
-  if (hasFallback) {
-    responseJson.tool_calls = fallbackToolCalls
-    responseJson._fallbackToolCalls = true
-  }
-
-  let cleanedContent = contentStr
-  let cleanedReasoning = reasoningContent
-
-  if (hasFallback) {
-    cleanedContent = contentStr.replace(FALLBACK_TOOL_CALL_PATTERN, '').trim()
-    cleanedReasoning = reasoningContent
-      .replace(FALLBACK_TOOL_CALL_PATTERN, '')
-      .trim()
-  }
-
-  return { responseJson, cleanedContent, cleanedReasoning, hasFallback }
-}
-
 export const createCompletion = async (props: CreateCompletionProps) => {
-  const model = resolveModel({
+  const baseModel = resolveModel({
     model: props.model,
     verbose: props.verbose,
     abortSignal: props.abortSignal,
@@ -121,11 +77,89 @@ export const createCompletion = async (props: CreateCompletionProps) => {
         ? localTools
         : undefined
 
+  const toolMap = new Map<string, any>()
+  if (tools) {
+    for (const t of tools) {
+      toolMap.set(t.name, t)
+    }
+  }
+
+  async function executeFallbackToolAndCallOnToolMessage(toolCall: {
+    id: string
+    name: string
+    arguments: Record<string, unknown>
+  }): Promise<void> {
+    console.log(
+      '[FallbackTool] Executing tool:',
+      toolCall.name,
+      'with id:',
+      toolCall.id
+    )
+    console.log('[FallbackTool] Available tools:', Array.from(toolMap.keys()))
+
+    const tool = toolMap.get(toolCall.name)
+    console.log('[FallbackTool] Found tool:', tool?.name || 'NOT FOUND')
+
+    if (!tool) {
+      if (props.onToolMessage) {
+        console.log(
+          '[FallbackTool] Tool not found, sending error message for:',
+          toolCall.name
+        )
+        await props.onToolMessage(
+          new ToolMessage({
+            tool_call_id: toolCall.id,
+            content: `Error: Tool "${toolCall.name}" not found`,
+            status: 'error',
+          })
+        )
+      }
+      return
+    }
+
+    try {
+      console.log(
+        '[FallbackTool] Invoking tool with args:',
+        JSON.stringify(toolCall.arguments ?? {}).substring(0, 200)
+      )
+      const result = await tool.invoke(toolCall.arguments)
+      console.log(
+        '[FallbackTool] Tool result:',
+        String(result).substring(0, 200)
+      )
+      if (props.onToolMessage) {
+        await props.onToolMessage(
+          new ToolMessage({
+            tool_call_id: toolCall.id,
+            content:
+              typeof result === 'string' ? result : JSON.stringify(result),
+            status: 'success',
+          })
+        )
+      }
+    } catch (error) {
+      console.log('[FallbackTool] Tool execution error:', error)
+      if (props.onToolMessage) {
+        await props.onToolMessage(
+          new ToolMessage({
+            tool_call_id: toolCall.id,
+            content: `Error executing tool: ${error instanceof Error ? error.message : String(error)}`,
+            status: 'error',
+          })
+        )
+      }
+    }
+  }
+
   const agent = createAgent({
-    model,
+    model: baseModel,
     systemPrompt: props.systemPrompt,
     tools,
-    middleware: [getToolTruncationMiddleware(8), toolErrorsMiddleware],
+    middleware: [
+      fallbackToolCallMiddleware,
+      getToolTruncationMiddleware(8),
+      toolErrorsMiddleware,
+    ],
     signal: props.abortSignal,
   })
 
@@ -152,40 +186,12 @@ export const createCompletion = async (props: CreateCompletionProps) => {
       ) {
         const msg = chunk[1][0]
         if (props?.onMessage && msg) {
-          const baseMsg = new AIMessageChunk({ ...msg })
-          const {
-            responseJson,
-            cleanedContent,
-            cleanedReasoning,
-            hasFallback,
-          } = processFallbackToolCalls(baseMsg)
-
-          const toolCalls = responseJson.tool_calls as
-            | Array<{
-                id: string
-                name: string
-                arguments: Record<string, unknown>
-              }>
-            | undefined
-
-          const isFallback =
-            (responseJson._fallbackToolCalls as boolean) ?? false
-
           const msgAny = msg as any
           const enhancedMsg = new AIMessageChunk({
             ...msg,
-            content: hasFallback ? cleanedContent : msg.content,
             additional_kwargs: {
               ...msgAny.additional_kwargs,
-              reasoning_content: hasFallback
-                ? cleanedReasoning
-                : msgAny.additional_kwargs?.reasoning_content,
-              _fallbackToolCalls: isFallback,
             },
-            tool_calls: toolCalls?.map((tc) => ({
-              ...tc,
-              args: tc.arguments,
-            })),
           })
 
           await props.onMessage(enhancedMsg)
@@ -195,7 +201,18 @@ export const createCompletion = async (props: CreateCompletionProps) => {
       if (chunk[1]) {
         if (chunk[1]?.tools?.messages && chunk[1]?.tools?.messages[0]) {
           const msg = chunk[1]?.tools?.messages[0]
-          if (props.onToolMessage && msg && msg.id) {
+          const msgContent = msg?.content
+          const hasContent =
+            typeof msgContent === 'string'
+              ? msgContent.trim().length > 0
+              : Array.isArray(msgContent)
+                ? msgContent.some((c: any) =>
+                    typeof c === 'string'
+                      ? c.trim().length > 0
+                      : c?.text?.trim?.()?.length > 0
+                  )
+                : false
+          if (props.onToolMessage && msg && msg.id && hasContent) {
             await props.onToolMessage(
               new ToolMessage({
                 ...msg,
@@ -210,43 +227,54 @@ export const createCompletion = async (props: CreateCompletionProps) => {
         ) {
           const msg = chunk[1]?.model_request?.messages[0]
           if (props.onFinalMessage && msg && msg.name === 'model') {
-            const finalMsg = new AIMessageChunk({ ...msg })
-            const {
-              responseJson,
-              cleanedContent,
-              cleanedReasoning,
-              hasFallback,
-            } = processFallbackToolCalls(finalMsg)
-
-            const toolCalls = responseJson.tool_calls as
-              | Array<{
-                  id: string
-                  name: string
-                  arguments: Record<string, unknown>
-                }>
-              | undefined
-
-            const isFallback =
-              (responseJson._fallbackToolCalls as boolean) ?? false
-
             const msgAny = msg as any
             const enhancedMsg = new AIMessageChunk({
               ...msg,
-              content: hasFallback ? cleanedContent : msg.content,
               additional_kwargs: {
                 ...msgAny.additional_kwargs,
-                reasoning_content: hasFallback
-                  ? cleanedReasoning
-                  : msgAny.additional_kwargs?.reasoning_content,
-                _fallbackToolCalls: isFallback,
               },
-              tool_calls: toolCalls?.map((tc) => ({
-                ...tc,
-                args: tc.arguments,
-              })),
             })
 
             await props.onFinalMessage(enhancedMsg)
+
+            const isFallback =
+              msgAny.additional_kwargs?._fallbackToolCalls === true
+            console.log(
+              '[FallbackTool] isFallback:',
+              isFallback,
+              'tool_calls:',
+              msgAny.tool_calls
+            )
+            const toolCalls = msgAny.tool_calls as
+              | Array<{
+                  id: string
+                  name: string
+                  args?: Record<string, unknown>
+                  arguments?: Record<string, unknown>
+                }>
+              | undefined
+            console.log('[FallbackTool] Parsed toolCalls:', toolCalls)
+
+            if (isFallback && toolCalls && toolCalls.length > 0) {
+              for (const tc of toolCalls) {
+                const normalizedToolCall = {
+                  id: tc.id,
+                  name: tc.name,
+                  arguments: tc.args ?? tc.arguments ?? {},
+                }
+                await executeFallbackToolAndCallOnToolMessage(
+                  normalizedToolCall
+                )
+              }
+
+              const { _fallbackToolCalls: _, ...cleanedAdditional_kwargs } =
+                msgAny.additional_kwargs || {}
+              const cleanedMsg = new AIMessageChunk({
+                ...msg,
+                additional_kwargs: cleanedAdditional_kwargs,
+              })
+              await props.onFinalMessage(cleanedMsg)
+            }
           } else {
             console.log('chunk->skipped->code->1->', msg)
           }

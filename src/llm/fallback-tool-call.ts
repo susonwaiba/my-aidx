@@ -16,33 +16,88 @@ export const FALLBACK_TOOL_CALL_PATTERN = /<tool_call>[\s\S]*?<\/tool_call>/gs
  * 1. <argName>value</argName>
  * 2. <parameter name="argName">value</parameter>
  * 3. <parameter=argName>value</parameter>
+ *
+ * Handles:
+ * - HTML content within values
+ * - CDATA sections
+ * - Escaped characters
+ * - Multi-line content
+ * - Nested tags in values
  */
 function extractFunctionArgs(funcBody: string): Record<string, unknown> {
   const args: Record<string, unknown> = {}
 
-  // Pattern 1: <parameter name="arg">val</parameter> or <parameter=arg>val</parameter>
-  const parameterPattern =
-    /<parameter(?:\s+name=["']([^"']+)["']|=([^> ]+))>([\s\S]*?)<\/parameter>/g
-  let match
-  while ((match = parameterPattern.exec(funcBody)) !== null) {
+  const processedBody = funcBody
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+
+  const parameterMatches = processedBody.matchAll(
+    /<parameter(?:\s+name=["']([^"']+)["']|=([^>\s]+))>([\s\S]*?)<\/parameter>/g
+  )
+  for (const match of parameterMatches) {
     const key = match[1] || match[2]
-    const val = match[3].trim()
-    args[key] = val
+    const val = extractValueContent(match[3])
+    if (key && !args[key]) {
+      args[key] = parseValue(val)
+    }
   }
 
-  // Pattern 2: <arg>val</arg> for any other tags inside, but avoid <function>, <parameter>, <tool_call>
   const genericTagPattern = /<(\w+)(?:\s+[^>]*)?>([\s\S]*?)<\/\1>/g
-  // Reset regex state
-  genericTagPattern.lastIndex = 0
-  while ((match = genericTagPattern.exec(funcBody)) !== null) {
-    const tag = match[1]
-    const val = match[2].trim()
-    if (!['function', 'parameter', 'tool_call'].includes(tag) && !args[tag]) {
-      args[tag] = val
+  let genericMatch
+  while ((genericMatch = genericTagPattern.exec(processedBody)) !== null) {
+    const tag = genericMatch[1]
+    const val = extractValueContent(genericMatch[2])
+    if (
+      ![
+        'function',
+        'parameter',
+        'tool_call',
+        'html',
+        'body',
+        'div',
+        'span',
+        'p',
+        'br',
+        'strong',
+        'em',
+      ].includes(tag) &&
+      !args[tag]
+    ) {
+      args[tag] = parseValue(val)
     }
   }
 
   return args
+}
+
+function extractValueContent(value: string): string {
+  let content = value.trim()
+
+  content = content
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+
+  const nestedTagMatch = content.match(/^<[\w-]+\s[^>]*>([\s\S]*)<\/[\w-]+>$/)
+  if (nestedTagMatch) {
+    content = nestedTagMatch[1]
+  }
+
+  return content.trim()
+}
+
+function parseValue(value: string): unknown {
+  const trimmed = value.trim().toLowerCase()
+  if (trimmed === 'true') return true
+  if (trimmed === 'false') return false
+  return value
 }
 
 /**
