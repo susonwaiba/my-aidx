@@ -35,11 +35,7 @@ src/
 │   ├── lib/
 │   │   ├── auth.ts           # Authentication/authorization
 │   │   ├── db.ts             # Prisma client
-│   │   └── llm/              # LLM integration
-│   │       ├── completion/   # OpenAI, Anthropic handlers
-│   │       ├── tools/        # Tool definitions
-│   │       ├── prompts/      # System prompts
-│   │       └── mcp/          # MCP server implementations
+│   │   └── llm/              # Old LLM integration (in future we will remove this dir)
 │   ├── routes/               # API endpoints (chats, messages, projects, prompts, session)
 │   └── services/             # Business logic
 ├── components/
