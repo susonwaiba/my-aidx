@@ -77,7 +77,6 @@ export class WebSocketManager {
   private setupEventHandlers() {
     // Bun WebSocket doesn't have onopen, onmessage, etc.
     // Instead, we handle messages through the server's websocket.message handler
-    console.debug('WebSocket connection established')
 
     this.sendMessage({
       type: 'connected',
@@ -138,7 +137,6 @@ export class WebSocketManager {
                     type: 'toast_notification',
                     payload: message,
                   })
-                  console.log('Setup container message:', message)
                 },
               })
             }
@@ -249,11 +247,6 @@ export class WebSocketManager {
 
   private async handleAuthentication(payload: { token: string }) {
     try {
-      console.debug(
-        'WebSocket authentication attempt with token:',
-        payload.token ? 'present' : 'missing'
-      )
-
       if (!payload.token) {
         throw new Error('No token provided')
       }
@@ -266,7 +259,6 @@ export class WebSocketManager {
       } as Request
 
       const user = await getCurrentUser(mockRequest)
-      console.debug('WebSocket authentication successful for user:', user.id)
       this.userId = user.id
 
       // Store/update connection for this user
@@ -314,10 +306,7 @@ export class WebSocketManager {
   }
 
   private async handleChatMessage(payload: ChatMessage) {
-    console.debug('WebSocket chat message received, userId:', this.userId)
-
     if (!this.userId) {
-      console.debug('WebSocket chat message rejected: Not authenticated')
       this.sendMessage({
         type: 'error',
         payload: {
@@ -664,7 +653,6 @@ export class WebSocketManager {
       })
 
       this.sendMessage({ type: 'end', payload: {} })
-      console.log('End of generation')
     } catch (error: any) {
       console.error('AI generation error:', error)
       if (error?.name !== 'AbortError') {
@@ -689,7 +677,6 @@ export class WebSocketManager {
 
   private async handleRegenerateMessage(payload: any) {
     if (!this.userId) {
-      console.debug('WebSocket chat message rejected: Not authenticated')
       this.sendMessage({
         type: 'error',
         payload: {
@@ -959,7 +946,6 @@ export class WebSocketManager {
       abortController.abort()
       delete session.generations[chatId]
       delete session.generationStates[chatId]
-      console.log(`Generation cancelled:`, { chatId })
       this.sendMessage({ type: 'cancelled', payload: { chatId } })
     }
   }
@@ -1005,10 +991,6 @@ export function handleWebSocketUpgrade(req: Request): Response | undefined {
   try {
     // Check if this is a WebSocket upgrade request
     const upgrade = req.headers.get('upgrade')
-    console.log('WebSocket upgrade request:', {
-      upgrade,
-      headers: Object.fromEntries(req.headers.entries()),
-    })
 
     if (upgrade !== 'websocket') {
       return new Response('Expected websocket upgrade', { status: 400 })

@@ -14,12 +14,9 @@ export async function createMainDeepAgent() {
 
   const agent = createDeepAgent({
     tools: [getWeather],
-    system: 'You are a helpful assistant',
   })
 
-  console.log(
-    await agent.invoke({
-      messages: [{ role: 'user', content: "What's the weather in Tokyo?" }],
-    })
-  )
+  return await agent.invoke({
+    messages: [{ role: 'user', content: "What's the weather in Tokyo?" }],
+  })
 }

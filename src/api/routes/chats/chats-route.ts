@@ -114,7 +114,6 @@ export const chatsRoute = {
         let loopCounter2 = 1
         while (loopCounter > 0) {
           if (abortController.signal.aborted) {
-            console.log('Generation cancelled')
             return new Response(
               JSON.stringify({ message: 'Generation cancelled' }),
               {
@@ -124,7 +123,6 @@ export const chatsRoute = {
             )
           }
 
-          console.log('Current -> loopCounter2:', loopCounter2)
           // Get chat history to provide context
           const messages =
             (await db.message.findMany({
@@ -169,12 +167,10 @@ export const chatsRoute = {
                 : [],
               onMessage: async ({ message }) => {
                 if (checkCompletionCancellation()) return
-                console.log('Streaming message to client:', message)
               },
               onToolsCall: async ({ tools }) => {
                 if (checkCompletionCancellation()) return
                 finalToolCalls = tools
-                console.log('Tools called:', tools)
               },
               onFinalMessage: async ({ message }) => {
                 let content = message?.content?.toString() ?? ''
@@ -200,7 +196,6 @@ export const chatsRoute = {
             })
           } catch (error) {
             if (error instanceof Error && error.name === 'AbortError') {
-              console.log('Completion was cancelled')
               return new Response(
                 JSON.stringify({ message: 'Generation cancelled' }),
                 {
@@ -240,10 +235,6 @@ export const chatsRoute = {
                     error instanceof Error ? error.message : 'Unknown error'
                   toolMessage += `Error occurred while using tool: ${errorMessage}`
                 }
-                console.log(
-                  'Tool message: ' + functionName + ' -> ' + argJson + ' ->',
-                  toolMessage
-                )
                 // Save the complete tool message
                 const rawResponseJson = JSON.stringify({
                   toolCall,
@@ -274,7 +265,6 @@ export const chatsRoute = {
           loopCounter2++
         }
 
-        console.log('End of generation')
         return new Response(
           JSON.stringify({ message: 'Generation completed' }),
           {
@@ -316,7 +306,6 @@ export const chatsRoute = {
       if (abortController) {
         abortController.abort()
         activeGenerations.delete(sessionId)
-        console.log(`Generation cancelled for session: ${sessionId}`)
         return new Response(JSON.stringify({ success: true }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -379,24 +368,16 @@ export const chatsRoute = {
           setupDockerContainerForProject({
             userId: chat.userId,
             projectId: chat.projectId,
-            onMessage: async (message) => {
-              console.log(
-                'Setup container message:---------------------------------->',
-                message
-              )
+            onMessage: async () => {
               return Promise.resolve()
             },
           })
         }
 
-        const tools = await getTools({
+        await getTools({
           projectId: chat.projectId ?? undefined,
           projectType: projectForGet?.type,
         })
-        console.log(
-          'Tools for project:---------------------------------->',
-          JSON.stringify(tools)
-        )
 
         const messages = await db.message.findMany({
           where: {

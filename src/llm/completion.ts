@@ -89,23 +89,10 @@ export const createCompletion = async (props: CreateCompletionProps) => {
     name: string
     arguments: Record<string, unknown>
   }): Promise<void> {
-    console.log(
-      '[FallbackTool] Executing tool:',
-      toolCall.name,
-      'with id:',
-      toolCall.id
-    )
-    console.log('[FallbackTool] Available tools:', Array.from(toolMap.keys()))
-
     const tool = toolMap.get(toolCall.name)
-    console.log('[FallbackTool] Found tool:', tool?.name || 'NOT FOUND')
 
     if (!tool) {
       if (props.onToolMessage) {
-        console.log(
-          '[FallbackTool] Tool not found, sending error message for:',
-          toolCall.name
-        )
         await props.onToolMessage(
           new ToolMessage({
             tool_call_id: toolCall.id,
@@ -118,15 +105,7 @@ export const createCompletion = async (props: CreateCompletionProps) => {
     }
 
     try {
-      console.log(
-        '[FallbackTool] Invoking tool with args:',
-        JSON.stringify(toolCall.arguments ?? {}).substring(0, 200)
-      )
       const result = await tool.invoke(toolCall.arguments)
-      console.log(
-        '[FallbackTool] Tool result:',
-        String(result).substring(0, 200)
-      )
       if (props.onToolMessage) {
         await props.onToolMessage(
           new ToolMessage({
@@ -138,7 +117,6 @@ export const createCompletion = async (props: CreateCompletionProps) => {
         )
       }
     } catch (error) {
-      console.log('[FallbackTool] Tool execution error:', error)
       if (props.onToolMessage) {
         await props.onToolMessage(
           new ToolMessage({
@@ -239,12 +217,6 @@ export const createCompletion = async (props: CreateCompletionProps) => {
 
             const isFallback =
               msgAny.additional_kwargs?._fallbackToolCalls === true
-            console.log(
-              '[FallbackTool] isFallback:',
-              isFallback,
-              'tool_calls:',
-              msgAny.tool_calls
-            )
             const toolCalls = msgAny.tool_calls as
               | Array<{
                   id: string
@@ -253,7 +225,6 @@ export const createCompletion = async (props: CreateCompletionProps) => {
                   arguments?: Record<string, unknown>
                 }>
               | undefined
-            console.log('[FallbackTool] Parsed toolCalls:', toolCalls)
 
             if (isFallback && toolCalls && toolCalls.length > 0) {
               for (const tc of toolCalls) {
@@ -275,15 +246,9 @@ export const createCompletion = async (props: CreateCompletionProps) => {
               })
               await props.onFinalMessage(cleanedMsg)
             }
-          } else {
-            console.log('chunk->skipped->code->1->', msg)
           }
         }
       }
-    } else if (chunk[0] === 'custom') {
-      console.log('chunk -> custom ->', JSON.stringify(chunk))
-    } else if (chunk[0] === 'values') {
-      console.log('chunk -> values ->', JSON.stringify(chunk))
     }
   }
 }

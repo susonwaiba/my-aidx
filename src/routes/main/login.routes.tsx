@@ -23,7 +23,6 @@ export function LoginPage() {
   const loginMutation = useGenericPost()
 
   const onSubmit = async (data: LoginFormSchema) => {
-    console.log('onSubmit-> data ->', data)
     startTransition(async () => {
       try {
         const res = await loginMutation.mutateAsync({

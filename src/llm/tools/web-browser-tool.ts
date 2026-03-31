@@ -19,7 +19,6 @@ export function getWebBrowserTool(props: ResolveModelProps) {
           signal: props.abortSignal,
         }
       )
-      console.log('getWebBrowserTool-> result ->', result)
       return result
     },
     {

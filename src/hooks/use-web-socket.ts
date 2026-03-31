@@ -100,9 +100,6 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
           )
 
           reconnectTimeoutRef.current = setTimeout(() => {
-            console.log(
-              `Attempting to reconnect (${reconnectAttemptsRef.current}/${maxReconnectAttempts})`
-            )
             connect()
           }, delay)
         }

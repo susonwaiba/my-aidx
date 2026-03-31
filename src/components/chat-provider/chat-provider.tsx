@@ -620,11 +620,9 @@ export function ChatStateProvider({
     (message: WebSocketMessage) => {
       switch (message.type) {
         case 'connected': {
-          console.log('WebSocket connected')
           break
         }
         case 'authenticated':
-          console.log('WebSocket authenticated')
           break
         case 'newChat':
           // Handle new chat creation
@@ -644,14 +642,6 @@ export function ChatStateProvider({
         case 'message_stream_start':
           // Handle new message creation for streaming
           if (message.payload.id) {
-            console.debug('Received message_stream_start:', {
-              id: message.payload.id,
-              role: message.payload.role,
-              model: message.payload.model,
-              functionName: message.payload.functionName,
-              toolCall: message.payload.toolCall,
-            })
-
             let rawResponseJson = null
             // For tool messages, store tool call information in rawResponseJson if available
             if (message.payload.role === 'tool' && message.payload.toolCall) {
@@ -716,13 +706,6 @@ export function ChatStateProvider({
               break
             }
 
-            console.debug('Received message_stream:', {
-              id: message.payload.id,
-              content: message.payload.message.content,
-              role: message.payload.message.role,
-              currentMessagesCount: messagesRef.current?.length || 0,
-            })
-
             // Update the specific message by ID
             // For streaming, we need to append content to existing content
             const currentMessages = messagesRef.current || []
@@ -733,11 +716,6 @@ export function ChatStateProvider({
             if (targetMessage) {
               const newContent =
                 targetMessage.content + (message.payload.message.content || '')
-              console.debug('Updating existing message:', {
-                id: message.payload.id,
-                oldContentLength: targetMessage.content.length,
-                newContentLength: newContent.length,
-              })
 
               // For tool messages, preserve the tool call information from message_stream_start
               let rawResponseJson = targetMessage.rawResponseJson
@@ -801,12 +779,6 @@ export function ChatStateProvider({
         case 'message_stream_end':
           // Handle end of streaming for a specific message
           if (message.payload.id && message.payload.message) {
-            console.debug('Received message_stream_end:', {
-              id: message.payload.id,
-              role: message.payload.message.role,
-              contentLength: message.payload.message.content?.length || 0,
-            })
-
             // Get the current message to preserve existing tool call information
             const currentMessages = messagesRef.current || []
             const currentMessage = currentMessages.find(
@@ -859,7 +831,6 @@ export function ChatStateProvider({
           })
           break
         case 'cancelled':
-          console.log('Generation cancelled')
           dispatch({
             type: CHAT_STATE_ACTION.SET_LOADING,
             payload: false,
@@ -885,9 +856,7 @@ export function ChatStateProvider({
     [dispatch]
   )
 
-  const handleWebSocketClose = useCallback(() => {
-    console.log('WebSocket connection closed')
-  }, [])
+  const handleWebSocketClose = useCallback(() => {}, [])
 
   // WebSocket connection
   const { connect, sendChatMessage, cancelGeneration } = useWebSocket({
@@ -950,14 +919,7 @@ export function ChatStateProvider({
   const handleStopGeneration = useCallback(async () => {
     const sessionId = currentSessionIdRef.current
     if (sessionId) {
-      try {
-        const success = cancelGeneration(sessionId)
-        if (success) {
-          console.log('Generation cancellation request sent')
-        }
-      } catch (error) {
-        console.error('Error sending cancellation request:', error)
-      }
+      cancelGeneration(sessionId)
     }
 
     // Reset loading state immediately

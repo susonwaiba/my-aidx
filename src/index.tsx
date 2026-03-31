@@ -66,9 +66,7 @@ const server: Bun.Server<WebsocketData> = serve({
         manager.cleanup()
       }
     },
-    drain() {
-      console.log('WebSocket drain event')
-    },
+    drain() {},
   },
   // Global error handler
   error(error) {

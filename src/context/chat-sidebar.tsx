@@ -62,10 +62,7 @@ export function ChatSidebarContextProvider({
 
   const prependRecentChat = (message: any) => {
     setRecentChats((prev) => {
-      console.log(' ---> prependRecentChat -> prev', prev)
-      const newItems = [...prev.items]
-      newItems.unshift(message)
-      console.log(' ---> prependRecentChat ->', newItems)
+      const newItems = [message, ...prev.items]
       return {
         items: newItems,
         rowCount: prev.rowCount + 1,

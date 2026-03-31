@@ -29,16 +29,14 @@ export const startRestartDevServer = async ({
   projectId,
 }: StartRestartDevServerArgs): Promise<string> => {
   const preCommand = `kill -9 $(ps -aux | grep "next-server" | awk 'NR==1 {print $2}') || true`
-  const out1 = await terminal({
+  await terminal({
     command: preCommand,
     projectId,
   })
-  console.log('out1------------->', out1)
   const command = `npm run dev &`
   const out2 = await terminal({
     command,
     projectId,
   })
-  console.log('out2------------->', out2)
   return out2
 }

@@ -136,8 +136,7 @@ function MarkdownComponent({
         ))}
       </div>
     )
-  } catch (error: any) {
-    console.log('markdown->error->', error)
+  } catch {
     return null
   }
 }
