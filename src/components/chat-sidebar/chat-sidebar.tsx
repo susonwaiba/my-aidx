@@ -104,7 +104,9 @@ export function ChatSidebar() {
         {/* Project Indicator */}
         <ChatSidebarActiveProject project={selectedProject} />
         <SidebarGroup className="pt-0 pb-8">
-          <SidebarGroupLabel>Recent chats</SidebarGroupLabel>
+          {!isLoading ? (
+            <SidebarGroupLabel>Recent chats</SidebarGroupLabel>
+          ) : null}
           <SidebarGroupContent>
             <SidebarMenu>
               {isLoading ? null : recentChats?.rowCount === 0 ? (

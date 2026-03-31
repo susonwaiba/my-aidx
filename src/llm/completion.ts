@@ -129,6 +129,57 @@ export const createCompletion = async (props: CreateCompletionProps) => {
     }
   }
 
+  async function executeFallbackToolAndGetResult(toolCall: {
+    id: string
+    name: string
+    arguments: Record<string, unknown>
+  }): Promise<ToolMessage> {
+    const tool = toolMap.get(toolCall.name)
+
+    if (!tool) {
+      return new ToolMessage({
+        tool_call_id: toolCall.id,
+        content: `Error: Tool "${toolCall.name}" not found`,
+        status: 'error',
+      })
+    }
+
+    try {
+      const result = await tool.invoke(toolCall.arguments)
+      if (props.onToolMessage) {
+        await props.onToolMessage(
+          new ToolMessage({
+            tool_call_id: toolCall.id,
+            content:
+              typeof result === 'string' ? result : JSON.stringify(result),
+            status: 'success',
+          })
+        )
+      }
+      return new ToolMessage({
+        tool_call_id: toolCall.id,
+        content: typeof result === 'string' ? result : JSON.stringify(result),
+        status: 'success',
+      })
+    } catch (error) {
+      const errorMsg = `Error executing tool: ${error instanceof Error ? error.message : String(error)}`
+      if (props.onToolMessage) {
+        await props.onToolMessage(
+          new ToolMessage({
+            tool_call_id: toolCall.id,
+            content: errorMsg,
+            status: 'error',
+          })
+        )
+      }
+      return new ToolMessage({
+        tool_call_id: toolCall.id,
+        content: errorMsg,
+        status: 'error',
+      })
+    }
+  }
+
   const agent = createAgent({
     model: baseModel,
     systemPrompt: props.systemPrompt,
@@ -227,24 +278,110 @@ export const createCompletion = async (props: CreateCompletionProps) => {
               | undefined
 
             if (isFallback && toolCalls && toolCalls.length > 0) {
+              const toolMessages: ToolMessage[] = []
+
               for (const tc of toolCalls) {
                 const normalizedToolCall = {
                   id: tc.id,
                   name: tc.name,
                   arguments: tc.args ?? tc.arguments ?? {},
                 }
-                await executeFallbackToolAndCallOnToolMessage(
-                  normalizedToolCall
-                )
+                const toolResult =
+                  await executeFallbackToolAndGetResult(normalizedToolCall)
+                toolMessages.push(toolResult)
               }
 
-              const { _fallbackToolCalls: _, ...cleanedAdditional_kwargs } =
-                msgAny.additional_kwargs || {}
-              const cleanedMsg = new AIMessageChunk({
-                ...msg,
-                additional_kwargs: cleanedAdditional_kwargs,
-              })
-              await props.onFinalMessage(cleanedMsg)
+              const continuationMessages: BaseMessage[] = [
+                ...((props.messages as BaseMessage[]) || []),
+                new AIMessageChunk({
+                  ...msg,
+                  additional_kwargs: msgAny.additional_kwargs || {},
+                }),
+                ...toolMessages,
+              ]
+
+              const continuationStream = await agent.stream(
+                { messages: continuationMessages },
+                {
+                  streamMode: ['updates', 'messages', 'custom'],
+                  recursionLimit: 1000,
+                  ...(isLocalProject && {
+                    state: { projectPath: props.project?.projectPath },
+                  }),
+                }
+              )
+
+              for await (const contChunk of continuationStream) {
+                if (
+                  contChunk[0] === 'messages' &&
+                  contChunk[1] &&
+                  contChunk[1][0] &&
+                  contChunk[1][0].type === 'ai'
+                ) {
+                  const contMsg = contChunk[1][0]
+                  if (props?.onMessage && contMsg) {
+                    const contMsgAny = contMsg as any
+                    const enhancedContMsg = new AIMessageChunk({
+                      ...contMsg,
+                      additional_kwargs: {
+                        ...contMsgAny.additional_kwargs,
+                      },
+                    })
+                    await props.onMessage(enhancedContMsg)
+                  }
+                } else if (contChunk[0] === 'updates') {
+                  if (
+                    contChunk[1]?.tools?.messages &&
+                    contChunk[1]?.tools?.messages[0]
+                  ) {
+                    const contMsg = contChunk[1]?.tools?.messages[0]
+                    const contMsgContent = contMsg?.content
+                    const hasContent =
+                      typeof contMsgContent === 'string'
+                        ? contMsgContent.trim().length > 0
+                        : Array.isArray(contMsgContent)
+                          ? contMsgContent.some((c: any) =>
+                              typeof c === 'string'
+                                ? c.trim().length > 0
+                                : c?.text?.trim?.()?.length > 0
+                            )
+                          : false
+                    if (
+                      props.onToolMessage &&
+                      contMsg &&
+                      contMsg.id &&
+                      hasContent
+                    ) {
+                      await props.onToolMessage(
+                        new ToolMessage({
+                          ...contMsg,
+                          tool_call_id: contMsg.id,
+                          status: contMsg.lc_kwargs.status,
+                        })
+                      )
+                    }
+                  } else if (
+                    contChunk[1]?.model_request?.messages &&
+                    contChunk[1]?.model_request?.messages[0]
+                  ) {
+                    const contMsg = contChunk[1]?.model_request?.messages[0]
+                    if (
+                      props.onFinalMessage &&
+                      contMsg &&
+                      contMsg.name === 'model'
+                    ) {
+                      const contMsgAny = contMsg as any
+                      const enhancedFinalMsg = new AIMessageChunk({
+                        ...contMsg,
+                        additional_kwargs: {
+                          ...contMsgAny.additional_kwargs,
+                        },
+                      })
+                      await props.onFinalMessage(enhancedFinalMsg)
+                    }
+                  }
+                }
+              }
             }
           }
         }
