@@ -30,6 +30,7 @@ export function getNvidiaModel(props: GetNvidiaModelProps = {}) {
               // thinking: true,
               chat_template_kwargs: {
                 enable_thinking: true,
+                clear_thinking: false,
                 //   thinking: true,
               },
             }
