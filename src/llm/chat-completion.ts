@@ -169,6 +169,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
             id: emptyAiMessage?.id,
             chatId,
             projectId,
+            content: val.content.toString(),
             responseJson: (val as any)._printableFields,
           },
         }

@@ -67,3 +67,24 @@ export const mergeMessageWithData = (
   }
   return message
 }
+
+export const replaceMessageWithData = (
+  message: Message & {
+    MessageTool?: MessageTool[]
+  },
+  data: any
+) => {
+  if (data?.reasoning) {
+    message.reasoning = data?.reasoning
+  }
+  if (data?.content) {
+    message.content = data.content
+  }
+  if (data?.responseJson) {
+    message.responseJson = data?.responseJson
+  }
+  if (data?.MessageTool && data?.MessageTool?.length) {
+    message['MessageTool'] = data?.MessageTool
+  }
+  return message
+}

@@ -1,4 +1,4 @@
-import { mergeMessageWithData } from '@/lib/chat-helper'
+import { mergeMessageWithData, replaceMessageWithData } from '@/lib/chat-helper'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { Message, MessageTool } from '@generated/prisma'
 import { createContext, useContext, useState } from 'react'
@@ -132,7 +132,7 @@ export function ChatSessionContextProvider({
       const lastMessage = newItems[newItems.length - 1]
       if (lastMessage) {
         if (lastMessage?.id === data.id) {
-          newItems[newItems.length - 1] = mergeMessageWithData(
+          newItems[newItems.length - 1] = replaceMessageWithData(
             lastMessage,
             data
           )
@@ -144,7 +144,7 @@ export function ChatSessionContextProvider({
       } else {
         const secondLastMessage = newItems[prev.items.length - 2]
         if (secondLastMessage?.id === data.id) {
-          newItems[newItems.length - 1] = mergeMessageWithData(
+          newItems[newItems.length - 1] = replaceMessageWithData(
             newItems[newItems.length - 1],
             data
           )
