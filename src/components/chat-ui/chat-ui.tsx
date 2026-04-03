@@ -1,4 +1,5 @@
 import { ChatInput } from '@/components/chat-ui/chat-input'
+import { CodeInput } from '@/components/chat-ui/code-input'
 import { ChatList } from './chat-list'
 import { LLM_QUICK_STARTER_PROMPTS } from '@/lib/llmConfig'
 import {
@@ -11,9 +12,11 @@ import { formatChatDate } from '@/lib/formatters'
 import { ScrollButton } from '@/components/ui/scroll-button'
 import { setReactInputValue } from '@/lib/vanilla-js-helper'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
+import { ProjectType } from '@/lib/project-type'
 
 export function ChatUi() {
-  const { isLoading, selectedChat } = useChatSidebarContext()
+  const { isLoading, selectedChat, selectedProject } = useChatSidebarContext()
+  const isCodeProject = selectedProject?.type === ProjectType.CODE
 
   const onQuickPromptClick = (text: string) => {
     const wrapper = document.getElementById('app-main-chat-input-wrapper')
@@ -39,7 +42,7 @@ export function ChatUi() {
                   <ScrollButton className="shadow-sm h-8 w-8" size="xs" />
                 </div>
                 <div className="bg-background pb-4 px-2 md:px-10">
-                  <ChatInput />
+                  {isCodeProject ? <CodeInput /> : <ChatInput />}
                 </div>
               </div>
             </div>

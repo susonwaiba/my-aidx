@@ -101,6 +101,9 @@ export function ProjectsForm({
                   <SelectItem value={ProjectType.LOCAL}>
                     Local — System directory path
                   </SelectItem>
+                  <SelectItem value={ProjectType.CODE}>
+                    Code — System directory path
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <FormDescription>
@@ -113,7 +116,8 @@ export function ProjectsForm({
           )}
         />
 
-        {currentType === ProjectType.LOCAL && (
+        {(currentType === ProjectType.LOCAL ||
+          currentType === ProjectType.CODE) && (
           <FormField
             control={form.control}
             name="projectPath"

@@ -1,10 +1,11 @@
 import { useChatSessionContext } from '@/context/chat-session'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import {
-  ChatMessage,
   useWebSocket,
-  WebSocketMessage,
+  type WebSocketMessage,
+  type ChatMessage,
 } from '@/hooks/use-web-socket'
+import { WEBSOCKET_EVENTS } from '@/shared/websocket'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { createContext, useCallback, useContext, useEffect } from 'react'
 import { toast } from 'sonner'
@@ -82,20 +83,19 @@ export function WebSocketContextProvider({
 
   const onMessage = useCallback(
     (message: WebSocketMessage) => {
-      if (message.type === 'message_stream') {
+      const payload = message.payload as Record<string, unknown>
+      if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM) {
         appendSteam(message.payload as any)
-      } else if (message.type === 'message_stream_start') {
+      } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM_START) {
         appendMessage(message.payload as any)
-      } else if (message.type === 'chat_messages') {
-        setChatMessages(message.payload)
-      } else if (message.type === 'user_message') {
+      } else if (message.type === WEBSOCKET_EVENTS.CHAT_MESSAGES) {
+        setChatMessages(payload as any)
+      } else if (message.type === WEBSOCKET_EVENTS.USER_MESSAGE) {
         appendMessage(message.payload as any)
-      } else if (message.type === 'recent_chats') {
-        setRecentChats(message.payload)
+      } else if (message.type === WEBSOCKET_EVENTS.RECENT_CHATS) {
+        setRecentChats(payload as any)
         if (chatId) {
-          const chat = message.payload?.items?.find(
-            (item: any) => item?.id === chatId
-          )
+          const chat = payload?.items?.find((item: any) => item?.id === chatId)
           if (chat) {
             setSelectedChat(chat)
             if (chat.isGenerating) {
@@ -103,50 +103,54 @@ export function WebSocketContextProvider({
             }
           }
         }
-      } else if (message.type === 'new_chat_start') {
-        setSelectedChat(message.payload)
-        prependRecentChat(message.payload)
+      } else if (message.type === WEBSOCKET_EVENTS.NEW_CHAT_START) {
+        setSelectedChat(payload as any)
+        prependRecentChat(payload as any)
         setIsGenerating(true)
         navigate({
           to: message.payload?.projectId
             ? `/p/${message.payload?.projectId}/c/${message.payload.id}`
             : `/c/${message.payload.id}`,
         })
-      } else if (message.type === 'update_chat') {
-        updateChatData(message.payload)
-        if (message.payload?.id && message.payload.id === chatId) {
-          setIsGenerating(!!message.payload.isGenerating)
+      } else if (message.type === WEBSOCKET_EVENTS.UPDATE_CHAT) {
+        updateChatData(payload)
+        if (payload?.id && payload.id === chatId) {
+          setIsGenerating(!!payload.isGenerating)
         }
-      } else if (message.type === 'project') {
-        setSelectedProject(message.payload)
-      } else if (message.type === 'message_stream_end') {
-        if (message.payload?.chatId && message.payload.chatId === chatId) {
-          appendMessage(message.payload as any)
+      } else if (message.type === WEBSOCKET_EVENTS.PROJECT) {
+        setSelectedProject(payload)
+      } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM_END) {
+        if (payload?.chatId && payload.chatId === chatId) {
+          appendMessage(payload as any)
         }
-      } else if (message.type === 'toast_notification') {
-        if (message.payload?.message) {
-          toast.info(message.payload?.message)
+      } else if (message.type === WEBSOCKET_EVENTS.TOOL_MESSAGE) {
+        appendMessage(payload as any)
+      } else if (message.type === WEBSOCKET_EVENTS.TOAST_NOTIFICATION) {
+        if (payload?.message) {
+          toast.info(payload.message)
         }
-      } else if (message.type === 'cancelled') {
+      } else if (message.type === WEBSOCKET_EVENTS.CANCELLED) {
         toast.info('Generation cancelled')
-      } else if (message.type === 'message_like_updated') {
-        if (message.payload.messageId) {
-          messageLikeUpdated(message.payload)
+      } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_LIKE_UPDATED) {
+        if (payload.messageId) {
+          messageLikeUpdated(payload)
         }
-      } else if (message.type === 'message_edited') {
-        updateMessage(message.payload)
+      } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_EDITED) {
+        updateMessage(payload)
         toast.success('Message updated')
-      } else if (message.type === 'fork_chat_created') {
-        setSelectedChat(message.payload)
-        prependRecentChat(message.payload)
+      } else if (message.type === WEBSOCKET_EVENTS.FORK_CHAT_CREATED) {
+        setSelectedChat(payload)
+        prependRecentChat(payload)
         navigate({
-          to: message.payload?.projectId
-            ? `/p/${message.payload.projectId}/c/${message.payload.id}`
-            : `/c/${message.payload.id}`,
+          to: payload?.projectId
+            ? `/p/${payload.projectId}/c/${payload.id}`
+            : `/c/${payload.id}`,
         })
         toast.success('Chat forked successfully')
-      } else if (message.type === 'error') {
-        toast.error(message.payload?.message ?? 'AI generation failed')
+      } else if (message.type === WEBSOCKET_EVENTS.ERROR) {
+        toast.error(payload?.message ?? 'AI generation failed')
+      } else if (message.type === WEBSOCKET_EVENTS.END) {
+        setIsGenerating(false)
       }
     },
     [
@@ -256,15 +260,14 @@ export function WebSocketContextProvider({
       payload,
     })
     if (!sent) {
-      toast.error('Not connected to chat. Wait for the connection, then try again.')
+      toast.error(
+        'Not connected to chat. Wait for the connection, then try again.'
+      )
     }
     return sent
   }
 
-  const handleForkChat = (payload: {
-    chatId: string
-    messageId: string
-  }) => {
+  const handleForkChat = (payload: { chatId: string; messageId: string }) => {
     sendMessage({
       type: 'fork_chat',
       payload,

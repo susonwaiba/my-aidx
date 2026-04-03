@@ -1,18 +1,8 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
+import { WEBSOCKET_EVENTS } from '@/shared/websocket'
+import type { WebSocketMessage, ChatMessage } from '@/shared/websocket'
 
-export interface WebSocketMessage {
-  type: string
-  payload: any
-}
-
-export interface ChatMessage {
-  message: string
-  model?: string
-  chatId?: string
-  projectId?: string
-  token?: string
-  config: Record<string, any>
-}
+export type { WebSocketMessage, ChatMessage }
 
 export interface UseWebSocketOptions {
   onMessage?: (message: WebSocketMessage) => void
@@ -143,7 +133,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const sendChatMessage = useCallback(
     (payload: ChatMessage) => {
       return sendMessage({
-        type: 'chat_message',
+        type: WEBSOCKET_EVENTS.CHAT_MESSAGE,
         payload,
       })
     },
@@ -153,7 +143,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   const cancelGeneration = useCallback(
     (chatId: string) => {
       return sendMessage({
-        type: 'cancel_generation',
+        type: WEBSOCKET_EVENTS.CANCEL_GENERATION,
         payload: { chatId },
       })
     },

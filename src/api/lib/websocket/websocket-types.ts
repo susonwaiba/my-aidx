@@ -1,0 +1,82 @@
+export interface WebSocketMessage {
+  type: string
+  payload: unknown
+  token?: string
+}
+
+export interface WebSocketMessagePayload<T = unknown> {
+  type: string
+  payload: T
+}
+
+export interface ChatMessage {
+  message: string
+  model?: string
+  chatId?: string
+  projectId?: string
+  token?: string
+  config?: Record<string, unknown>
+}
+
+export interface CancelMessage {
+  chatId: string
+}
+
+export interface FetchProjectPayload {
+  id: string
+}
+
+export interface FetchRecentChatsPayload {
+  projectId?: string
+}
+
+export interface FetchChatMessagesPayload {
+  chatId: string
+}
+
+export interface RegenerateMessagePayload {
+  model?: string
+  chatId: string
+  messageId: string
+  config?: Record<string, unknown>
+}
+
+export interface ForkChatPayload {
+  chatId: string
+  messageId: string
+}
+
+export interface EditMessagePayload {
+  chatId: string
+  messageId: string
+  content: string
+}
+
+export interface LikeMessagePayload {
+  chatId: string
+  messageId: string
+  value: number
+}
+
+export interface ErrorPayload {
+  message: string
+}
+
+export interface AuthenticatedPayload {
+  userId: string
+}
+
+export interface CancelledPayload {
+  chatId: string
+}
+
+export interface MessageLikeUpdatedPayload {
+  messageId: string
+  likeValue: number
+  message: string
+}
+
+export interface ToastNotificationPayload {
+  message: string
+  type?: 'info' | 'success' | 'error' | 'warning'
+}

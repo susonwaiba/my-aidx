@@ -1,7 +1,6 @@
 import { db } from '@/api/lib/db'
 import { getCurrentUser } from '@/api/lib/auth'
 import { calculateTokenUsage } from '@/api/lib/llm/token-helper'
-import { mapDbMessagesForLlm } from '@/llm/message-helper'
 import {
   systemPromptCodingAgent,
   systemPromptHelpfulAssistant,
@@ -12,61 +11,33 @@ import { getRecentChats } from '@/api/services/chat.services'
 import { getChatMessages } from '@/api/services/message.services'
 import { getProject } from '@/api/services/project.services'
 import { setupDockerContainerForProject } from '@/api/lib/docker'
-import { createCompletion } from '@/llm/completion'
-import { Chat, Message } from '@generated/prisma'
+import { runChatCompletion } from '@/llm/chat-completion'
+import { Chat, Message, MessageTool } from '@generated/prisma'
 import { ProjectType } from '@/lib/project-type'
 import { WebsocketData } from '@/types/websocket'
+import { WEBSOCKET_EVENTS } from './websocket-events'
+import type {
+  WebSocketMessage,
+  ChatMessage,
+  CancelMessage,
+  FetchProjectPayload,
+  FetchRecentChatsPayload,
+  FetchChatMessagesPayload,
+} from './websocket-types'
+import {
+  getOrCreateUserSession,
+  getUserSession,
+  isSessionEmpty,
+  setUserConnection,
+  removeUserConnection,
+  getActiveGenerationState,
+  clearUserGeneration,
+  type ActiveGenerationState,
+} from './websocket-sessions'
 import { mergeMessageWithData } from '@/lib/chat-helper'
 
-export interface WebSocketMessage {
-  type: string
-  payload: any
-  token?: string
-}
-
-export interface ChatMessage {
-  message: string
-  model?: string
-  chatId?: string
-  projectId?: string
-  token?: string
-  config?: Record<string, any>
-}
-
-export interface CancelMessage {
-  chatId: string
-}
-
-// Centralized tracking for all websocket-related state per user
-interface UserWebSocketSession {
-  connection?: Bun.ServerWebSocket<WebsocketData>
-  generations: Record<string, AbortController> // key: chatId
-  generationStates: Record<string, ActiveGenerationState> // key: chatId
-}
-
-const userSessions: Record<string, UserWebSocketSession> = {}
-
-function getOrCreateUserSession(userId: string): UserWebSocketSession {
-  if (!userSessions[userId]) {
-    userSessions[userId] = {
-      connection: undefined,
-      generations: {},
-      generationStates: {},
-    }
-  }
-  return userSessions[userId]
-}
-
-interface ActiveGenerationState {
-  chatId: string
-  userId: string
-  messageId: string
-  message: Message
-  chunks: WebSocketMessage[]
-}
-
 export class WebSocketManager {
-  private ws: Bun.ServerWebSocket<WebsocketData> // Bun's WebSocket type
+  private ws: Bun.ServerWebSocket<WebsocketData>
   private userId: string | null = null
 
   constructor(ws: Bun.ServerWebSocket<WebsocketData>) {
@@ -74,32 +45,30 @@ export class WebSocketManager {
     this.setupEventHandlers()
   }
 
-  private setupEventHandlers() {
-    // Bun WebSocket doesn't have onopen, onmessage, etc.
-    // Instead, we handle messages through the server's websocket.message handler
+  get userIdValue(): string | null {
+    return this.userId
+  }
 
+  private setupEventHandlers() {
     this.sendMessage({
-      type: 'connected',
+      type: WEBSOCKET_EVENTS.CONNECTED,
       payload: { message: 'Connected to chat server' },
     })
   }
 
-  public async handleIncomingMessage(message: any) {
+  public async handleIncomingMessage(message: unknown) {
     try {
       const data: WebSocketMessage =
         typeof message === 'string' ? JSON.parse(message) : message
 
-      // If not authenticated, try to authenticate with token from payload
       if (!this.userId && this.ws.data.token) {
         await this.handleAuthentication({ token: this.ws.data.token })
-        // If authentication successful, continue with chat message
         if (this.userId) {
           await this.handleMessage(data)
         }
       } else if (!this.userId) {
-        // If not authenticated and no token provided, send error
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: {
             message: 'Not authenticated. Please provide a valid token.',
           },
@@ -110,7 +79,7 @@ export class WebSocketManager {
     } catch (error) {
       console.error('Error parsing WebSocket message:', error)
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: { message: 'Invalid message format' },
       })
     }
@@ -118,131 +87,106 @@ export class WebSocketManager {
 
   private async handleMessage(data: WebSocketMessage) {
     switch (data.type) {
-      case 'fetch_project': {
-        if (data.payload?.id) {
-          getProject({ id: data.payload.id }).then((val) => {
-            this.sendMessage({
-              type: 'project',
-              payload: val,
-            })
-            if (
-              this.userId &&
-              val?.type === ProjectType.DOCKER_CONTAINER_NEXTJS
-            ) {
-              setupDockerContainerForProject({
-                userId: this.userId,
-                projectId: data.payload.id,
-                onMessage: async (message) => {
-                  this.sendMessage({
-                    type: 'toast_notification',
-                    payload: message,
-                  })
-                },
-              })
-            }
-          })
-        }
+      case WEBSOCKET_EVENTS.FETCH_PROJECT: {
+        await this.handleFetchProject(data.payload as FetchProjectPayload)
         break
       }
-      case 'fetch_recent_chats': {
-        if (data.payload?.projectId) {
-          this.handleMessage({
-            type: 'fetch_project',
-            payload: {
-              id: data.payload?.projectId,
-            },
-          })
-        }
-        getRecentChats(data.payload).then((val) => {
-          this.sendMessage({
-            type: 'recent_chats',
-            payload: val,
-          })
-        })
+      case WEBSOCKET_EVENTS.FETCH_RECENT_CHATS: {
+        await this.handleFetchRecentChats(
+          data.payload as FetchRecentChatsPayload
+        )
         break
       }
-      case 'fetch_chat_messages':
-        if (data.payload?.chatId) {
-          // After reconnect, re-stream any active generations
-          // for this user so that the client can reconstruct
-          // in-progress responses after a page refresh.
-          this.replayActiveGenerationsForUser(data.payload.chatId)
-          // getChat({ id: data.payload.chatId }).then((val) => {
-          //   this.sendMessage({ type: 'update_chat', payload: val })
-          // })
-          getChatMessages(data.payload).then((val) => {
-            this.sendMessage({
-              type: 'chat_messages',
-              payload: val,
-            })
-          })
-        } else {
-          this.sendMessage({
-            type: 'error',
-            payload: { message: 'ChatId not found' },
-          })
-        }
+      case WEBSOCKET_EVENTS.FETCH_CHAT_MESSAGES: {
+        await this.handleFetchChatMessages(
+          data.payload as FetchChatMessagesPayload
+        )
         break
-      case 'chat_message':
-        await this.handleChatMessage(data.payload)
+      }
+      case WEBSOCKET_EVENTS.CHAT_MESSAGE: {
+        await this.handleChatMessage(data.payload as ChatMessage)
         break
-      case 'cancel_generation':
-        await this.handleCancelGeneration(data.payload)
+      }
+      case WEBSOCKET_EVENTS.CANCEL_GENERATION: {
+        await this.handleCancelGeneration(data.payload as CancelMessage)
         break
-      case 'regenerate_message':
+      }
+      case WEBSOCKET_EVENTS.REGENERATE_MESSAGE: {
         await this.handleRegenerateMessage(data.payload)
         break
-      case 'fork_chat':
+      }
+      case WEBSOCKET_EVENTS.FORK_CHAT: {
         await this.handleForkChat(data.payload)
         break
-      case 'edit_message':
+      }
+      case WEBSOCKET_EVENTS.EDIT_MESSAGE: {
         await this.handleEditMessage(data.payload)
         break
-      case 'like_message': {
-        const { chatId, messageId, value } = data.payload as any
-        const message = await db.message.findFirst({
-          where: {
-            id: messageId,
-            chatId,
-          },
-        })
-        if (!message) {
-          this.sendMessage({
-            type: 'error',
-            payload: { message: 'Message not found' },
-          })
-          return
-        }
-        await db.message.update({
-          where: {
-            id: messageId,
-            chatId,
-          },
-          data: {
-            like: value,
-          },
-        })
-        this.sendMessage({
-          type: 'message_like_updated',
-          payload: {
-            messageId,
-            likeValue: value,
-            message:
-              value === 0
-                ? 'Like removed'
-                : value > 0
-                  ? 'Message liked'
-                  : 'Message disliked',
-          },
-        })
+      }
+      case WEBSOCKET_EVENTS.LIKE_MESSAGE: {
+        await this.handleLikeMessage(data.payload)
         break
       }
       default:
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Unknown message type' },
         })
     }
+  }
+
+  private async handleFetchProject(payload: { id: string }) {
+    if (!payload.id) return
+
+    const project = await getProject({ id: payload.id })
+
+    this.sendMessage({
+      type: WEBSOCKET_EVENTS.PROJECT,
+      payload: project,
+    })
+
+    if (this.userId && project?.type === ProjectType.DOCKER_CONTAINER_NEXTJS) {
+      setupDockerContainerForProject({
+        userId: this.userId,
+        projectId: payload.id,
+        onMessage: async (message) => {
+          this.sendMessage({
+            type: WEBSOCKET_EVENTS.TOAST_NOTIFICATION,
+            payload: message,
+          })
+        },
+      })
+    }
+  }
+
+  private async handleFetchRecentChats(payload: { projectId?: string }) {
+    if (payload.projectId) {
+      await this.handleFetchProject({ id: payload.projectId })
+    }
+
+    const chats = await getRecentChats(payload)
+    this.sendMessage({
+      type: WEBSOCKET_EVENTS.RECENT_CHATS,
+      payload: chats,
+    })
+  }
+
+  private async handleFetchChatMessages(payload: { chatId: string }) {
+    if (!payload.chatId) {
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'ChatId not found' },
+      })
+      return
+    }
+
+    this.replayActiveGenerationsForUser(payload.chatId)
+
+    const messages = await getChatMessages(payload)
+    this.sendMessage({
+      type: WEBSOCKET_EVENTS.CHAT_MESSAGES,
+      payload: messages,
+    })
   }
 
   private async handleAuthentication(payload: { token: string }) {
@@ -251,7 +195,6 @@ export class WebSocketManager {
         throw new Error('No token provided')
       }
 
-      // Create a mock request object for authentication
       const mockRequest = {
         headers: new Headers({
           Cookie: `${env.APP_KEY}_session_token=${payload.token}`,
@@ -261,15 +204,17 @@ export class WebSocketManager {
       const user = await getCurrentUser(mockRequest)
       this.userId = user.id
 
-      // Store/update connection for this user
       const session = getOrCreateUserSession(user.id)
       session.connection = this.ws
 
-      this.sendMessage({ type: 'authenticated', payload: { userId: user.id } })
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.AUTHENTICATED,
+        payload: { userId: user.id },
+      })
     } catch (error) {
       console.error('WebSocket authentication error:', error)
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: {
           message:
             'Authentication failed: ' +
@@ -282,25 +227,25 @@ export class WebSocketManager {
   private replayActiveGenerationsForUser(chatId: string) {
     if (!this.userId) return
 
-    const session = userSessions[this.userId]
-    if (!session) return
-
-    const state = session.generationStates[chatId]
+    const state = getActiveGenerationState(this.userId, chatId)
     if (!state) return
 
-    // Rebuild a single merged message from the original message and all chunks
-    let mergedMessage: any = {
+    let mergedMessage: unknown = {
       ...state.message,
-      MessageTool: (state.message as any)['MessageTool'] ?? [],
+      MessageTool:
+        (state.message as unknown as Record<string, unknown>)['MessageTool'] ??
+        [],
     }
 
     for (const chunk of state.chunks) {
-      mergedMessage = mergeMessageWithData(mergedMessage, chunk.payload)
+      mergedMessage = mergeMessageWithData(
+        mergedMessage as Message & { MessageTool?: MessageTool[] },
+        chunk.payload as Record<string, unknown>
+      )
     }
 
-    // Send a single start event with the fully merged message
     this.sendMessage({
-      type: 'message_stream_start',
+      type: WEBSOCKET_EVENTS.MESSAGE_STREAM_START,
       payload: mergedMessage,
     })
   }
@@ -308,7 +253,7 @@ export class WebSocketManager {
   private async handleChatMessage(payload: ChatMessage) {
     if (!this.userId) {
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: {
           message: 'Not authenticated. Please provide a valid token.',
         },
@@ -328,7 +273,7 @@ export class WebSocketManager {
       const modelNames = Object.keys(LLM_CONFIGS)
       if (!modelNames?.includes(model)) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Unknown model!' },
         })
         return
@@ -342,13 +287,12 @@ export class WebSocketManager {
 
       if (chatId && !chat) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Chat not found' },
         })
         return
       }
 
-      // Create a new chat if none exists
       if (!chat) {
         const title = message.split(' ').slice(0, 5).join(' ') + '...'
         chat = await db.chat.create({
@@ -361,20 +305,23 @@ export class WebSocketManager {
         })
       }
 
-      // Send new chat info if it's a new chat else send updated chat
       if (!chatId) {
-        this.sendMessage({ type: 'new_chat_start', payload: chat })
+        this.sendMessage({
+          type: WEBSOCKET_EVENTS.NEW_CHAT_START,
+          payload: chat,
+        })
       } else {
         chat = await db.chat.update({
           where: { id: chat.id },
           data: { isGenerating: true },
         })
-        this.sendMessage({ type: 'update_chat', payload: chat })
+        this.sendMessage({
+          type: WEBSOCKET_EVENTS.UPDATE_CHAT,
+          payload: chat,
+        })
       }
 
-      // Calculate token usage for user message
       const userTokenUsage = calculateTokenUsage(message)
-      // Save user message
       const userMessage = await db.message.create({
         data: {
           userId: chat!.userId,
@@ -387,18 +334,16 @@ export class WebSocketManager {
         },
       })
 
-      // Send user message confirmation
       this.sendMessage({
-        type: 'user_message',
+        type: WEBSOCKET_EVENTS.USER_MESSAGE,
         payload: userMessage,
       })
 
-      // Start AI generation
       await this.generateAIResponse({ chat, model, config })
     } catch (error) {
       console.error('Chat message error:', error)
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: { message: 'Internal server error' },
       })
     }
@@ -408,14 +353,10 @@ export class WebSocketManager {
     chat,
     model,
     config,
-    parentMessageId,
-    rootMessageId,
   }: {
     chat: Chat
     model: string
-    config?: Record<string, any>
-    parentMessageId?: string
-    rootMessageId?: string
+    config?: Record<string, unknown>
   }) {
     try {
       if (!this.userId) {
@@ -455,230 +396,98 @@ export class WebSocketManager {
         }
       }
 
-      // Get chat history to provide context
-      const messages = await db.message.findMany({
-        where: {
-          chatId: chat.id,
-          deletedAt: null,
-        },
-        include: {
-          MessageTool: true,
-        },
-        orderBy: {
-          createdAt: 'asc',
-        },
-      })
-      const formattedMessages = mapDbMessagesForLlm(messages)
-
-      // if (abortController.signal.aborted) {
-      //   console.debug('Generation cancelled')
-      //   return
-      // }
-
-      // Create empty AI message record for streaming
-      let emptyAiMessage: Message = await db.message.create({
-        data: {
-          userId: chat.userId,
-          projectId: chat.projectId,
-          chatId: chat.id,
-          content: '', // Empty content initially
-          role: 'assistant',
-          model: model,
-          parentMessageId: parentMessageId,
-          rootMessageId: rootMessageId,
-          tokenUsage: 0, // Will be updated later
-        },
-      })
-      // Send the empty AI message ID to frontend
-      this.sendMessage({
-        type: 'message_stream_start',
-        payload: emptyAiMessage,
-      })
+      let emptyAiMessage: Message | null = null
 
       const generationSession = getOrCreateUserSession(chat.userId)
-      // Track this in-flight generation so we can replay partial results on reconnect.
-      generationSession.generationStates[chat.id] = {
+
+      await runChatCompletion({
         chatId: chat.id,
         userId: chat.userId,
-        messageId: emptyAiMessage.id,
-        message: emptyAiMessage,
-        chunks: [],
-      }
-
-      const toolIdVsMessageId: Record<string, string> = {}
-      await createCompletion({
-        model: model,
-        think: config?.think,
-        // verbose: true,
-        systemPrompt: systemPrompt,
-        messages: formattedMessages,
-        project: projectInfo,
-        onMessage: async (val) => {
-          if (
-            val.id &&
-            emptyAiMessage?.responseJson !== null &&
-            (emptyAiMessage?.responseJson as any)?.id !== val.id
-          ) {
-            // Create empty AI message record for streaming
-            emptyAiMessage = await db.message.create({
-              data: {
-                userId: chat.userId,
-                projectId: chat.projectId,
-                chatId: chat.id,
-                content: '', // Empty content initially
-                role: 'assistant',
-                model: model,
-                tokenUsage: 0, // Will be updated later
-              },
-            })
-
-            // Send the empty AI message ID to frontend
-            this.sendMessage({
-              type: 'message_stream_start',
-              payload: emptyAiMessage,
-            })
-
-            // Reset active generation state for this chat
-            const generationSession = getOrCreateUserSession(chat.userId)
+        projectId: chat.projectId,
+        model,
+        systemPrompt,
+        abortSignal: abortController.signal,
+        config,
+        onCallbacks: (callbacks) => {
+          callbacks.onStreamStart = (message: Message) => {
+            emptyAiMessage = message
             generationSession.generationStates[chat.id] = {
               chatId: chat.id,
               userId: chat.userId,
-              messageId: emptyAiMessage.id,
-              message: emptyAiMessage,
+              messageId: message.id,
+              message,
               chunks: [],
             }
+            this.sendMessage({
+              type: WEBSOCKET_EVENTS.MESSAGE_STREAM_START,
+              payload: message,
+            })
           }
-          const streamChunk: WebSocketMessage = {
-            type: 'message_stream',
-            payload: {
-              id: emptyAiMessage.id,
-              responseJson: val._printableFields,
-            },
-          }
-          this.sendMessage(streamChunk)
 
-          const generationSession = userSessions[chat.userId]
-          if (generationSession) {
+          callbacks.onStreamChunk = (chunk: WebSocketMessage) => {
+            this.sendMessage(chunk)
             const state = generationSession.generationStates[chat.id]
             if (state) {
-              state.chunks.push(streamChunk)
+              state.chunks.push(chunk)
             }
           }
-          if (val.tool_calls) {
-            for (const tool of val.tool_calls) {
-              if (tool.id) {
-                toolIdVsMessageId[tool.id] = emptyAiMessage.id
-              }
-            }
-          }
-        },
-        onFinalMessage: async (val) => {
-          const endChunk: WebSocketMessage = {
-            type: 'message_stream_end',
-            payload: {
-              id: emptyAiMessage.id,
-              chatId: emptyAiMessage.chatId,
-              projectId: emptyAiMessage.projectId,
-              responseJson: val._printableFields,
-            },
-          }
-          this.sendMessage(endChunk)
 
-          const generationSession = userSessions[chat.userId]
-          if (generationSession) {
+          callbacks.onStreamEnd = (chunk: WebSocketMessage) => {
+            this.sendMessage(chunk)
             const state = generationSession.generationStates[chat.id]
             if (state) {
-              state.chunks.push(endChunk)
+              state.chunks.push(chunk)
             }
           }
-          emptyAiMessage = await db.message.update({
-            where: { id: emptyAiMessage.id },
-            data: {
-              content: val.content.toString(),
-              responseJson: val._printableFields as any,
-            },
-          })
-          // emptyAiMessage = null
-        },
-        onToolMessage: async (val) => {
-          if (val.id) {
-            let messageId: string | undefined
-            let toolCallId: string | undefined
 
-            if (val.id.startsWith('run-') && val.id.includes('-tool-')) {
-              const previousId = val.id.split('-tool-')[1]
-              if (previousId && toolIdVsMessageId[previousId]) {
-                messageId = toolIdVsMessageId[previousId]
-                toolCallId = previousId
-              }
-            } else if (val.id.startsWith('fallback-')) {
-              if (toolIdVsMessageId[val.id]) {
-                messageId = toolIdVsMessageId[val.id]
-                toolCallId = val.id
-              }
-            }
-
-            if (messageId && toolCallId) {
-              const newMessageTool = await db.messageTool.create({
-                data: {
-                  chatId: chat.id,
-                  messageId,
-                  toolCallId,
-                  responseJson: {
-                    ...val._printableFields,
-                    status: val.lc_kwargs.status,
-                  },
-                },
-              })
-              const toolChunk: WebSocketMessage = {
-                type: 'message_stream',
-                payload: {
-                  id: messageId,
-                  MessageTool: [newMessageTool],
-                },
-              }
-              this.sendMessage(toolChunk)
-
-              const generationSession = userSessions[chat.userId]
-              if (generationSession) {
-                const state = generationSession.generationStates[chat.id]
-                if (state) {
-                  state.chunks.push(toolChunk)
-                }
-              }
+          callbacks.onToolMessage = (chunk: WebSocketMessage) => {
+            this.sendMessage(chunk)
+            const state = generationSession.generationStates[chat.id]
+            if (state) {
+              state.chunks.push(chunk)
             }
           }
+
+          callbacks.onError = (message: string) => {
+            this.sendMessage({
+              type: WEBSOCKET_EVENTS.ERROR,
+              payload: { message },
+            })
+          }
+
+          callbacks.onEnd = () => {
+            this.sendMessage({
+              type: WEBSOCKET_EVENTS.END,
+              payload: {},
+            })
+          }
         },
-        abortSignal: abortController.signal,
       })
-
-      this.sendMessage({ type: 'end', payload: {} })
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('AI generation error:', error)
-      if (error?.name !== 'AbortError') {
+      if (error instanceof Error && error.name !== 'AbortError') {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'AI generation failed' },
         })
       }
     } finally {
-      const session = userSessions[chat.userId]
-      if (session) {
-        delete session.generations[chat.id]
-        delete session.generationStates[chat.id]
-      }
+      clearUserGeneration(chat.userId, chat.id)
       const updatedChat = await db.chat.update({
         where: { id: chat.id },
         data: { isGenerating: false },
       })
-      this.sendMessage({ type: 'update_chat', payload: updatedChat })
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.UPDATE_CHAT,
+        payload: updatedChat,
+      })
     }
   }
 
-  private async handleRegenerateMessage(payload: any) {
+  private async handleRegenerateMessage(payload: unknown) {
     if (!this.userId) {
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: {
           message: 'Not authenticated. Please provide a valid token.',
         },
@@ -687,12 +496,22 @@ export class WebSocketManager {
     }
 
     try {
-      const { model = LLM_DEFAULT_MODEL, chatId, messageId, config } = payload
+      const {
+        model = LLM_DEFAULT_MODEL,
+        chatId,
+        messageId,
+        config,
+      } = payload as {
+        model?: string
+        chatId: string
+        messageId: string
+        config?: Record<string, unknown>
+      }
 
       const modelNames = Object.keys(LLM_CONFIGS)
       if (!modelNames?.includes(model)) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Unknown model!' },
         })
         return
@@ -706,17 +525,20 @@ export class WebSocketManager {
 
       if (!chat) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Chat not found' },
         })
         return
-      } else {
-        chat = await db.chat.update({
-          where: { id: chat.id },
-          data: { isGenerating: true },
-        })
-        this.sendMessage({ type: 'update_chat', payload: chat })
       }
+
+      chat = await db.chat.update({
+        where: { id: chat.id },
+        data: { isGenerating: true },
+      })
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.UPDATE_CHAT,
+        payload: chat,
+      })
 
       const targetMessage = await db.message.findFirst({
         where: {
@@ -724,13 +546,15 @@ export class WebSocketManager {
           chatId,
         },
       })
+
       if (!targetMessage) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Message not found' },
         })
         return
       }
+
       await db.message.updateMany({
         where: {
           chatId: chat.id,
@@ -743,31 +567,24 @@ export class WebSocketManager {
         },
       })
 
-      // Start AI generation
       await this.generateAIResponse({
         chat,
         model,
         config,
-        parentMessageId: targetMessage.id,
-        rootMessageId: targetMessage.rootMessageId ?? targetMessage.id,
       })
     } catch (error) {
       console.error('Chat message error:', error)
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: { message: 'Internal server error' },
       })
     }
   }
 
-  private async handleEditMessage(payload: {
-    chatId: string
-    messageId: string
-    content: string
-  }) {
+  private async handleEditMessage(payload: unknown) {
     if (!this.userId) {
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: {
           message: 'Not authenticated. Please provide a valid token.',
         },
@@ -776,24 +593,32 @@ export class WebSocketManager {
     }
 
     try {
-      const { chatId, messageId, content } = payload
+      const { chatId, messageId, content } = payload as {
+        chatId: string
+        messageId: string
+        content: string
+      }
 
       const message = await db.message.findFirst({
         where: { id: messageId, chatId, userId: this.userId, deletedAt: null },
         include: { MessageTool: true },
       })
+
       if (!message) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Message not found' },
         })
         return
       }
 
-      const updateData: Record<string, any> = { content }
+      const updateData: Record<string, unknown> = { content }
 
       if (message.role === 'assistant' && message.responseJson) {
-        const responseJson = { ...(message.responseJson as any), content }
+        const responseJson = {
+          ...(message.responseJson as Record<string, unknown>),
+          content,
+        }
         updateData.responseJson = responseJson
       }
 
@@ -804,22 +629,22 @@ export class WebSocketManager {
       })
 
       this.sendMessage({
-        type: 'message_edited',
+        type: WEBSOCKET_EVENTS.MESSAGE_EDITED,
         payload: updatedMessage,
       })
     } catch (error) {
       console.error('Edit message error:', error)
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: { message: 'Failed to edit message' },
       })
     }
   }
 
-  private async handleForkChat(payload: { chatId: string; messageId: string }) {
+  private async handleForkChat(payload: unknown) {
     if (!this.userId) {
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: {
           message: 'Not authenticated. Please provide a valid token.',
         },
@@ -828,14 +653,18 @@ export class WebSocketManager {
     }
 
     try {
-      const { chatId, messageId } = payload
+      const { chatId, messageId } = payload as {
+        chatId: string
+        messageId: string
+      }
 
       const sourceChat = await db.chat.findUnique({
         where: { id: chatId, userId: this.userId },
       })
+
       if (!sourceChat) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Chat not found' },
         })
         return
@@ -844,9 +673,10 @@ export class WebSocketManager {
       const targetMessage = await db.message.findFirst({
         where: { id: messageId, chatId, deletedAt: null },
       })
+
       if (!targetMessage) {
         this.sendMessage({
-          type: 'error',
+          type: WEBSOCKET_EVENTS.ERROR,
           payload: { message: 'Message not found' },
         })
         return
@@ -907,57 +737,111 @@ export class WebSocketManager {
       }
 
       this.sendMessage({
-        type: 'fork_chat_created',
+        type: WEBSOCKET_EVENTS.FORK_CHAT_CREATED,
         payload: forkedChat,
       })
     } catch (error) {
       console.error('Fork chat error:', error)
       this.sendMessage({
-        type: 'error',
+        type: WEBSOCKET_EVENTS.ERROR,
         payload: { message: 'Failed to fork chat' },
       })
     }
   }
 
-  private async handleCancelGeneration(payload: CancelMessage) {
-    const { chatId } = payload
-    if (chatId) {
-      if (!this.userId) {
-        this.sendMessage({
-          type: 'error',
-          payload: {
-            message: 'Not authenticated. Please provide a valid token.',
-          },
-        })
-        return
-      }
-
-      const session = userSessions[this.userId]
-      const abortController = session?.generations[chatId]
-
-      if (!abortController) {
-        this.sendMessage({
-          type: 'error',
-          payload: { message: 'Chat not found' },
-        })
-        return
-      }
-
-      abortController.abort()
-      delete session.generations[chatId]
-      delete session.generationStates[chatId]
-      this.sendMessage({ type: 'cancelled', payload: { chatId } })
+  private async handleLikeMessage(payload: unknown) {
+    const { chatId, messageId, value } = payload as {
+      chatId: string
+      messageId: string
+      value: number
     }
+
+    const message = await db.message.findFirst({
+      where: {
+        id: messageId,
+        chatId,
+      },
+    })
+
+    if (!message) {
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Message not found' },
+      })
+      return
+    }
+
+    await db.message.update({
+      where: {
+        id: messageId,
+        chatId,
+      },
+      data: {
+        like: value,
+      },
+    })
+
+    this.sendMessage({
+      type: WEBSOCKET_EVENTS.MESSAGE_LIKE_UPDATED,
+      payload: {
+        messageId,
+        likeValue: value,
+        message:
+          value === 0
+            ? 'Like removed'
+            : value > 0
+              ? 'Message liked'
+              : 'Message disliked',
+      },
+    })
   }
 
-  private sendMessage(message: WebSocketMessage) {
+  private async handleCancelGeneration(payload: CancelMessage) {
+    const { chatId } = payload
+
+    if (!chatId) {
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'ChatId required' },
+      })
+      return
+    }
+
+    if (!this.userId) {
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: {
+          message: 'Not authenticated. Please provide a valid token.',
+        },
+      })
+      return
+    }
+
+    const session = getUserSession(this.userId)
+    const abortController = session?.generations[chatId]
+
+    if (!abortController) {
+      this.sendMessage({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Chat not found' },
+      })
+      return
+    }
+
+    abortController.abort()
+    clearUserGeneration(this.userId, chatId)
+
+    this.sendMessage({
+      type: WEBSOCKET_EVENTS.CANCELLED,
+      payload: { chatId },
+    })
+  }
+
+  public sendMessage(message: WebSocketMessage) {
     try {
-      // Prefer the latest active connection for this user so that
-      // long-running generations can continue streaming even if the
-      // client refreshes and establishes a new WebSocket connection.
       let targetWs = this.ws
       if (this.userId) {
-        const session = userSessions[this.userId]
+        const session = getUserSession(this.userId)
         if (session?.connection) {
           targetWs = session.connection
         }
@@ -969,18 +853,14 @@ export class WebSocketManager {
     }
   }
 
-  private cleanup() {
+  public cleanup() {
     if (this.userId) {
-      const session = userSessions[this.userId]
-      if (session) {
-        session.connection = undefined
-        // Leave generations and states as-is; they are managed per chat lifecycle
-        if (
-          !session.connection &&
-          Object.keys(session.generations).length === 0 &&
-          Object.keys(session.generationStates).length === 0
-        ) {
-          delete userSessions[this.userId]
+      removeUserConnection(this.userId)
+      if (isSessionEmpty(this.userId)) {
+        const session = getUserSession(this.userId)
+        if (session) {
+          session.generations = {}
+          session.generationStates = {}
         }
       }
     }
@@ -989,15 +869,12 @@ export class WebSocketManager {
 
 export function handleWebSocketUpgrade(req: Request): Response | undefined {
   try {
-    // Check if this is a WebSocket upgrade request
     const upgrade = req.headers.get('upgrade')
 
     if (upgrade !== 'websocket') {
       return new Response('Expected websocket upgrade', { status: 400 })
     }
 
-    // In Bun, WebSocket upgrades are handled by the server configuration
-    // We need to return a response that indicates this is a WebSocket endpoint
     return new Response('WebSocket endpoint', {
       status: 101,
       headers: {

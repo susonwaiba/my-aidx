@@ -28,6 +28,7 @@ enum ProjectType {
   DEFAULT
   DOCKER_CONTAINER_NEXTJS
   LOCAL
+  CODE
 }
 
 model User {

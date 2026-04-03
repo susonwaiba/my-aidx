@@ -5,12 +5,20 @@ import { createContext, useContext, useState } from 'react'
 
 const CHAT_SESSION_CONFIG_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_chat_session_config`
 
+export enum CodeHarness {
+  CLAUDE = 'claude',
+  CODEX = 'codex',
+  GEMINI = 'gemini',
+  OPENCODE = 'opencode',
+}
+
 export interface ChatSessionConfig {
   selectedModel?: string
   think?: boolean
   thinkingEffort?: string
   enableTools?: boolean
   allowedTools?: string[]
+  codeHarness?: CodeHarness
 }
 
 export type ChatSessionMessage = Message & {
@@ -124,7 +132,10 @@ export function ChatSessionContextProvider({
       const lastMessage = newItems[newItems.length - 1]
       if (lastMessage) {
         if (lastMessage?.id === data.id) {
-          newItems[newItems.length - 1].responseJson = data.responseJson
+          newItems[newItems.length - 1] = mergeMessageWithData(
+            lastMessage,
+            data
+          )
           return {
             items: newItems,
             rowCount: prev.rowCount,
@@ -133,7 +144,10 @@ export function ChatSessionContextProvider({
       } else {
         const secondLastMessage = newItems[prev.items.length - 2]
         if (secondLastMessage?.id === data.id) {
-          newItems[newItems.length - 1].responseJson = data.responseJson
+          newItems[newItems.length - 1] = mergeMessageWithData(
+            newItems[newItems.length - 1],
+            data
+          )
           return {
             items: newItems,
             rowCount: prev.rowCount,

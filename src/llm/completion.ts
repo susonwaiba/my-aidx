@@ -44,7 +44,9 @@ export const createCompletion = async (props: CreateCompletionProps) => {
   })
 
   const isLocalProject =
-    props.project?.type === ProjectType.LOCAL && props.project?.projectPath
+    (props.project?.type === ProjectType.LOCAL ||
+      props.project?.type === ProjectType.CODE) &&
+    props.project?.projectPath
 
   const localTools =
     isLocalProject && props.project?.projectPath
