@@ -73,10 +73,11 @@ export async function runCodeHarnessCompletion({
   console.log('[CODE HARNESS] Project path:', projectPath)
   console.log('[CODE HARNESS] Existing session ID:', existingSessionId)
 
-  let finalResult = ''
+  let streamedAssistant = ''
+  let streamedReasoning = ''
   let capturedSessionId = existingSessionId
 
-  await executeHarnessCommand({
+  const harnessResult = await executeHarnessCommand({
     command: userMessage,
     projectPath,
     harnessType: codeHarness,
@@ -85,22 +86,28 @@ export async function runCodeHarnessCompletion({
     callbacks: {
       onChunk: (content: string) => {
         console.log('[CODE HARNESS] Chunk:', content.slice(0, 100))
+        streamedAssistant += content
         callbacks.onStreamChunk({
           type: 'message_stream',
           payload: {
             id: emptyAiMessage.id,
-            responseJson: { content },
+            responseJson: { content: streamedAssistant },
           },
         })
-        finalResult += content
       },
       onThinking: (thinking: string) => {
         console.log('[CODE HARNESS] Thinking:', thinking.slice(0, 100))
+        streamedReasoning =
+          streamedReasoning.length > 0
+            ? `${streamedReasoning}\n${thinking}`
+            : thinking
         callbacks.onStreamChunk({
           type: 'message_stream',
           payload: {
             id: emptyAiMessage.id,
-            responseJson: { content: `[Thinking: ${thinking}]\n` },
+            responseJson: {
+              additional_kwargs: { reasoning_content: streamedReasoning },
+            },
           },
         })
       },
@@ -134,13 +141,19 @@ export async function runCodeHarnessCompletion({
     },
   })
 
+  const sessionForChat = harnessResult.sessionId ?? capturedSessionId
+
   await db.chat.update({
     where: { id: chatId },
     data: {
       codeHarness,
-      harnessSessionId: capturedSessionId,
+      harnessSessionId: sessionForChat,
     },
   })
+
+  const responseJsonForStore =
+    harnessResult.llmResponse ??
+    ({ content: harnessResult.content } as Record<string, unknown>)
 
   const endChunk: WebSocketMessage = {
     type: 'message_stream_end',
@@ -148,7 +161,7 @@ export async function runCodeHarnessCompletion({
       id: emptyAiMessage.id,
       chatId,
       projectId,
-      responseJson: { content: finalResult },
+      responseJson: responseJsonForStore,
     },
   }
   callbacks.onStreamEnd(endChunk)
@@ -157,8 +170,8 @@ export async function runCodeHarnessCompletion({
     await db.message.update({
       where: { id: emptyAiMessage.id },
       data: {
-        content: finalResult,
-        responseJson: { content: finalResult } as any,
+        content: harnessResult.content,
+        responseJson: responseJsonForStore as any,
       },
     })
   }

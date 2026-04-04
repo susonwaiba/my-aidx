@@ -1,6 +1,16 @@
 import { tool, ToolRuntime } from 'langchain'
 import z from 'zod'
 
+import {
+  applyClaudeStreamEvent,
+  createEmptyLlmHiResponse,
+  parseClaudeCodeStreamObject,
+  type ClaudeStreamEvent,
+  type LlmHiLikeResponse,
+} from '@/llm/tools/claude-code-stream-json'
+
+export type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
+
 export interface HarnessStreamCallbacks {
   onChunk?: (content: string) => void
   onToolUse?: (toolUse: {
@@ -10,11 +20,16 @@ export interface HarnessStreamCallbacks {
     status: 'started' | 'completed' | 'error'
   }) => void
   onThinking?: (thinking: string) => void
-  onComplete?: (result: { content: string; exitCode: number }) => void
+  onComplete?: (result: {
+    content: string
+    exitCode: number
+    llmResponse?: LlmHiLikeResponse
+  }) => void
   onSessionId?: (sessionId: string) => void
 }
 
-export interface HarnessMessage {
+/** Non–Claude Code harnesses: loose NDJSON shape */
+interface GenericHarnessMessage {
   type: string
   subtype?: string
   message?: {
@@ -37,12 +52,161 @@ export interface HarnessMessage {
   }
 }
 
+function createPendingHarnessMessageId(): string {
+  return `harness-pending-${crypto.randomUUID()}`
+}
+
+function syncToolUsesFromLlm(
+  llmState: LlmHiLikeResponse,
+  toolUses: Array<{
+    name: string
+    id: string
+    input: Record<string, unknown>
+    output?: string
+  }>
+): void {
+  toolUses.length = 0
+  for (const tc of llmState.tool_calls) {
+    toolUses.push({ name: tc.name, id: tc.id, input: tc.args })
+  }
+}
+
+function dispatchClaudeEvents(
+  events: ClaudeStreamEvent[],
+  callbacks: HarnessStreamCallbacks | undefined,
+  llmState: LlmHiLikeResponse,
+  flags: {
+    sessionIdCallbackSent: boolean
+    sawAssistantText: boolean
+  }
+): { sessionIdCallbackSent: boolean; sawAssistantText: boolean } {
+  let sessionIdCallbackSent = flags.sessionIdCallbackSent
+  let sawAssistantText = flags.sawAssistantText
+
+  for (const event of events) {
+    applyClaudeStreamEvent(llmState, event)
+
+    switch (event.kind) {
+      case 'session': {
+        if (!sessionIdCallbackSent) {
+          callbacks?.onSessionId?.(event.sessionId)
+          sessionIdCallbackSent = true
+        }
+        break
+      }
+      case 'assistant_text': {
+        sawAssistantText = true
+        callbacks?.onChunk?.(event.text)
+        break
+      }
+      case 'assistant_thinking': {
+        callbacks?.onThinking?.(event.text)
+        break
+      }
+      case 'tool_use': {
+        callbacks?.onToolUse?.({
+          name: event.name,
+          input: event.input,
+          status: 'started',
+        })
+        break
+      }
+      case 'result': {
+        if (event.sessionId && !sessionIdCallbackSent) {
+          callbacks?.onSessionId?.(event.sessionId)
+          sessionIdCallbackSent = true
+        }
+        if (event.resultText && !sawAssistantText) {
+          callbacks?.onChunk?.(event.resultText)
+          sawAssistantText = true
+        }
+        break
+      }
+      default: {
+        break
+      }
+    }
+  }
+
+  return { sessionIdCallbackSent, sawAssistantText }
+}
+
+function parseGenericHarnessMessage(
+  data: GenericHarnessMessage,
+  callbacks?: HarnessStreamCallbacks
+): {
+  content?: string
+  sessionId?: string
+  toolUse?: {
+    name: string
+    id: string
+    input: Record<string, unknown>
+    output?: string
+  }
+} {
+  const result: {
+    content?: string
+    sessionId?: string
+    toolUse?: {
+      name: string
+      id: string
+      input: Record<string, unknown>
+      output?: string
+    }
+  } = {}
+
+  if (data.type === 'system') {
+    if (data.session_id) {
+      result.sessionId = data.session_id
+      callbacks?.onSessionId?.(data.session_id)
+    }
+  } else if (data.type === 'assistant' && data.message) {
+    if (data.session_id) {
+      result.sessionId = data.session_id
+      callbacks?.onSessionId?.(data.session_id)
+    }
+    const content = data.message.content || []
+    for (const item of content) {
+      if (item.type === 'text' && item.text) {
+        callbacks?.onChunk?.(item.text)
+        result.content = (result.content || '') + item.text
+      } else if (item.type === 'thinking' && item.thinking) {
+        callbacks?.onThinking?.(item.thinking)
+      }
+    }
+  } else if (data.type === 'tool_use' && data.tool_use) {
+    callbacks?.onToolUse?.({
+      name: data.tool_use.name,
+      input: data.tool_use.input,
+      status: 'started',
+    })
+    result.toolUse = {
+      name: data.tool_use.name,
+      id: data.tool_use.id,
+      input: data.tool_use.input,
+    }
+  } else if (data.type === 'result' || data.type === 'complete') {
+    if (data.session_id) {
+      result.sessionId = data.session_id
+      callbacks?.onSessionId?.(data.session_id)
+    }
+    if (data.result) {
+      result.content = data.result
+    }
+  }
+
+  return result
+}
+
 export const getExecuteHarnessCommand = ({
   projectPath,
   harnessType,
+  existingSessionId,
 }: {
   projectPath: string
   harnessType: string
+  /** When set (e.g. from Chat.harnessSessionId), Claude resumes this session instead of starting new. */
+  existingSessionId?: string
 }) => {
   return tool(
     async (input, config: ToolRuntime) => {
@@ -59,6 +223,9 @@ export const getExecuteHarnessCommand = ({
       )
 
       const callbacks: HarnessStreamCallbacks = {
+        onSessionId: (sessionId: string) => {
+          config.writer?.(`[Harness session: ${sessionId}]\n`)
+        },
         onChunk: (content: string) => {
           config.writer?.(content)
         },
@@ -79,6 +246,7 @@ export const getExecuteHarnessCommand = ({
           command,
           projectPath,
           harnessType,
+          existingSessionId,
           callbacks,
         })
 
@@ -150,6 +318,7 @@ export async function executeHarnessCommand({
   exitCode: number
   content: string
   sessionId?: string
+  llmResponse?: LlmHiLikeResponse
   toolUses?: Array<{
     name: string
     id: string
@@ -178,12 +347,73 @@ export async function executeHarnessCommand({
   let finalContent = ''
   let exitCode = 0
   let capturedSessionId = existingSessionId
+
+  const useClaudeParser = harness === 'claude'
+  const llmState = useClaudeParser
+    ? createEmptyLlmHiResponse(createPendingHarnessMessageId())
+    : null
+
+  let sessionIdCallbackSent = false
+  let sawAssistantText = false
+
   const toolUses: Array<{
     name: string
     id: string
     input: Record<string, unknown>
     output?: string
   }> = []
+
+  const ingestJsonLine = (data: unknown): void => {
+    if (useClaudeParser && llmState) {
+      const events = parseClaudeCodeStreamObject(data)
+      if (events !== null) {
+        const next = dispatchClaudeEvents(
+          events,
+          callbacks,
+          llmState,
+          {
+            sessionIdCallbackSent,
+            sawAssistantText,
+          }
+        )
+        sessionIdCallbackSent = next.sessionIdCallbackSent
+        sawAssistantText = next.sawAssistantText
+        const sid = llmState.response_metadata.session_id
+        if (typeof sid === 'string') {
+          capturedSessionId = sid
+        }
+        finalContent = llmState.content
+        syncToolUsesFromLlm(llmState, toolUses)
+        return
+      }
+      console.log('[HARNESS] Unhandled Claude JSON type, skipping line')
+      return
+    }
+
+    const parsed = parseGenericHarnessMessage(
+      data as GenericHarnessMessage,
+      callbacks
+    )
+    if (parsed.sessionId) {
+      capturedSessionId = parsed.sessionId
+    }
+    if (parsed.content) {
+      finalContent += parsed.content
+    }
+    if (parsed.toolUse) {
+      const existingIndex = toolUses.findIndex(
+        (t) => t.id === parsed.toolUse!.id
+      )
+      if (existingIndex >= 0) {
+        toolUses[existingIndex] = {
+          ...toolUses[existingIndex],
+          ...parsed.toolUse,
+        }
+      } else {
+        toolUses.push(parsed.toolUse)
+      }
+    }
+  }
 
   const readStream = async () => {
     if (!process.stdout) return
@@ -209,32 +439,15 @@ export async function executeHarnessCommand({
         console.log('[HARNESS] Raw line:', line.slice(0, 200))
 
         try {
-          const data: HarnessMessage = JSON.parse(line)
-          console.log('[HARNESS] Parsed JSON:', data.type)
-          const parsed = parseHarnessMessage(data, callbacks)
-
-          if (parsed.sessionId) {
-            capturedSessionId = parsed.sessionId
-          }
-
-          if (parsed.content) {
-            finalContent += parsed.content
-          }
-
-          if (parsed.toolUse) {
-            const existingIndex = toolUses.findIndex(
-              (t) => t.id === parsed.toolUse!.id
-            )
-            if (existingIndex >= 0) {
-              toolUses[existingIndex] = {
-                ...toolUses[existingIndex],
-                ...parsed.toolUse,
-              }
-            } else {
-              toolUses.push(parsed.toolUse)
-            }
-          }
-        } catch (e) {
+          const data: unknown = JSON.parse(line)
+          console.log(
+            '[HARNESS] Parsed JSON:',
+            typeof data === 'object' && data !== null && 'type' in data
+              ? (data as { type: string }).type
+              : '?'
+          )
+          ingestJsonLine(data)
+        } catch {
           console.log('[HARNESS] Non-JSON line (as chunk):', line.slice(0, 200))
           callbacks?.onChunk?.(line)
           finalContent += line
@@ -244,11 +457,8 @@ export async function executeHarnessCommand({
 
     if (buffer) {
       try {
-        const data: HarnessMessage = JSON.parse(buffer)
-        const parsed = parseHarnessMessage(data, callbacks)
-        if (parsed.content) {
-          finalContent += parsed.content
-        }
+        const data: unknown = JSON.parse(buffer)
+        ingestJsonLine(data)
       } catch {
         finalContent += buffer
       }
@@ -276,88 +486,29 @@ export async function executeHarnessCommand({
 
   exitCode = await process.exited
 
+  const llmResponse = llmState ?? undefined
+  if (llmResponse && !llmResponse.response_metadata.created_at) {
+    llmResponse.response_metadata.created_at = new Date().toISOString()
+  }
+
   callbacks?.onComplete?.({
-    content: finalContent,
+    content: useClaudeParser && llmState ? llmState.content : finalContent,
     exitCode,
+    llmResponse,
   })
 
   return {
     status: exitCode === 0 ? 'success' : 'error',
     exitCode,
-    content: finalContent,
+    content: useClaudeParser && llmState ? llmState.content : finalContent,
     sessionId: capturedSessionId,
+    llmResponse,
     toolUses,
   }
 }
 
-function parseHarnessMessage(
-  data: HarnessMessage,
-  callbacks?: HarnessStreamCallbacks
-): {
-  content?: string
-  sessionId?: string
-  toolUse?: {
-    name: string
-    id: string
-    input: Record<string, unknown>
-    output?: string
-  }
-} {
-  const result: {
-    content?: string
-    sessionId?: string
-    toolUse?: {
-      name: string
-      id: string
-      input: Record<string, unknown>
-      output?: string
-    }
-  } = {}
-
-  console.log('[HARNESS] Raw message type:', data.type)
-  console.log('[HARNESS] Raw data:', JSON.stringify(data, null, 2))
-
-  if (data.type === 'system') {
-    if (data.session_id) {
-      result.sessionId = data.session_id
-      console.log('[HARNESS] Session ID captured:', data.session_id)
-      callbacks?.onSessionId?.(data.session_id)
-    }
-  } else if (data.type === 'assistant' && data.message) {
-    const content = data.message.content || []
-    for (const item of content) {
-      if (item.type === 'text' && item.text) {
-        console.log('[HARNESS] Text chunk:', item.text)
-        callbacks?.onChunk?.(item.text)
-        result.content = (result.content || '') + item.text
-      } else if (item.type === 'thinking' && item.thinking) {
-        console.log('[HARNESS] Thinking:', item.thinking)
-        callbacks?.onThinking?.(item.thinking)
-      }
-    }
-  } else if (data.type === 'tool_use' && data.tool_use) {
-    console.log('[HARNESS] Tool use:', data.tool_use)
-    callbacks?.onToolUse?.({
-      name: data.tool_use.name,
-      input: data.tool_use.input,
-      status: 'started',
-    })
-    result.toolUse = {
-      name: data.tool_use.name,
-      id: data.tool_use.id,
-      input: data.tool_use.input,
-    }
-  } else if (data.type === 'result' || data.type === 'complete') {
-    console.log('[HARNESS] Result:', data.result)
-    if (data.result) {
-      result.content = data.result
-    }
-  }
-
-  return result
-}
-
-function buildHarnessCommand(
+/** Builds the shell command for a harness CLI. Exported for tests. */
+export function buildHarnessCommand(
   harness: string,
   command: string,
   existingSessionId?: string
@@ -366,10 +517,7 @@ function buildHarnessCommand(
 
   switch (harness) {
     case 'claude':
-      const sessionFlag = existingSessionId
-        ? `--session-id ${existingSessionId}`
-        : ''
-      return `claude --verbose --print --output-format=stream-json ${sessionFlag} "${escapedCommand}"`
+      return buildClaudeHarnessCommand(escapedCommand, existingSessionId)
     case 'opencode':
       return `opencode "${escapedCommand}"`
     case 'gemini':
@@ -377,9 +525,28 @@ function buildHarnessCommand(
     case 'codex':
       return `codex "${escapedCommand}"`
     default:
-      const defaultSessionFlag = existingSessionId
-        ? `--session-id ${existingSessionId}`
-        : ''
-      return `claude --verbose --print --output-format=stream-json ${defaultSessionFlag} "${escapedCommand}"`
+      return buildClaudeHarnessCommand(escapedCommand, existingSessionId)
   }
+}
+
+/**
+ * Claude: `--continue` resumes the latest session in cwd, which breaks multi-chat same repo.
+ * `--resume <sessionId>` targets the session we persist on Chat.harnessSessionId.
+ */
+function buildClaudeHarnessCommand(
+  escapedCommand: string,
+  existingSessionId?: string
+): string {
+  const parts = [
+    'claude',
+    '--verbose',
+    '--print',
+    '--output-format=stream-json',
+  ]
+  if (existingSessionId) {
+    const safeId = existingSessionId.replace(/"/g, '\\"')
+    parts.push('--resume', `"${safeId}"`)
+  }
+  parts.push(`"${escapedCommand}"`)
+  return parts.join(' ')
 }

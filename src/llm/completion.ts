@@ -18,6 +18,7 @@ import { ProjectType } from '@/lib/project-type'
 import { calculatorTool } from '@/llm/tools/calculator-tool'
 import { getToolTruncationMiddleware } from '@/llm/middlewares/tool-truncation'
 
+/** Used by `createCompletion` for local tool access. CODE-type projects run the harness via `runCodeHarnessCompletion` in `chat-completion.ts` instead (session id lives on `Chat.harnessSessionId`). */
 export interface ProjectInfo {
   type: string
   projectPath: string | null
