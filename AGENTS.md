@@ -65,6 +65,12 @@ Key models: **User** (authentication, profiles, roles), **Chat** (conversation c
 
 Supports OpenAI, Anthropic Claude, and Azure OpenAI. Tool calling via built-in tools (terminal, file ops, test runner) and MCP-based tools (filesystem, language server, knowledge graph).
 
+### Chat transport
+
+- **WebSocket** (`/ws`): primary path for sending messages, streaming assistant output, cancel, regenerate, and related chat actions (`src/api/lib/websocket/`).
+- **REST**: `GET /api/chats` (list chats, load messages for TanStack Query), `POST /api/chats/fork` and fork listing — not used for generation.
+- **First-party only**: there are no supported external HTTP clients for chat generation; do not reintroduce `POST`/`DELETE` on `/api/chats` for that purpose.
+
 ---
 
 ## Code Style
@@ -158,39 +164,13 @@ Define schemas for all user inputs. Generate TypeScript types with `z.infer<type
 
 ## Key Patterns
 
-### Streaming (SSE)
+### Chat streaming (WebSocket)
 
-```typescript
-const reader = response.body?.getReader()
-const decoder = new TextDecoder()
-let buffer = ''
-
-while (true) {
-  const { done, value } = await reader.read()
-  if (done) break
-  buffer += decoder.decode(value, { stream: true })
-  const lines = buffer.split('\n')
-  buffer = lines.pop() || ''
-
-  for (const line of lines) {
-    if (line.startsWith('data: ')) {
-      const data = JSON.parse(line.slice(6))
-      // Process message part
-    }
-  }
-}
-```
+Assistant output arrives as WebSocket messages (for example `message_stream`, `message_stream_start`, `message_stream_end`). The client sends `chat_message` with `message`, `model`, optional `chatId` / `projectId`, and `config`. See `src/hooks/use-web-socket.ts`, `src/context/web-socket.tsx`, and `src/api/lib/websocket/websocket-handlers/dispatch.ts`.
 
 ### Cancellation
 
-```typescript
-const sessionId = `${chat!.id}-${Date.now()}-${Math.random()}`
-const abortController = new AbortController()
-activeGenerations.set(sessionId, abortController)
-
-// Cancel via DELETE request with sessionId
-await fetch(url, { method: 'DELETE', body: JSON.stringify({ sessionId }) })
-```
+Stop generation by sending `cancel_generation` with the **chat id** (server aborts the active run for that chat). See `handleCancelGeneration` in `src/api/lib/websocket/websocket-handlers/chat-generation-handlers.ts`.
 
 ---
 

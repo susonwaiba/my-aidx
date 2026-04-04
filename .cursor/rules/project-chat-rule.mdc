@@ -5,43 +5,57 @@ alwaysApply: false
 # AI-DX Project Chat Rules
 
 ## Project Overview
+
 This is a full-stack AI chat application built with TypeScript, React, and Bun. The project features real-time streaming chat with AI models, project-based conversations, and advanced tool integration.
 
 ## Architecture
 
 ### Frontend Structure
+
 - **Framework**: React with TypeScript
 - **Styling**: Tailwind CSS with shadcn/ui components
 - **State Management**: React Context with useReducer for chat state
-- **Routing**: React Router for navigation
+- **Routing**: TanStack Router for navigation
 
 ### Backend Structure
+
 - **Runtime**: Bun
 - **Database**: PostgreSQL with Prisma ORM
 - **AI Integration**: OpenAI and Anthropic APIs
-- **Streaming**: Server-Sent Events (SSE) for real-time responses
+- **Chat streaming**: WebSocket (`/ws`) for send, stream, cancel, regenerate, and related actions (`src/api/lib/websocket/`)
+- **Chat reads (HTTP)**: `GET /api/chats` for TanStack Query (sidebar list, load messages); fork flows use `POST /api/chats/fork` and `GET /api/chats/:chatId/forks`
+
+### API consumers (chat)
+
+- **First-party only**: this app is the only supported client for chat generation. There are no external integrations that call a legacy `POST`/`DELETE` on `/api/chats` for streaming or cancel. Do not reintroduce those routes without an explicit product decision.
 
 ## Key Components
 
 ### Chat System
+
 - **Chat Provider** (`src/components/chat-provider/chat-provider.tsx`): Central state management for chat functionality
 - **Chat Input** (`src/components/chat-ui/chat-input.tsx`): Message input with stop generation feature
 - **Chat List** (`src/components/chat-ui/chat-list.tsx`): Message display with streaming support
 - **Message Item** (`src/components/chat-ui/message-item.tsx`): Individual message rendering with actions
 
-### API Routes
-- **Chats Route** (`src/api/routes/chats/chats-route.ts`): Main chat endpoint with streaming and cancellation
+### API and realtime
+
+- **Chats Route** (`src/api/routes/chats/chats-route.ts`): `GET` only — list chats and load a chat with messages (not used for generation)
+- **Chats Fork Route** (`src/api/routes/chats/chats-fork-route.ts`): fork creation and listing
+- **WebSocket dispatch** (`src/api/lib/websocket/websocket-handlers/dispatch.ts`): routes incoming WS events to handlers
 - **Messages Route** (`src/api/routes/messages/messages-route.ts`): Message CRUD operations
 - **Projects Route** (`src/api/routes/projects/projects-route.ts`): Project management
 
 ### AI Integration
-- **Completion Functions** (`src/api/lib/llm/completion/`): OpenAI and Anthropic streaming
+
+- **Completion Functions** (`src/api/lib/llm/completion/`): OpenAI and Anthropic streaming (non–code-harness paths)
 - **Tools System** (`src/api/lib/llm/tools/`): Function calling and tool execution
 - **MCP Integration** (`src/api/lib/llm/mcp/`): Model Context Protocol for advanced tooling
 
 ## Important Patterns
 
 ### State Management
+
 ```typescript
 // Chat state uses reducer pattern
 const [state, dispatch] = useReducer(chatStateReducer, initialChatState)
@@ -50,35 +64,37 @@ const [state, dispatch] = useReducer(chatStateReducer, initialChatState)
 dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: true })
 ```
 
-### Streaming Implementation
-- Uses Server-Sent Events (SSE) for real-time streaming
-- Backend creates ReadableStream with proper error handling
-- Frontend uses fetch with streaming response parsing
-- Supports cancellation with session-based abort controllers
+### Streaming (WebSocket)
 
-### Cancellation System
+- Client connects to `/ws` (see `src/hooks/use-web-socket.ts`, `src/context/web-socket.tsx`)
+- User messages are sent with `chat_message` (`WEBSOCKET_EVENTS.CHAT_MESSAGE`) including `message`, `model`, optional `chatId` / `projectId`, and `config`
+- Assistant output is pushed as WS frames (for example `message_stream`, `message_stream_start`, `message_stream_end` — see `src/api/lib/websocket/websocket-events.ts`)
+- Server-side generation and abort wiring: `generate-ai-response.ts`, `chat-generation-handlers.ts`
+
+### Cancellation
+
+- Client sends `cancel_generation` with the **chat id** (not an HTTP `DELETE` with a synthetic session id)
+- Server: `handleCancelGeneration` aborts the active `AbortController` for that chat
+
 ```typescript
-// Session-based cancellation
-const sessionId = `${chat!.id}-${Date.now()}-${Math.random()}`
-const abortController = new AbortController()
-activeGenerations.set(sessionId, abortController)
-
-// Frontend sends explicit cancellation request
-await fetch(url, {
-  method: 'DELETE',
-  body: JSON.stringify({ sessionId })
+// Client (see use-web-socket.ts)
+sendMessage({
+  type: WEBSOCKET_EVENTS.CANCEL_GENERATION,
+  payload: { chatId },
 })
 ```
 
 ### Error Handling
+
 - Comprehensive try-catch blocks in async operations
-- Proper cleanup of resources (sessions, abort controllers)
+- Proper cleanup of resources (abort controllers on the server for in-flight generations)
 - User-friendly error messages with toast notifications
-- Graceful handling of network errors and API failures
+- Graceful handling of network errors and WebSocket disconnects
 
 ## Database Schema
 
 ### Key Models
+
 - **User**: Authentication and user management
 - **Chat**: Conversation containers with project associations
 - **Message**: Individual messages with role, content, and metadata
@@ -86,6 +102,7 @@ await fetch(url, {
 - **Prompt**: Reusable prompt templates
 
 ### Relationships
+
 - Users have many Chats and Projects
 - Chats belong to Users and optionally Projects
 - Messages belong to Chats and Users
@@ -94,11 +111,13 @@ await fetch(url, {
 ## AI Model Integration
 
 ### Supported Providers
+
 - **OpenAI**: GPT models with function calling
 - **Anthropic**: Claude models with tool use
 - **Azure OpenAI**: Enterprise deployments
 
 ### Tool System
+
 - Built-in tools: terminal, file operations, testing, linting
 - MCP-based tools: filesystem, language server, knowledge graph
 - Project-specific tool loading and configuration
@@ -106,55 +125,52 @@ await fetch(url, {
 ## Development Guidelines
 
 ### Code Style
+
 - Use TypeScript for all new code
 - Prefer functional components with hooks
 - Use proper error boundaries and loading states
 - Follow the existing naming conventions
 
 ### State Management
+
 - Use React Context for global state
 - Prefer useReducer for complex state logic
 - Keep local state in components when appropriate
 - Use proper TypeScript types for all state
 
 ### API Design
-- RESTful endpoints with proper HTTP methods
-- Streaming responses for real-time features
-- Proper error handling and status codes
+
+- REST for CRUD and chat listing; **chat generation is not exposed as `POST /api/chats`**
+- Use proper HTTP methods and status codes for REST routes
 - Authentication via session cookies
+- WebSocket messages should stay typed and validated on the server where practical
 
 ### Security
+
 - User authentication required for all chat operations
 - Proper authorization checks (user owns resources)
 - Input validation and sanitization
-- Rate limiting for API endpoints
+- Rate limiting for API endpoints where appropriate
 
 ## Common Patterns
 
-### Streaming Response Handling
-```typescript
-const reader = response.body?.getReader()
-const decoder = new TextDecoder()
-let buffer = ''
+### WebSocket message handling (client)
 
-while (true) {
-  const { done, value } = await reader.read()
-  if (done) break
-  
-  buffer += decoder.decode(value, { stream: true })
-  const lines = buffer.split('\n')
-  buffer = lines.pop() || ''
-  
-  for (const line of lines) {
-    if (line.startsWith('data: ')) {
-      const data = JSON.parse(line.slice(6))
-      // Handle different message types
-    }
+```typescript
+// Pattern: parse JSON messages and branch on type (see web-socket.tsx)
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data) as WebSocketMessage
+  switch (message.type) {
+    case WEBSOCKET_EVENTS.MESSAGE_STREAM:
+      // merge chunk into active assistant message
+      break
+    // ...
   }
 }
 ```
 
 ### Tool Integration
+
 ```typescript
 // Tool calling with proper error handling
 const toolMessage = await callFunction({
@@ -164,224 +180,31 @@ const toolMessage = await callFunction({
 })
 ```
 
-### Cancellation Handling
+### Server-side cancellation checks
+
 ```typescript
-// Check for cancellation throughout generation
-const checkCancellation = () => {
-  if (abortController.signal.aborted) {
-    isCancelled = true
-    return true
-  }
-  return false
+// During generation, respect AbortSignal (see generate-ai-response / completions)
+if (abortSignal.aborted) {
+  return
 }
 ```
 
 ## Testing Considerations
-- Test streaming functionality with proper mocks
-- Verify cancellation works correctly
+
+- Test WebSocket flows with mocks or integration harness where feasible
+- Verify cancel aborts the correct chat and cleans up server state
 - Test error handling and recovery
 - Ensure proper cleanup of resources
 
 ## Performance Notes
+
 - Use proper debouncing for input changes
 - Implement virtual scrolling for large message lists
 - Optimize database queries with proper indexing
 - Cache frequently accessed data appropriately
 
 ## Deployment
-- Environment variables for API keys and configuration
-- Database migrations with Prisma
-- Proper logging and monitoring
-- Health checks and readiness probes
 
-This rule file should be updated as the project evolves to reflect new patterns, components, and architectural decisions.
-# AI-DX Project Chat Rules
-
-## Project Overview
-This is a full-stack AI chat application built with TypeScript, React, and Bun. The project features real-time streaming chat with AI models, project-based conversations, and advanced tool integration.
-
-## Architecture
-
-### Frontend Structure
-- **Framework**: React with TypeScript
-- **Styling**: Tailwind CSS with shadcn/ui components
-- **State Management**: React Context with useReducer for chat state
-- **Routing**: React Router for navigation
-
-### Backend Structure
-- **Runtime**: Bun
-- **Database**: PostgreSQL with Prisma ORM
-- **AI Integration**: OpenAI and Anthropic APIs
-- **Streaming**: Server-Sent Events (SSE) for real-time responses
-
-## Key Components
-
-### Chat System
-- **Chat Provider** (`src/components/chat-provider/chat-provider.tsx`): Central state management for chat functionality
-- **Chat Input** (`src/components/chat-ui/chat-input.tsx`): Message input with stop generation feature
-- **Chat List** (`src/components/chat-ui/chat-list.tsx`): Message display with streaming support
-- **Message Item** (`src/components/chat-ui/message-item.tsx`): Individual message rendering with actions
-
-### API Routes
-- **Chats Route** (`src/api/routes/chats/chats-route.ts`): Main chat endpoint with streaming and cancellation
-- **Messages Route** (`src/api/routes/messages/messages-route.ts`): Message CRUD operations
-- **Projects Route** (`src/api/routes/projects/projects-route.ts`): Project management
-
-### AI Integration
-- **Completion Functions** (`src/api/lib/llm/completion/`): OpenAI and Anthropic streaming
-- **Tools System** (`src/api/lib/llm/tools/`): Function calling and tool execution
-- **MCP Integration** (`src/api/lib/llm/mcp/`): Model Context Protocol for advanced tooling
-
-## Important Patterns
-
-### State Management
-```typescript
-// Chat state uses reducer pattern
-const [state, dispatch] = useReducer(chatStateReducer, initialChatState)
-
-// Actions are strongly typed
-dispatch({ type: CHAT_STATE_ACTION.SET_LOADING, payload: true })
-```
-
-### Streaming Implementation
-- Uses Server-Sent Events (SSE) for real-time streaming
-- Backend creates ReadableStream with proper error handling
-- Frontend uses fetch with streaming response parsing
-- Supports cancellation with session-based abort controllers
-
-### Cancellation System
-```typescript
-// Session-based cancellation
-const sessionId = `${chat!.id}-${Date.now()}-${Math.random()}`
-const abortController = new AbortController()
-activeGenerations.set(sessionId, abortController)
-
-// Frontend sends explicit cancellation request
-await fetch(url, {
-  method: 'DELETE',
-  body: JSON.stringify({ sessionId })
-})
-```
-
-### Error Handling
-- Comprehensive try-catch blocks in async operations
-- Proper cleanup of resources (sessions, abort controllers)
-- User-friendly error messages with toast notifications
-- Graceful handling of network errors and API failures
-
-## Database Schema
-
-### Key Models
-- **User**: Authentication and user management
-- **Chat**: Conversation containers with project associations
-- **Message**: Individual messages with role, content, and metadata
-- **Project**: Workspace containers with custom system prompts
-- **Prompt**: Reusable prompt templates
-
-### Relationships
-- Users have many Chats and Projects
-- Chats belong to Users and optionally Projects
-- Messages belong to Chats and Users
-- Projects have custom system prompts and tool configurations
-
-## AI Model Integration
-
-### Supported Providers
-- **OpenAI**: GPT models with function calling
-- **Anthropic**: Claude models with tool use
-- **Azure OpenAI**: Enterprise deployments
-
-### Tool System
-- Built-in tools: terminal, file operations, testing, linting
-- MCP-based tools: filesystem, language server, knowledge graph
-- Project-specific tool loading and configuration
-
-## Development Guidelines
-
-### Code Style
-- Use TypeScript for all new code
-- Prefer functional components with hooks
-- Use proper error boundaries and loading states
-- Follow the existing naming conventions
-
-### State Management
-- Use React Context for global state
-- Prefer useReducer for complex state logic
-- Keep local state in components when appropriate
-- Use proper TypeScript types for all state
-
-### API Design
-- RESTful endpoints with proper HTTP methods
-- Streaming responses for real-time features
-- Proper error handling and status codes
-- Authentication via session cookies
-
-### Security
-- User authentication required for all chat operations
-- Proper authorization checks (user owns resources)
-- Input validation and sanitization
-- Rate limiting for API endpoints
-
-## Common Patterns
-
-### Streaming Response Handling
-```typescript
-const reader = response.body?.getReader()
-const decoder = new TextDecoder()
-let buffer = ''
-
-while (true) {
-  const { done, value } = await reader.read()
-  if (done) break
-  
-  buffer += decoder.decode(value, { stream: true })
-  const lines = buffer.split('\n')
-  buffer = lines.pop() || ''
-  
-  for (const line of lines) {
-    if (line.startsWith('data: ')) {
-      const data = JSON.parse(line.slice(6))
-      // Handle different message types
-    }
-  }
-}
-```
-
-### Tool Integration
-```typescript
-// Tool calling with proper error handling
-const toolMessage = await callFunction({
-  name: functionName,
-  args: args,
-  projectId: chat?.projectId ?? undefined,
-})
-```
-
-### Cancellation Handling
-```typescript
-// Check for cancellation throughout generation
-const checkCancellation = () => {
-  if (abortController.signal.aborted) {
-    isCancelled = true
-    return true
-  }
-  return false
-}
-```
-
-## Testing Considerations
-- Test streaming functionality with proper mocks
-- Verify cancellation works correctly
-- Test error handling and recovery
-- Ensure proper cleanup of resources
-
-## Performance Notes
-- Use proper debouncing for input changes
-- Implement virtual scrolling for large message lists
-- Optimize database queries with proper indexing
-- Cache frequently accessed data appropriately
-
-## Deployment
 - Environment variables for API keys and configuration
 - Database migrations with Prisma
 - Proper logging and monitoring
