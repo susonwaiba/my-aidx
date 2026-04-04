@@ -11,6 +11,9 @@ export interface LlmHiLikeResponse {
     id: string
     name: string
     args: Record<string, unknown>
+    /** Filled when a `user` stream line carries `tool_result` for this id */
+    output?: string
+    is_error?: boolean
   }>
   usage_metadata: {
     input_tokens: number
@@ -34,6 +37,8 @@ export type ClaudeStreamEvent =
       model?: string
       cwd?: string
       claudeCodeVersion?: string
+      /** Built-in tool names from `system` init (Claude Code stream-json) */
+      harnessTools?: string[]
     }
   | { kind: 'assistant_text'; text: string }
   | { kind: 'assistant_thinking'; text: string }
@@ -63,6 +68,12 @@ export type ClaudeStreamEvent =
       totalCostUsd?: number
       model?: string
       modelUsage?: Record<string, unknown>
+    }
+  | {
+      kind: 'tool_result'
+      toolUseId: string
+      content: string
+      isError: boolean
     }
 
 export interface ClaudeResultUsage {
@@ -137,12 +148,18 @@ export function parseClaudeCodeStreamObject(
     if (!sessionId) {
       return []
     }
+    const toolsRaw = data.tools
+    const harnessTools =
+      Array.isArray(toolsRaw) && toolsRaw.length > 0
+        ? toolsRaw.filter((t): t is string => typeof t === 'string')
+        : undefined
     const ev: ClaudeStreamEvent = {
       kind: 'session',
       sessionId,
       model: readString(data, 'model'),
       cwd: readString(data, 'cwd'),
       claudeCodeVersion: readString(data, 'claude_code_version'),
+      ...(harnessTools && harnessTools.length > 0 ? { harnessTools } : {}),
     }
     return [ev]
   }
@@ -163,6 +180,11 @@ export function parseClaudeCodeStreamObject(
       })
     }
 
+    const mid = readString(message, 'id')
+    if (mid) {
+      events.push({ kind: 'assistant_message_id', messageId: mid })
+    }
+
     const blocks = Array.isArray(msg.content) ? msg.content : []
     for (const block of blocks) {
       if (!isRecord(block)) {
@@ -179,6 +201,20 @@ export function parseClaudeCodeStreamObject(
       ) {
         events.push({ kind: 'assistant_thinking', text: b.thinking })
       }
+      if (b.type === 'tool_use') {
+        const tuBlock = block as Record<string, unknown>
+        const tuId = readString(tuBlock, 'id')
+        const tuName = readString(tuBlock, 'name')
+        const tuInput = tuBlock.input
+        if (tuId && tuName && isRecord(tuInput)) {
+          events.push({
+            kind: 'tool_use',
+            id: tuId,
+            name: tuName,
+            input: tuInput,
+          })
+        }
+      }
     }
 
     const u = msg.usage
@@ -194,11 +230,50 @@ export function parseClaudeCodeStreamObject(
       })
     }
 
-    const mid = readString(message, 'id')
-    if (mid) {
-      events.push({ kind: 'assistant_message_id', messageId: mid })
-    }
+    return events.length > 0 ? events : null
+  }
 
+  if (type === 'user') {
+    const message = data.message
+    if (!isRecord(message)) {
+      return null
+    }
+    const events: ClaudeStreamEvent[] = []
+    const sessionId = readString(data, 'session_id')
+    if (sessionId) {
+      events.push({
+        kind: 'session',
+        sessionId,
+        model: readString(message, 'model'),
+      })
+    }
+    const blocks = Array.isArray(message.content) ? message.content : []
+    for (const block of blocks) {
+      if (!isRecord(block)) {
+        continue
+      }
+      if (readString(block, 'type') !== 'tool_result') {
+        continue
+      }
+      const toolUseId = readString(block, 'tool_use_id')
+      if (!toolUseId) {
+        continue
+      }
+      const rawContent = block.content
+      const contentStr =
+        typeof rawContent === 'string'
+          ? rawContent
+          : rawContent != null
+            ? JSON.stringify(rawContent)
+            : ''
+      const isError = readBool(block, 'is_error') ?? false
+      events.push({
+        kind: 'tool_result',
+        toolUseId,
+        content: contentStr,
+        isError,
+      })
+    }
     return events.length > 0 ? events : null
   }
 
@@ -258,6 +333,42 @@ export function parseClaudeCodeStreamObject(
   }
 
   return null
+}
+
+/** Deep copy for persisting one assistant segment before resetting live state. */
+export function snapshotLlmHiLikeState(state: LlmHiLikeResponse): LlmHiLikeResponse {
+  return {
+    id: state.id,
+    name: state.name,
+    content: state.content,
+    tool_calls: state.tool_calls.map((t) => ({
+      ...t,
+      args: { ...t.args },
+    })),
+    usage_metadata: {
+      ...state.usage_metadata,
+      input_token_details: { ...state.usage_metadata.input_token_details },
+      output_token_details: { ...state.usage_metadata.output_token_details },
+    },
+    tool_call_chunks: [...state.tool_call_chunks],
+    additional_kwargs: { ...state.additional_kwargs },
+    response_metadata: { ...state.response_metadata },
+    invalid_tool_calls: [...state.invalid_tool_calls],
+  }
+}
+
+/** Clear per-segment fields when Claude starts a new `message.id`; keep session metadata. */
+export function resetLlmHiResponseSegmentFields(state: LlmHiLikeResponse): void {
+  state.content = ''
+  state.tool_calls = []
+  state.additional_kwargs = {}
+  state.tool_call_chunks = []
+  state.invalid_tool_calls = []
+  state.usage_metadata.input_tokens = 0
+  state.usage_metadata.output_tokens = 0
+  state.usage_metadata.total_tokens = 0
+  state.usage_metadata.input_token_details = {}
+  state.usage_metadata.output_token_details = {}
 }
 
 export function createEmptyLlmHiResponse(initialId: string): LlmHiLikeResponse {
@@ -345,6 +456,9 @@ export function applyClaudeStreamEvent(
       if (event.claudeCodeVersion) {
         state.response_metadata.claude_code_version = event.claudeCodeVersion
       }
+      if (event.harnessTools != null && event.harnessTools.length > 0) {
+        state.response_metadata.harness_tools = event.harnessTools
+      }
       if (state.id.startsWith('harness-pending-')) {
         state.id = `harness-${event.sessionId}`
       }
@@ -370,15 +484,30 @@ export function applyClaudeStreamEvent(
     }
     case 'tool_use': {
       const idx = state.tool_calls.findIndex((t) => t.id === event.id)
+      const prev = idx >= 0 ? state.tool_calls[idx] : undefined
       const entry = {
         id: event.id,
         name: event.name,
         args: event.input,
+        ...(prev?.output != null ? { output: prev.output } : {}),
+        ...(prev?.is_error != null ? { is_error: prev.is_error } : {}),
       }
       if (idx >= 0) {
         state.tool_calls[idx] = entry
       } else {
         state.tool_calls.push(entry)
+      }
+      return
+    }
+    case 'tool_result': {
+      const idx = state.tool_calls.findIndex((t) => t.id === event.toolUseId)
+      if (idx >= 0) {
+        const prev = state.tool_calls[idx]
+        state.tool_calls[idx] = {
+          ...prev,
+          output: event.content,
+          is_error: event.isError,
+        }
       }
       return
     }

@@ -1,12 +1,29 @@
 import { db } from '@/api/lib/db'
+import { WEBSOCKET_EVENTS } from '@/api/lib/websocket/websocket-events'
 import { CodeHarness } from '@/context/chat-session'
 import type { WebSocketMessage } from '@/api/lib/websocket/websocket-types'
 import { Message } from '@generated/prisma'
 import { ProjectInfo } from '@/llm/completion'
+import type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
 import { executeHarnessCommand } from '@/llm/tools/harness-terminal'
 import { BaseMessage, BaseMessageLike } from '@langchain/core/messages'
 
+function llmHiLikeToResponseJson(seg: LlmHiLikeResponse): Record<string, unknown> {
+  return {
+    id: seg.id,
+    name: seg.name,
+    content: seg.content,
+    tool_calls: seg.tool_calls,
+    usage_metadata: seg.usage_metadata,
+    additional_kwargs: seg.additional_kwargs,
+    tool_call_chunks: seg.tool_call_chunks,
+    invalid_tool_calls: seg.invalid_tool_calls,
+    response_metadata: seg.response_metadata,
+  }
+}
+
 export interface CodeHarnessCallbacks {
+  onStreamStart: (message: Message) => void
   onStreamChunk: (chunk: WebSocketMessage) => void
   onStreamEnd: (chunk: WebSocketMessage) => void
   onToolMessage: (chunk: WebSocketMessage) => void
@@ -55,15 +72,7 @@ export async function runCodeHarnessCompletion({
   })
   const existingSessionId = existingChat?.harnessSessionId || undefined
 
-  callbacks.onStreamChunk({
-    type: 'message_stream',
-    payload: {
-      id: emptyAiMessage.id,
-      responseJson: {
-        content: `Running ${codeHarness} harness in ${projectPath}${existingSessionId ? ` (resuming session)` : ''}...\n\n`,
-      },
-    },
-  })
+  const activeRef = { message: emptyAiMessage }
 
   const lastMessage = messages[messages.length - 1] as BaseMessage
   const userMessage = lastMessage.content.toString()
@@ -90,7 +99,7 @@ export async function runCodeHarnessCompletion({
         callbacks.onStreamChunk({
           type: 'message_stream',
           payload: {
-            id: emptyAiMessage.id,
+            id: activeRef.message.id,
             responseJson: { content: streamedAssistant },
           },
         })
@@ -104,26 +113,96 @@ export async function runCodeHarnessCompletion({
         callbacks.onStreamChunk({
           type: 'message_stream',
           payload: {
-            id: emptyAiMessage.id,
+            id: activeRef.message.id,
             responseJson: {
               additional_kwargs: { reasoning_content: streamedReasoning },
             },
           },
         })
       },
-      onToolUse: (toolUse) => {
-        console.log('[CODE HARNESS] Tool use:', toolUse)
-        callbacks.onToolMessage({
+      onToolCallsUpdated: (toolCalls) => {
+        callbacks.onStreamChunk({
           type: 'message_stream',
           payload: {
-            id: emptyAiMessage.id,
+            id: activeRef.message.id,
             responseJson: {
-              toolUse: {
-                name: toolUse.name,
-                input: toolUse.input,
-                status: toolUse.status,
-              },
+              tool_calls: toolCalls.map((tc) => ({
+                id: tc.id,
+                name: tc.name,
+                args: tc.args,
+              })),
             },
+          },
+        })
+      },
+      onAssistantSegmentBoundary: async ({ endedSegment }) => {
+        const contentForDb =
+          streamedAssistant.trim().length > 0
+            ? streamedAssistant
+            : endedSegment.content
+        const responseJson = llmHiLikeToResponseJson(endedSegment)
+        responseJson.content = contentForDb
+        await db.message.update({
+          where: { id: activeRef.message.id },
+          data: {
+            content: contentForDb,
+            responseJson: responseJson as object,
+          },
+        })
+        callbacks.onStreamEnd({
+          type: WEBSOCKET_EVENTS.MESSAGE_STREAM_END,
+          payload: {
+            id: activeRef.message.id,
+            chatId,
+            projectId,
+            content: contentForDb,
+            responseJson,
+          },
+        })
+        const nextMessage = await db.message.create({
+          data: {
+            userId,
+            projectId,
+            chatId,
+            content: '',
+            role: 'assistant',
+            model,
+            tokenUsage: 0,
+          },
+        })
+        activeRef.message = nextMessage
+        streamedAssistant = ''
+        streamedReasoning = ''
+        callbacks.onStreamStart(nextMessage)
+      },
+      onToolResult: async ({ toolUseId, content, isError }) => {
+        const status = isError ? 'error' : 'success'
+        const responseJson = { content, status }
+        const existing = await db.messageTool.findFirst({
+          where: {
+            messageId: activeRef.message.id,
+            toolCallId: toolUseId,
+            deletedAt: null,
+          },
+        })
+        const row = existing
+          ? await db.messageTool.update({
+              where: { id: existing.id },
+              data: { responseJson },
+            })
+          : await db.messageTool.create({
+              data: {
+                chatId,
+                messageId: activeRef.message.id,
+                toolCallId: toolUseId,
+                responseJson,
+              },
+            })
+        callbacks.onToolMessage({
+          type: WEBSOCKET_EVENTS.TOOL_MESSAGE,
+          payload: {
+            id: activeRef.message.id,
+            MessageTool: [row],
           },
         })
       },
@@ -151,28 +230,36 @@ export async function runCodeHarnessCompletion({
     },
   })
 
-  const responseJsonForStore =
-    harnessResult.llmResponse ??
-    ({ content: harnessResult.content } as Record<string, unknown>)
+  const responseJsonForStore: Record<string, unknown> = harnessResult.llmResponse
+    ? llmHiLikeToResponseJson(harnessResult.llmResponse)
+    : ({ content: harnessResult.content } as Record<string, unknown>)
+
+  const finalContentForDb =
+    streamedAssistant.trim().length > 0
+      ? streamedAssistant
+      : (harnessResult.llmResponse?.content ?? harnessResult.content)
+
+  if (harnessResult.llmResponse) {
+    responseJsonForStore.content = finalContentForDb
+  }
 
   const endChunk: WebSocketMessage = {
-    type: 'message_stream_end',
+    type: WEBSOCKET_EVENTS.MESSAGE_STREAM_END,
     payload: {
-      id: emptyAiMessage.id,
+      id: activeRef.message.id,
       chatId,
       projectId,
+      content: finalContentForDb,
       responseJson: responseJsonForStore,
     },
   }
   callbacks.onStreamEnd(endChunk)
 
-  if (emptyAiMessage) {
-    await db.message.update({
-      where: { id: emptyAiMessage.id },
-      data: {
-        content: harnessResult.content,
-        responseJson: responseJsonForStore as any,
-      },
-    })
-  }
+  await db.message.update({
+    where: { id: activeRef.message.id },
+    data: {
+      content: finalContentForDb,
+      responseJson: responseJsonForStore as object,
+    },
+  })
 }

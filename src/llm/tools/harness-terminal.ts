@@ -5,6 +5,8 @@ import {
   applyClaudeStreamEvent,
   createEmptyLlmHiResponse,
   parseClaudeCodeStreamObject,
+  resetLlmHiResponseSegmentFields,
+  snapshotLlmHiLikeState,
   type ClaudeStreamEvent,
   type LlmHiLikeResponse,
 } from '@/llm/tools/claude-code-stream-json'
@@ -14,11 +16,28 @@ export type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
 export interface HarnessStreamCallbacks {
   onChunk?: (content: string) => void
   onToolUse?: (toolUse: {
+    id?: string
     name: string
     input: Record<string, unknown>
     output?: string
     status: 'started' | 'completed' | 'error'
   }) => void
+  /** Claude Code `user` lines with `tool_result` blocks (stdout/stderr text). */
+  onToolResult?: (payload: {
+    toolUseId: string
+    content: string
+    isError: boolean
+  }) => void | Promise<void>
+  /** Full tool_calls snapshot after a tool invocation or result (for UI / persistence). */
+  onToolCallsUpdated?: (
+    toolCalls: Array<{
+      id: string
+      name: string
+      args: Record<string, unknown>
+      output?: string
+      is_error?: boolean
+    }>
+  ) => void
   onThinking?: (thinking: string) => void
   onComplete?: (result: {
     content: string
@@ -26,6 +45,15 @@ export interface HarnessStreamCallbacks {
     llmResponse?: LlmHiLikeResponse
   }) => void
   onSessionId?: (sessionId: string) => void
+  /**
+   * Claude Code emits a new `message.id` per assistant turn; snapshot the ended segment
+   * before accumulators reset for the next turn.
+   */
+  onAssistantSegmentBoundary?: (payload: {
+    previousClaudeMessageId: string
+    nextClaudeMessageId: string
+    endedSegment: LlmHiLikeResponse
+  }) => void | Promise<void>
 }
 
 /** Non–Claude Code harnesses: loose NDJSON shape */
@@ -56,8 +84,38 @@ function createPendingHarnessMessageId(): string {
   return `harness-pending-${crypto.randomUUID()}`
 }
 
-function syncToolUsesFromLlm(
-  llmState: LlmHiLikeResponse,
+function mergeToolUsesFromLlm(
+  map: Map<
+    string,
+    {
+      name: string
+      id: string
+      input: Record<string, unknown>
+      output?: string
+    }
+  >,
+  llmState: LlmHiLikeResponse
+): void {
+  for (const tc of llmState.tool_calls) {
+    map.set(tc.id, {
+      name: tc.name,
+      id: tc.id,
+      input: tc.args,
+      output: tc.output,
+    })
+  }
+}
+
+function syncToolUsesFromMap(
+  map: Map<
+    string,
+    {
+      name: string
+      id: string
+      input: Record<string, unknown>
+      output?: string
+    }
+  >,
   toolUses: Array<{
     name: string
     id: string
@@ -66,25 +124,48 @@ function syncToolUsesFromLlm(
   }>
 ): void {
   toolUses.length = 0
-  for (const tc of llmState.tool_calls) {
-    toolUses.push({ name: tc.name, id: tc.id, input: tc.args })
+  for (const v of map.values()) {
+    toolUses.push(v)
   }
 }
 
-function dispatchClaudeEvents(
+async function dispatchClaudeEvents(
   events: ClaudeStreamEvent[],
   callbacks: HarnessStreamCallbacks | undefined,
   llmState: LlmHiLikeResponse,
   flags: {
     sessionIdCallbackSent: boolean
     sawAssistantText: boolean
-  }
-): { sessionIdCallbackSent: boolean; sawAssistantText: boolean } {
+  },
+  segmentTracker: { currentClaudeMessageId: string | null },
+  transcriptAccumulator: { parts: string[] }
+): Promise<{ sessionIdCallbackSent: boolean; sawAssistantText: boolean }> {
   let sessionIdCallbackSent = flags.sessionIdCallbackSent
   let sawAssistantText = flags.sawAssistantText
 
   for (const event of events) {
+    if (event.kind === 'assistant_message_id') {
+      const nextId = event.messageId
+      if (
+        segmentTracker.currentClaudeMessageId != null &&
+        segmentTracker.currentClaudeMessageId !== nextId
+      ) {
+        const endedSegment = snapshotLlmHiLikeState(llmState)
+        transcriptAccumulator.parts.push(endedSegment.content)
+        await callbacks?.onAssistantSegmentBoundary?.({
+          previousClaudeMessageId: segmentTracker.currentClaudeMessageId,
+          nextClaudeMessageId: nextId,
+          endedSegment,
+        })
+        resetLlmHiResponseSegmentFields(llmState)
+      }
+    }
+
     applyClaudeStreamEvent(llmState, event)
+
+    if (event.kind === 'assistant_message_id') {
+      segmentTracker.currentClaudeMessageId = event.messageId
+    }
 
     switch (event.kind) {
       case 'session': {
@@ -105,9 +186,26 @@ function dispatchClaudeEvents(
       }
       case 'tool_use': {
         callbacks?.onToolUse?.({
+          id: event.id,
           name: event.name,
           input: event.input,
           status: 'started',
+        })
+        break
+      }
+      case 'tool_result': {
+        await callbacks?.onToolResult?.({
+          toolUseId: event.toolUseId,
+          content: event.content,
+          isError: event.isError,
+        })
+        const tc = llmState.tool_calls.find((t) => t.id === event.toolUseId)
+        callbacks?.onToolUse?.({
+          id: event.toolUseId,
+          name: tc?.name ?? 'tool',
+          input: tc?.args ?? {},
+          output: event.content,
+          status: event.isError ? 'error' : 'completed',
         })
         break
       }
@@ -230,10 +328,17 @@ export const getExecuteHarnessCommand = ({
           config.writer?.(content)
         },
         onToolUse: (toolUse) => {
-          if (toolUse.status === 'started') {
-            config.writer?.(`[Tool: ${toolUse.name}]`)
-          } else if (toolUse.status === 'completed' && toolUse.output) {
-            config.writer?.(`[Tool Result: ${toolUse.output}]`)
+          if (toolUse.status === 'started' && toolUse.name) {
+            const idSuffix = toolUse.id ? ` (${toolUse.id})` : ''
+            config.writer?.(`[Tool: ${toolUse.name}${idSuffix}]\n`)
+          } else if (
+            toolUse.status === 'completed' &&
+            toolUse.output &&
+            toolUse.output.length > 0
+          ) {
+            config.writer?.(`[Tool result]\n${toolUse.output}\n`)
+          } else if (toolUse.status === 'error' && toolUse.output) {
+            config.writer?.(`[Tool error]\n${toolUse.output}\n`)
           }
         },
         onThinking: (thinking: string) => {
@@ -363,18 +468,34 @@ export async function executeHarnessCommand({
     output?: string
   }> = []
 
-  const ingestJsonLine = (data: unknown): void => {
+  const segmentTracker: { currentClaudeMessageId: string | null } = {
+    currentClaudeMessageId: null,
+  }
+  const transcriptAccumulator = { parts: [] as string[] }
+  const allToolUsesById = new Map<
+    string,
+    {
+      name: string
+      id: string
+      input: Record<string, unknown>
+      output?: string
+    }
+  >()
+
+  const ingestJsonLine = async (data: unknown): Promise<void> => {
     if (useClaudeParser && llmState) {
       const events = parseClaudeCodeStreamObject(data)
       if (events !== null) {
-        const next = dispatchClaudeEvents(
+        const next = await dispatchClaudeEvents(
           events,
           callbacks,
           llmState,
           {
             sessionIdCallbackSent,
             sawAssistantText,
-          }
+          },
+          segmentTracker,
+          transcriptAccumulator
         )
         sessionIdCallbackSent = next.sessionIdCallbackSent
         sawAssistantText = next.sawAssistantText
@@ -383,7 +504,23 @@ export async function executeHarnessCommand({
           capturedSessionId = sid
         }
         finalContent = llmState.content
-        syncToolUsesFromLlm(llmState, toolUses)
+        mergeToolUsesFromLlm(allToolUsesById, llmState)
+        syncToolUsesFromMap(allToolUsesById, toolUses)
+        if (
+          events.some(
+            (e) => e.kind === 'tool_use' || e.kind === 'tool_result'
+          )
+        ) {
+          callbacks?.onToolCallsUpdated?.(
+            llmState.tool_calls.map((tc) => ({
+              id: tc.id,
+              name: tc.name,
+              args: tc.args,
+              output: tc.output,
+              is_error: tc.is_error,
+            }))
+          )
+        }
         return
       }
       console.log('[HARNESS] Unhandled Claude JSON type, skipping line')
@@ -446,7 +583,7 @@ export async function executeHarnessCommand({
               ? (data as { type: string }).type
               : '?'
           )
-          ingestJsonLine(data)
+          await ingestJsonLine(data)
         } catch {
           console.log('[HARNESS] Non-JSON line (as chunk):', line.slice(0, 200))
           callbacks?.onChunk?.(line)
@@ -458,7 +595,7 @@ export async function executeHarnessCommand({
     if (buffer) {
       try {
         const data: unknown = JSON.parse(buffer)
-        ingestJsonLine(data)
+        await ingestJsonLine(data)
       } catch {
         finalContent += buffer
       }
@@ -486,13 +623,26 @@ export async function executeHarnessCommand({
 
   exitCode = await process.exited
 
+  if (useClaudeParser && llmState) {
+    mergeToolUsesFromLlm(allToolUsesById, llmState)
+    syncToolUsesFromMap(allToolUsesById, toolUses)
+  }
+
+  const combinedClaudeContent =
+    useClaudeParser && llmState
+      ? [...transcriptAccumulator.parts, llmState.content]
+          .map((s) => s.trimEnd())
+          .filter((s) => s.length > 0)
+          .join('\n\n')
+      : finalContent
+
   const llmResponse = llmState ?? undefined
   if (llmResponse && !llmResponse.response_metadata.created_at) {
     llmResponse.response_metadata.created_at = new Date().toISOString()
   }
 
   callbacks?.onComplete?.({
-    content: useClaudeParser && llmState ? llmState.content : finalContent,
+    content: combinedClaudeContent,
     exitCode,
     llmResponse,
   })
@@ -500,7 +650,7 @@ export async function executeHarnessCommand({
   return {
     status: exitCode === 0 ? 'success' : 'error',
     exitCode,
-    content: useClaudeParser && llmState ? llmState.content : finalContent,
+    content: combinedClaudeContent,
     sessionId: capturedSessionId,
     llmResponse,
     toolUses,

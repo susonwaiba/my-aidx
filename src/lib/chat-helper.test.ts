@@ -3,7 +3,19 @@ import {
   mergeMessageResponseJson,
   mergeMessageWithData,
   replaceMessageWithData,
+  safeMarkdownString,
 } from './chat-helper'
+
+describe('safeMarkdownString', () => {
+  it('returns empty string for nullish', () => {
+    expect(safeMarkdownString(undefined)).toBe('')
+    expect(safeMarkdownString(null)).toBe('')
+  })
+
+  it('returns strings unchanged', () => {
+    expect(safeMarkdownString('hi')).toBe('hi')
+  })
+})
 
 describe('mergeMessageResponseJson', () => {
   it('returns r2 when r1 is null/undefined', () => {
@@ -17,6 +29,24 @@ describe('mergeMessageResponseJson', () => {
     const r2 = { content: 'World' }
     const result = mergeMessageResponseJson(r1, r2)
     expect(result.content).toBe('Hello World')
+  })
+
+  it('does not stringify undefined as "undefined" when merging content', () => {
+    const r1 = { content: 'A' }
+    const r2 = { content: undefined }
+    expect(mergeMessageResponseJson(r1, r2).content).toBe('A')
+    const r3 = { content: undefined }
+    const r4 = { content: 'B' }
+    expect(mergeMessageResponseJson(r3, r4).content).toBe('B')
+  })
+
+  it('does not stringify undefined as "undefined" when merging content', () => {
+    const r1 = { content: 'Hi' }
+    const r2 = { content: undefined }
+    expect(mergeMessageResponseJson(r1, r2).content).toBe('Hi')
+    const r3 = { content: undefined }
+    const r4 = { content: 'there' }
+    expect(mergeMessageResponseJson(r3, r4).content).toBe('there')
   })
 
   it('merges reasoning_content from additional_kwargs', () => {

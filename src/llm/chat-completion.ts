@@ -115,6 +115,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
       config,
       abortSignal,
       callbacks: {
+        onStreamStart: callbacks.onStreamStart,
         onStreamChunk: callbacks.onStreamChunk,
         onStreamEnd: callbacks.onStreamEnd,
         onToolMessage: callbacks.onToolMessage,

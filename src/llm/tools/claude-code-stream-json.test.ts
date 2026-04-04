@@ -53,4 +53,29 @@ describe('parseClaudeCodeStreamObject + applyClaudeStreamEvent', () => {
   it('returns null for unrelated JSON', () => {
     expect(parseClaudeCodeStreamObject({ foo: 1 })).toBeNull()
   })
+
+  it('maps system init tools list and assistant-embedded tool_use + user tool_result', () => {
+    const state = createEmptyLlmHiResponse('harness-pending-tools')
+    const lines = [
+      '{"type":"system","subtype":"init","session_id":"s1","tools":["Bash","Read","Glob"],"model":"m1"}',
+      '{"type":"assistant","message":{"id":"msg_a","content":[{"type":"tool_use","id":"call_x","name":"Bash","input":{"command":"git status"}}]},"session_id":"s1"}',
+      '{"type":"user","message":{"role":"user","content":[{"tool_use_id":"call_x","type":"tool_result","content":"clean","is_error":false}]},"session_id":"s1"}',
+    ]
+    for (const line of lines) {
+      const events = parseClaudeCodeStreamObject(JSON.parse(line) as unknown)
+      expect(events).not.toBeNull()
+      for (const e of events!) {
+        applyClaudeStreamEvent(state, e)
+      }
+    }
+    expect(state.response_metadata.harness_tools).toEqual(['Bash', 'Read', 'Glob'])
+    expect(state.tool_calls).toHaveLength(1)
+    expect(state.tool_calls[0]).toMatchObject({
+      id: 'call_x',
+      name: 'Bash',
+      args: { command: 'git status' },
+      output: 'clean',
+      is_error: false,
+    })
+  })
 })

@@ -8,6 +8,7 @@ import {
   ReasoningContent,
   ReasoningTrigger,
 } from '@/components/ui/reasoning'
+import { safeMarkdownString } from '@/lib/chat-helper'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { formatDateTime } from '@/lib/formatters'
 import { MessageActionsBar } from './message-actions'
@@ -91,8 +92,10 @@ export function ChatMessage({
               <span className="text-muted-foreground">Show reasoning</span>
             </ReasoningTrigger>
             <ReasoningContent className="border-l-2 border-l-slate-200 px-2 dark:border-l-slate-700 whitespace-pre-line">
-              {(message.responseJson as any)?.additional_kwargs
-                ?.reasoning_content ?? ''}
+              {safeMarkdownString(
+                (message.responseJson as { additional_kwargs?: { reasoning_content?: unknown } })
+                  ?.additional_kwargs?.reasoning_content
+              )}
             </ReasoningContent>
           </Reasoning>
         ) : null}
@@ -104,7 +107,9 @@ export function ChatMessage({
           >
             {message.role === 'assistant' ? (
               <Markdown>
-                {(message?.responseJson as any)?.content ?? ''}
+                {safeMarkdownString(
+                  (message?.responseJson as { content?: unknown } | undefined)?.content
+                )}
               </Markdown>
             ) : (
               message.content

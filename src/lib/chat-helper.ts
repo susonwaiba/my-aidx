@@ -1,16 +1,38 @@
 import { Message, MessageTool } from '@generated/prisma'
 
+function asMergeString(value: unknown): string {
+  if (value === null || value === undefined) {
+    return ''
+  }
+  if (typeof value === 'string') {
+    return value
+  }
+  return String(value)
+}
+
+/** Use before passing into external Markdown/marked (avoids "undefined" and bad .replace). */
+export function safeMarkdownString(value: unknown): string {
+  return asMergeString(value)
+}
+
 export const mergeMessageResponseJson = (r1: any, r2: any): any => {
+  const r1Content = asMergeString(r1?.content)
+  const r2Content = asMergeString(r2?.content)
+  const r1ak = r1?.additional_kwargs ?? {}
+  const r2ak = r2?.additional_kwargs ?? {}
+  const r1Reason = asMergeString(r1ak.reasoning_content)
+  const r2Reason = asMergeString(r2ak.reasoning_content)
+  const mergedReasoning = r2Reason.length > 0 ? r1Reason + r2Reason : r1Reason
+
   const r3 = r1
     ? {
         ...r1,
         name: r2?.name ? r2.name : r1.name,
-        content: r1.content + r2?.content,
+        content: r1Content + r2Content,
         additional_kwargs: {
-          reasoning_content: r2.additional_kwargs?.reasoning_content
-            ? r1.additional_kwargs?.reasoning_content +
-              r2.additional_kwargs?.reasoning_content
-            : r1.additional_kwargs?.reasoning_content,
+          ...r1ak,
+          ...r2ak,
+          reasoning_content: mergedReasoning,
         },
         response_metadata: r2.response_metadata
           ? r2.response_metadata
@@ -44,7 +66,8 @@ export const mergeMessageWithData = (
     }
   }
   if (data?.content) {
-    message.content = message.content + data?.content
+    const prev = message.content ?? ''
+    message.content = prev + data.content
   }
   if (data?.responseJson) {
     message.responseJson = message.responseJson
