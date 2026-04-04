@@ -142,7 +142,7 @@ export function ProjectsList({
             ) : null}
             <div className="flex items-center gap-4 px-6">
               <div className="grow">
-                <Button>
+                <Button asChild>
                   <Link to={`/p/${project.id}`}>Switch</Link>
                 </Button>
               </div>
