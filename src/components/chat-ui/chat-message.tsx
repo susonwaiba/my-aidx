@@ -193,7 +193,7 @@ export function ChatMessage({
                 return (
                   <TerminalTool
                     key={tIndex}
-                    defaultOpen={isLastMessage}
+                    // defaultOpen={isLastMessage}
                     className="w-full max-w-md mb-4"
                     toolCallId={item.id}
                     command={item?.args?.command ?? ''}
@@ -214,7 +214,7 @@ export function ChatMessage({
               return (
                 <Tool
                   key={tIndex}
-                  defaultOpen={isLastMessage}
+                  // defaultOpen={isLastMessage}
                   className="w-full max-w-md mb-4"
                   toolPart={{
                     type: item?.name ?? '',

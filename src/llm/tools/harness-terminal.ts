@@ -583,9 +583,7 @@ export async function executeHarnessCommand({
         mergeToolUsesFromLlm(allToolUsesById, llmState)
         syncToolUsesFromMap(allToolUsesById, toolUses)
         if (
-          events.some(
-            (e) => e.kind === 'tool_use' || e.kind === 'tool_result'
-          )
+          events.some((e) => e.kind === 'tool_use' || e.kind === 'tool_result')
         ) {
           callbacks?.onToolCallsUpdated?.(
             llmState.tool_calls.map((tc) => ({
@@ -599,9 +597,7 @@ export async function executeHarnessCommand({
         }
         return
       }
-      console.log(
-        `[HARNESS] Unhandled ${harness} stream JSON line, skipping`
-      )
+      console.log(`[HARNESS] Unhandled ${harness} stream JSON line, skipping`)
       return
     }
 

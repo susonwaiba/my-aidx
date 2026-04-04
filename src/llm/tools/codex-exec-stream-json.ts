@@ -2,10 +2,13 @@
  * Codex CLI `codex exec --json` NDJSON → same stream events as Claude Code
  * so `applyClaudeStreamEvent` / harness dispatch stay unified.
  *
- * Segments (separate assistant DB rows / UI bubbles), matching Claude `message.id` behavior:
- * - Each `turn.started` opens a new segment (`codex-turn-N`).
- * - Additional `agent_message` items in the same turn get `codex-msg-N-M` so multiple
- *   visible replies in one turn still split.
+ * Segments (separate assistant DB rows / UI bubbles), aligned with Claude `message.id` and
+ * OpenCode `step_start` / `messageID`:
+ * - `turn.started` → `codex-turn-N` (one Codex turn, like one session slice).
+ * - After `command_execution` completes, the next `reasoning` or `agent_message` opens a new
+ *   segment with `assistant_message_id` = that item’s `id` (mirrors a new agent step after tools).
+ * - A second+ `agent_message` in the same segment (no tool in between) also gets a new `item.id`
+ *   segment, like multiple Claude assistant messages in one turn.
  */
 
 import type {
@@ -92,7 +95,19 @@ export interface CodexStreamParser {
  */
 export function createCodexStreamParser(): CodexStreamParser {
   let turnOrdinal = -1
-  let agentMessagesInTurn = 0
+  /** Agent_message count in the current UI segment (resets on turn / post-tool boundary). */
+  let agentMessagesInSegment = 0
+  /** After tool results, next reasoning or agent_message should start a new segment (OpenCode step_start–like). */
+  let pendingPostToolSegmentBreak = false
+  let segmentIdFallback = 0
+
+  function nextSegmentId(preferred: string | undefined): string {
+    if (preferred && preferred.length > 0) {
+      return preferred
+    }
+    segmentIdFallback += 1
+    return `codex-seg-${segmentIdFallback}`
+  }
 
   function parseLine(data: unknown): ClaudeStreamEvent[] | null {
     if (!isRecord(data)) {
@@ -114,7 +129,8 @@ export function createCodexStreamParser(): CodexStreamParser {
 
     if (type === 'turn.started') {
       turnOrdinal += 1
-      agentMessagesInTurn = 0
+      agentMessagesInSegment = 0
+      pendingPostToolSegmentBreak = false
       return [
         {
           kind: 'assistant_message_id',
@@ -155,26 +171,45 @@ export function createCodexStreamParser(): CodexStreamParser {
       }
 
       if (item.type === 'reasoning' && item.text && item.text.length > 0) {
-        return [{ kind: 'assistant_thinking', text: item.text }]
+        const events: ClaudeStreamEvent[] = []
+        if (pendingPostToolSegmentBreak) {
+          events.push({
+            kind: 'assistant_message_id',
+            messageId: nextSegmentId(item.id),
+          })
+          pendingPostToolSegmentBreak = false
+          agentMessagesInSegment = 0
+        }
+        events.push({ kind: 'assistant_thinking', text: item.text })
+        return events
       }
 
       if (item.type === 'agent_message' && item.text && item.text.length > 0) {
         const events: ClaudeStreamEvent[] = []
         if (turnOrdinal < 0) {
           turnOrdinal = 0
-          agentMessagesInTurn = 0
+          agentMessagesInSegment = 0
+          pendingPostToolSegmentBreak = false
           events.push({
             kind: 'assistant_message_id',
             messageId: 'codex-turn-0',
           })
         }
-        agentMessagesInTurn += 1
-        if (agentMessagesInTurn > 1) {
+        if (pendingPostToolSegmentBreak) {
           events.push({
             kind: 'assistant_message_id',
-            messageId: `codex-msg-${turnOrdinal}-${agentMessagesInTurn}`,
+            messageId: nextSegmentId(item.id),
           })
+          pendingPostToolSegmentBreak = false
+          agentMessagesInSegment = 0
+        } else if (agentMessagesInSegment >= 1) {
+          events.push({
+            kind: 'assistant_message_id',
+            messageId: nextSegmentId(item.id),
+          })
+          agentMessagesInSegment = 0
         }
+        agentMessagesInSegment += 1
         events.push({ kind: 'assistant_text', text: item.text })
         return events
       }
@@ -196,6 +231,7 @@ export function createCodexStreamParser(): CodexStreamParser {
               item.exit_code !== 0,
           },
         ]
+        pendingPostToolSegmentBreak = true
         return events
       }
 

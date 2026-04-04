@@ -63,6 +63,35 @@ describe('createCodexStreamParser', () => {
     ).toEqual([{ kind: 'assistant_text', text: 'Hi there!' }])
   })
 
+  it('opens a new segment after tool completion before reasoning (OpenCode step–like)', () => {
+    const p = createCodexStreamParser()
+    p.parseLine({ type: 'turn.started' })
+    p.parseLine({
+      type: 'item.completed',
+      item: { id: 'item_0', type: 'reasoning', text: 'Plan.' },
+    })
+    p.parseLine({
+      type: 'item.completed',
+      item: {
+        id: 'item_1',
+        type: 'command_execution',
+        command: 'true',
+        aggregated_output: '',
+        exit_code: 0,
+        status: 'completed',
+      },
+    })
+    expect(
+      p.parseLine({
+        type: 'item.completed',
+        item: { id: 'item_2', type: 'reasoning', text: 'After tool.' },
+      })
+    ).toEqual([
+      { kind: 'assistant_message_id', messageId: 'item_2' },
+      { kind: 'assistant_thinking', text: 'After tool.' },
+    ])
+  })
+
   it('maps command_execution started and completed', () => {
     const p = createCodexStreamParser()
     const started = {
@@ -193,7 +222,7 @@ describe('createCodexStreamParser', () => {
         item: { id: 'b', type: 'agent_message', text: 'Second' },
       })
     ).toEqual([
-      { kind: 'assistant_message_id', messageId: 'codex-msg-0-2' },
+      { kind: 'assistant_message_id', messageId: 'b' },
       { kind: 'assistant_text', text: 'Second' },
     ])
   })
