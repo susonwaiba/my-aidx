@@ -6,11 +6,13 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { BrainIcon, CheckIcon } from 'lucide-react'
-import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
+import { useChatSessionContext } from '@/context/chat-session'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import {
   CODE_HARNESS_SESSION_EFFORT_AUTO,
   CODE_HARNESS_THINKING_EFFORT_OPTIONS,
+  effectiveCodeHarnessForChat,
   harnessSupportsThinkingEffort,
   isHarnessSessionAuto,
 } from '@/lib/code-harness-session'
@@ -22,11 +24,14 @@ interface CodeHarnessThinkingEffortSelectorProps {
 export default function CodeHarnessThinkingEffortSelector({
   isLoading,
 }: CodeHarnessThinkingEffortSelectorProps) {
+  const { selectedChat } = useChatSidebarContext()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
 
-  const harness =
-    (chatSessionConfig.codeHarness as CodeHarness) || CodeHarness.CLAUDE
+  const harness = effectiveCodeHarnessForChat(
+    selectedChat,
+    chatSessionConfig.codeHarness
+  )
 
   const supported = useMemo(
     () => harnessSupportsThinkingEffort(harness),

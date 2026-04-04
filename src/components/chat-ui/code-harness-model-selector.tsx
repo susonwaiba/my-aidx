@@ -6,10 +6,12 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { CheckIcon, CpuIcon } from 'lucide-react'
-import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
+import { useChatSessionContext } from '@/context/chat-session'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import {
   CODE_HARNESS_SESSION_MODEL_AUTO,
+  effectiveCodeHarnessForChat,
   getCodeHarnessModelOptions,
   isHarnessSessionAuto,
 } from '@/lib/code-harness-session'
@@ -21,11 +23,14 @@ interface CodeHarnessModelSelectorProps {
 export default function CodeHarnessModelSelector({
   isLoading,
 }: CodeHarnessModelSelectorProps) {
+  const { selectedChat } = useChatSidebarContext()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
 
-  const harness =
-    (chatSessionConfig.codeHarness as CodeHarness) || CodeHarness.CLAUDE
+  const harness = effectiveCodeHarnessForChat(
+    selectedChat,
+    chatSessionConfig.codeHarness
+  )
   const presets = useMemo(() => getCodeHarnessModelOptions(harness), [harness])
 
   const selectedId = isHarnessSessionAuto(chatSessionConfig.codeHarnessModel)

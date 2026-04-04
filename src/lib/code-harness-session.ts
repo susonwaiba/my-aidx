@@ -1,4 +1,5 @@
 import { CodeHarness } from '@/context/chat-session'
+import type { Chat } from '@generated/prisma'
 
 const CODE_HARNESS_IDS = new Set<string>(Object.values(CodeHarness))
 
@@ -10,6 +11,35 @@ export function coerceCodeHarnessId(value: unknown): string | undefined {
     return undefined
   }
   return CODE_HARNESS_IDS.has(value) ? value : undefined
+}
+
+/**
+ * True when the chat already has a persisted harness and/or harness CLI session;
+ * the harness must not be switched in the UI (`harnessSessionId` is only valid for that CLI).
+ */
+export function isChatHarnessLocked(
+  chat: Pick<Chat, 'codeHarness' | 'harnessSessionId'> | null | undefined
+): boolean {
+  if (!chat) {
+    return false
+  }
+  if (coerceCodeHarnessId(chat.codeHarness) != null) {
+    return true
+  }
+  const sid = chat.harnessSessionId
+  return typeof sid === 'string' && sid !== ''
+}
+
+/** Prefer the chat's stored harness when present so the UI matches resume/session state. */
+export function effectiveCodeHarnessForChat(
+  chat: Pick<Chat, 'codeHarness'> | null | undefined,
+  configHarness: CodeHarness | undefined
+): CodeHarness {
+  const fromChat = coerceCodeHarnessId(chat?.codeHarness)
+  if (fromChat != null) {
+    return fromChat as CodeHarness
+  }
+  return configHarness ?? CodeHarness.CLAUDE
 }
 
 /** Sentinel: omit CLI model flags; harness uses its configured default. */

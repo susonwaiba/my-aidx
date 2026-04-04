@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Popover,
   PopoverContent,
@@ -7,8 +7,13 @@ import {
 import { Button } from '@/components/ui/button'
 import { CheckIcon } from 'lucide-react'
 import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
+import {
+  effectiveCodeHarnessForChat,
+  isChatHarnessLocked,
+} from '@/lib/code-harness-session'
 
 interface CodeHarnessSelectorProps {
   isLoading?: boolean
@@ -17,21 +22,49 @@ interface CodeHarnessSelectorProps {
 export default function CodeHarnessSelector({
   isLoading,
 }: CodeHarnessSelectorProps) {
+  const { selectedChat } = useChatSidebarContext()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
 
-  const selectedHarness =
-    (chatSessionConfig.codeHarness as CodeHarness) || CodeHarness.CLAUDE
+  const isHarnessLocked = isChatHarnessLocked(selectedChat)
+  const selectedHarness = effectiveCodeHarnessForChat(
+    selectedChat,
+    chatSessionConfig.codeHarness
+  )
   const selectedOption = CODE_HARNESS_OPTIONS[selectedHarness]
 
+  useEffect(() => {
+    if (isHarnessLocked) {
+      setIsOpen(false)
+    }
+  }, [isHarnessLocked])
+
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen} modal={true}>
+    <Popover
+      open={isOpen}
+      onOpenChange={(open: boolean) => {
+        if (isHarnessLocked) {
+          return
+        }
+        setIsOpen(open)
+      }}
+      modal={true}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          disabled={isLoading}
-          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto gap-2 ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
-          onClick={() => setIsOpen((prev: boolean) => !prev)}
+          disabled={isLoading || isHarnessLocked}
+          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto gap-2 ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} ${isHarnessLocked ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'}`}
+          title={
+            isHarnessLocked
+              ? 'Harness is fixed for this chat (session resume only works for the same CLI).'
+              : undefined
+          }
+          onClick={() => {
+            if (!isHarnessLocked) {
+              setIsOpen((prev: boolean) => !prev)
+            }
+          }}
         >
           <CodeHarnessIcon harnessId={selectedHarness} className="size-4" />
           <span>{selectedOption?.name || 'Select Harness'}</span>

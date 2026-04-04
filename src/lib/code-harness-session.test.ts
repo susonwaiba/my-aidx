@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { CodeHarness } from '@/context/chat-session'
 import {
   coerceCodeHarnessId,
+  effectiveCodeHarnessForChat,
+  isChatHarnessLocked,
   isHarnessSessionAuto,
   mapEffortToCodexReasoningEffort,
 } from '@/lib/code-harness-session'
@@ -24,5 +27,37 @@ describe('code-harness-session', () => {
     expect(coerceCodeHarnessId('')).toBeUndefined()
     expect(coerceCodeHarnessId('nope')).toBeUndefined()
     expect(coerceCodeHarnessId(1)).toBeUndefined()
+  })
+
+  it('isChatHarnessLocked when chat has harness or session id', () => {
+    expect(isChatHarnessLocked(undefined)).toBe(false)
+    expect(isChatHarnessLocked(null)).toBe(false)
+    expect(isChatHarnessLocked({ codeHarness: null, harnessSessionId: null })).toBe(
+      false
+    )
+    expect(
+      isChatHarnessLocked({ codeHarness: 'gemini', harnessSessionId: null })
+    ).toBe(true)
+    expect(
+      isChatHarnessLocked({ codeHarness: null, harnessSessionId: 'sess-1' })
+    ).toBe(true)
+    expect(
+      isChatHarnessLocked({ codeHarness: 'nope', harnessSessionId: null })
+    ).toBe(false)
+  })
+
+  it('effectiveCodeHarnessForChat prefers chat storage', () => {
+    expect(
+      effectiveCodeHarnessForChat(
+        { codeHarness: 'codex' },
+        CodeHarness.CLAUDE
+      )
+    ).toBe(CodeHarness.CODEX)
+    expect(
+      effectiveCodeHarnessForChat(undefined, CodeHarness.GEMINI)
+    ).toBe(CodeHarness.GEMINI)
+    expect(effectiveCodeHarnessForChat(undefined, undefined)).toBe(
+      CodeHarness.CLAUDE
+    )
   })
 })

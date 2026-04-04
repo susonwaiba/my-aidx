@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +15,7 @@ import { useChatSessionContext } from '@/context/chat-session'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import ChatAddInput from '@/components/chat-ui/chat-add-input'
+import { effectiveCodeHarnessForChat } from '@/lib/code-harness-session'
 
 export function CodeInput() {
   const { sendChatMessage, cancelGeneration } = useWebSocketContext()
@@ -24,6 +25,17 @@ export function CodeInput() {
   const [files, setFiles] = useState<File[]>([])
   const uploadInputRef = useRef<HTMLInputElement>(null)
 
+  const configForSend = useMemo(
+    () => ({
+      ...chatSessionConfig,
+      codeHarness: effectiveCodeHarnessForChat(
+        selectedChat,
+        chatSessionConfig.codeHarness
+      ),
+    }),
+    [chatSessionConfig, selectedChat]
+  )
+
   const handleSubmit = () => {
     if (input.trim() || files.length > 0) {
       sendChatMessage({
@@ -31,7 +43,7 @@ export function CodeInput() {
         message: input,
         model: chatSessionConfig?.selectedModel || LLM_DEFAULT_MODEL,
         projectId: selectedProject?.id,
-        config: chatSessionConfig,
+        config: configForSend,
       })
       setInput('')
       setFiles([])
