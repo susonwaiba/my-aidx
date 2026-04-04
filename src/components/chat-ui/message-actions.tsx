@@ -12,9 +12,8 @@ import { ChatUsageContent } from '@/components/chat-ui/chat-usage-content'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
-import { copyToClipboard } from '@/lib/browser-helper'
-import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
 
 interface MessageActionsProps {
   messageId: string
@@ -28,6 +27,8 @@ interface MessageActionsProps {
   response_metadata?: any
   content_length?: number
   onEdit: () => void
+  canBeForked?: boolean
+  canRegenerate?: boolean
 }
 
 export function MessageActionsBar({
@@ -42,18 +43,11 @@ export function MessageActionsBar({
   response_metadata,
   content_length,
   onEdit,
+  canBeForked,
+  canRegenerate,
 }: MessageActionsProps) {
   const { regenerateMessage, likeMessage, forkChat } = useWebSocketContext()
   const { chatSessionConfig } = useChatSessionContext()
-
-  const handleCopy = async (text: string) => {
-    try {
-      const isCopied = await copyToClipboard(text)
-      if (isCopied) {
-        toast.success('Text copied to clipboard')
-      }
-    } catch (err: any) {}
-  }
 
   if (isLastMessage && isGenerating) {
     return null
@@ -78,14 +72,7 @@ export function MessageActionsBar({
         </Button>
       </MessageAction>
       <MessageAction tooltip="Copy" delayDuration={100}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-full"
-          onClick={() => handleCopy(content)}
-        >
-          <CopyIcon />
-        </Button>
+        <CopyToClipboard text={content} className="rounded-full" />
       </MessageAction>
       {usage_metadata ? (
         <ChatUsageContent
@@ -141,41 +128,45 @@ export function MessageActionsBar({
                 }
               }}
             >
-              <ThumbsDownIcon className={like < 0 ? 'fill-red-500/50' : ''} />
+              <ThumbsDownIcon className={like < 0 ? 'fill-red-500/80' : ''} />
             </Button>
           </MessageAction>
-          <MessageAction tooltip="Fork to new chat" delayDuration={100}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => {
-                forkChat({
-                  chatId,
-                  messageId,
-                })
-              }}
-            >
-              <GitForkIcon className="rotate-180" />
-            </Button>
-          </MessageAction>
-          <MessageAction tooltip="Regenerate" delayDuration={100}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => {
-                regenerateMessage({
-                  chatId,
-                  messageId,
-                  model: chatSessionConfig.selectedModel || LLM_DEFAULT_MODEL,
-                  config: chatSessionConfig,
-                })
-              }}
-            >
-              <RefreshCwIcon />
-            </Button>
-          </MessageAction>
+          {canBeForked ? (
+            <MessageAction tooltip="Fork to new chat" delayDuration={100}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full"
+                onClick={() => {
+                  forkChat({
+                    chatId,
+                    messageId,
+                  })
+                }}
+              >
+                <GitForkIcon className="rotate-180" />
+              </Button>
+            </MessageAction>
+          ) : null}
+          {canRegenerate ? (
+            <MessageAction tooltip="Regenerate" delayDuration={100}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full"
+                onClick={() => {
+                  regenerateMessage({
+                    chatId,
+                    messageId,
+                    model: chatSessionConfig.selectedModel || LLM_DEFAULT_MODEL,
+                    config: chatSessionConfig,
+                  })
+                }}
+              >
+                <RefreshCwIcon />
+              </Button>
+            </MessageAction>
+          ) : null}
         </>
       ) : null}
     </MessageActions>

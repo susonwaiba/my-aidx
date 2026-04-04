@@ -69,6 +69,16 @@ export async function handleFetchChatMessages(
     return
   }
 
+  // Send persisted messages first, then replay any in-flight generation. If replay
+  // is sent before CHAT_MESSAGES, the client replaces the list with DB rows where
+  // the assistant row is still empty (chunks are not written until stream end), which
+  // wipes merged stream content when switching back to the chat.
+  const messages = await getChatMessages(payload)
+  deps.send({
+    type: WEBSOCKET_EVENTS.CHAT_MESSAGES,
+    payload: messages,
+  })
+
   const userId = deps.getUserId()
   if (userId) {
     const replay = replayMessageForUserChat(userId, payload.chatId)
@@ -76,10 +86,4 @@ export async function handleFetchChatMessages(
       deps.send(replay)
     }
   }
-
-  const messages = await getChatMessages(payload)
-  deps.send({
-    type: WEBSOCKET_EVENTS.CHAT_MESSAGES,
-    payload: messages,
-  })
 }

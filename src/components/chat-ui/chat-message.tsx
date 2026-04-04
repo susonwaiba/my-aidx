@@ -51,23 +51,58 @@ export function ChatMessage({
 }: ChatMessageProps) {
   const { selectedChat, selectedProject } = useChatSidebarContext()
 
+  const harnessKey =
+    selectedProject?.type === ProjectType.CODE
+      ? selectedChat?.codeHarness
+      : undefined
+  const harnessOption =
+    harnessKey != undefined && harnessKey != null && harnessKey !== ''
+      ? CODE_HARNESS_OPTIONS[harnessKey as CodeHarness]
+      : undefined
+  const harnessDisplayName = harnessOption?.name
+
+  const renderAssistantProfile = () => (
+    <div className="flex items-center gap-2">
+      <div>
+        {selectedProject?.type === ProjectType.CODE && harnessOption ? (
+          <CodeHarnessIcon
+            harnessId={harnessOption.id}
+            className="h-8 w-8 object-contain"
+          />
+        ) : (
+          <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
+        )}
+      </div>
+      <div className="text-md font-semibold">
+        {selectedProject?.type === ProjectType.CODE && harnessDisplayName
+          ? `${harnessDisplayName} - `
+          : null}
+        {message.model && LLM_CONFIGS[message.model]
+          ? LLM_CONFIGS[message.model].name
+          : message.model}
+      </div>
+      <div className="text-xs text-muted-foreground md:hidden group-hover:inline text-right pt-1">
+        {formatDateTime(message.createdAt)}
+      </div>
+    </div>
+  )
+
   if (isEditing) {
     return (
       <Message
         key={`msg-${message.id}`}
         className={`mb-4 group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
       >
-        <MessageEditForm message={message} onCancel={onCancelEdit} />
+        <MessageEditForm
+          assistantProfile={
+            message.role === 'assistant' ? renderAssistantProfile() : undefined
+          }
+          message={message}
+          onCancel={onCancelEdit}
+        />
       </Message>
     )
   }
-
-  const harnessKey = selectedChat?.codeHarness ?? undefined
-  const harnessOption =
-    harnessKey != null && harnessKey !== ''
-      ? CODE_HARNESS_OPTIONS[harnessKey as CodeHarness]
-      : undefined
-  const harnessDisplayName = harnessOption?.name
 
   return (
     <Message
@@ -76,29 +111,7 @@ export function ChatMessage({
     >
       <div className={message.role === 'user' ? 'max-w-full' : 'w-full'}>
         {message.role === 'assistant' ? (
-          <div className="flex items-center gap-2">
-            <div>
-              {selectedProject?.type === ProjectType.CODE && harnessOption ? (
-                <CodeHarnessIcon
-                  harnessId={harnessOption.id}
-                  className="h-8 w-8 object-contain"
-                />
-              ) : (
-                <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
-              )}
-            </div>
-            <div className="text-md font-semibold">
-              {selectedProject?.type === ProjectType.CODE && harnessDisplayName
-                ? `${harnessDisplayName} - `
-                : null}
-              {message.model && LLM_CONFIGS[message.model]
-                ? LLM_CONFIGS[message.model].name
-                : message.model}
-            </div>
-            <div className="text-xs text-muted-foreground md:hidden group-hover:inline text-right pt-1">
-              {formatDateTime(message.createdAt)}
-            </div>
-          </div>
+          renderAssistantProfile()
         ) : (
           <div className="min-h-6 text-right md:px-10">
             <div className="text-xs text-muted-foreground md:hidden group-hover:inline">
@@ -239,6 +252,8 @@ export function ChatMessage({
             response_metadata={(message.responseJson as any)?.response_metadata}
             content_length={(message.responseJson as any)?.content?.length}
             onEdit={onEdit}
+            canBeForked={harnessKey ? isLastMessage : true}
+            canRegenerate={harnessKey ? isLastMessage : true}
           />
         </div>
       </div>

@@ -1,5 +1,6 @@
 'use client'
 
+import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -10,7 +11,6 @@ import { cn } from '@/lib/utils'
 import {
   CheckCircle,
   ChevronDown,
-  Copy,
   Loader2,
   Terminal,
   XCircle,
@@ -41,14 +41,6 @@ function TerminalOutput({
   label: string
   variant: 'default' | 'error'
 }) {
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(output)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
@@ -60,18 +52,7 @@ function TerminalOutput({
         >
           {label}
         </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 px-1.5 text-muted-foreground hover:text-foreground"
-          onClick={handleCopy}
-        >
-          {copied ? (
-            <span className="text-xs">Copied!</span>
-          ) : (
-            <Copy className="h-3 w-3" />
-          )}
-        </Button>
+        <CopyToClipboard text={output} />
       </div>
       <div
         className={cn(

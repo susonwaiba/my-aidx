@@ -42,7 +42,9 @@ const INITIAL_COMPONENTS: Partial<Components> = {
           setCopied(true)
           setTimeout(() => setCopied(false), 2000)
         }
-      } catch (err: any) {}
+      } catch (err: any) {
+        console.log('Error while copy:', err)
+      }
     }
 
     const isInline =

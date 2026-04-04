@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
 
 interface MessageItemProps {
   message: {
@@ -31,7 +32,6 @@ interface MessageItemProps {
     codeHarness?: string | null
   }
   index: number
-  onCopy: (text: string) => void
   onRegenerate: (messageId: string) => void
   onFork: (messageId: string) => void
   onDelete: (messageId: string) => void
@@ -40,10 +40,9 @@ interface MessageItemProps {
 export function MessageItem({
   message,
   index,
-  onCopy,
   onRegenerate,
   onFork,
-  onDelete
+  onDelete,
 }: MessageItemProps) {
   const [showForkDialog, setShowForkDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -127,26 +126,21 @@ export function MessageItem({
   }
 
   const renderActionButtons = () => {
-    const baseButtonClasses = "p-1 rounded transition-colors"
-    const userButtonClasses = "hover:bg-primary-foreground/20"
-    const assistantButtonClasses = "hover:bg-muted"
-    const toolButtonClasses = "hover:bg-blue-200 dark:hover:bg-blue-800"
+    const baseButtonClasses = 'p-1 rounded transition-colors'
+    const userButtonClasses = 'hover:bg-primary-foreground/20'
+    const assistantButtonClasses = 'hover:bg-muted'
+    const toolButtonClasses = 'hover:bg-blue-200 dark:hover:bg-blue-800'
 
-    const buttonClasses = message.role === 'user'
-      ? `${baseButtonClasses} ${userButtonClasses}`
-      : message.role === 'tool'
-        ? `${baseButtonClasses} ${toolButtonClasses}`
-        : `${baseButtonClasses} ${assistantButtonClasses}`
+    const buttonClasses =
+      message.role === 'user'
+        ? `${baseButtonClasses} ${userButtonClasses}`
+        : message.role === 'tool'
+          ? `${baseButtonClasses} ${toolButtonClasses}`
+          : `${baseButtonClasses} ${assistantButtonClasses}`
 
     return (
       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-        <button
-          onClick={() => onCopy(message.content || '')}
-          className={buttonClasses}
-          title="Copy message"
-        >
-          <Copy className="w-3 h-3" />
-        </button>
+        <CopyToClipboard text={message.content || ''} />
         {message.role !== 'user' && (
           <>
             <button
@@ -190,7 +184,9 @@ export function MessageItem({
             <div className="flex items-center justify-between mt-2 gap-2">
               <div className="text-xs text-gray-600 dark:text-gray-400">
                 <span>{formatTime(message.createdAt)}</span>
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  {message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}
+                </span>
               </div>
               {renderActionButtons()}
             </div>
@@ -203,7 +199,8 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Message</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete this message? This action cannot be undone.
+                Are you sure you want to delete this message? This action cannot
+                be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -231,15 +228,19 @@ export function MessageItem({
           }}
         >
           <div className="group max-w-full">
-            <div className="text-foreground">
-              {renderMessageContent()}
-            </div>
+            <div className="text-foreground">{renderMessageContent()}</div>
             <div className="flex items-center justify-between mt-2 gap-2">
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
                 {harnessIcon}
                 <span>{formatTime(message.createdAt)}</span>
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
-                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  {message.model
+                    ? ` - ${getModelName(message.model ?? '')}`
+                    : ''}
+                </span>
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                  {message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}
+                </span>
               </div>
               {renderActionButtons()}
             </div>
@@ -252,8 +253,9 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Fork Conversation</AlertDialogTitle>
               <AlertDialogDescription>
-                This will create a new conversation branch starting from this message.
-                The new conversation will include all messages up to this point.
+                This will create a new conversation branch starting from this
+                message. The new conversation will include all messages up to
+                this point.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -271,7 +273,8 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Message</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete this message? This action cannot be undone.
+                Are you sure you want to delete this message? This action cannot
+                be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -315,8 +318,12 @@ export function MessageItem({
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
               {harnessIcon}
               <span>{formatTime(message.createdAt)}</span>
-              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
-              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {message.model ? ` - ${getModelName(message.model ?? '')}` : ''}
+              </span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}
+              </span>
             </div>
             {renderActionButtons()}
           </div>
@@ -328,8 +335,9 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Fork Conversation</AlertDialogTitle>
               <AlertDialogDescription>
-                This will create a new conversation branch starting from this message.
-                The new conversation will include all messages up to this point.
+                This will create a new conversation branch starting from this
+                message. The new conversation will include all messages up to
+                this point.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -347,7 +355,8 @@ export function MessageItem({
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Message</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete this message? This action cannot be undone.
+                Are you sure you want to delete this message? This action cannot
+                be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -375,15 +384,17 @@ export function MessageItem({
         }}
       >
         <div className="max-w-[80%] rounded-lg px-4 py-3 shadow-sm transition-all duration-300 bg-muted text-foreground border border-border/50">
-          <div className="text-foreground">
-            {renderMessageContent()}
-          </div>
+          <div className="text-foreground">{renderMessageContent()}</div>
           <div className="flex items-center justify-between mt-2 group">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
               {harnessIcon}
               <span>{formatTime(message.createdAt)}</span>
-              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
-              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {message.model ? ` - ${getModelName(message.model ?? '')}` : ''}
+              </span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}
+              </span>
             </div>
             {renderActionButtons()}
           </div>
@@ -396,8 +407,9 @@ export function MessageItem({
           <AlertDialogHeader>
             <AlertDialogTitle>Fork Conversation</AlertDialogTitle>
             <AlertDialogDescription>
-              This will create a new conversation branch starting from this message.
-              The new conversation will include all messages up to this point.
+              This will create a new conversation branch starting from this
+              message. The new conversation will include all messages up to this
+              point.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -415,7 +427,8 @@ export function MessageItem({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Message</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this message? This action cannot be undone.
+              Are you sure you want to delete this message? This action cannot
+              be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -431,4 +444,5 @@ export function MessageItem({
       </AlertDialog>
     </>
   )
-} 
+}
+
