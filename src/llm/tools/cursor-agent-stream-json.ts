@@ -77,6 +77,82 @@ export interface ParseCursorAgentStreamOptions {
   priorAssistantPlainText?: string
 }
 
+const CURSOR_SYNTHETIC_ASSIST_PREFIX = 'cursor-assist-'
+
+interface CursorAgentSegmentState {
+  assistSegmentCounter: number
+  /** After a tool result, the next assistant deltas belong to a new DB row (see Gemini parser). */
+  needsAssistantSegmentOpener: boolean
+}
+
+function injectSyntheticAssistantSegmentIds(
+  events: ClaudeStreamEvent[],
+  state: CursorAgentSegmentState
+): ClaudeStreamEvent[] {
+  const hasNaturalAssistantMessageId = events.some(
+    (e) => e.kind === 'assistant_message_id'
+  )
+  const out: ClaudeStreamEvent[] = []
+  for (const e of events) {
+    if (e.kind === 'tool_result') {
+      out.push(e)
+      state.needsAssistantSegmentOpener = true
+      continue
+    }
+    if (e.kind === 'assistant_message_id') {
+      state.needsAssistantSegmentOpener = false
+      out.push(e)
+      continue
+    }
+    const opensAssistantPayload =
+      e.kind === 'assistant_text' || e.kind === 'assistant_thinking'
+    if (
+      opensAssistantPayload &&
+      state.needsAssistantSegmentOpener &&
+      !hasNaturalAssistantMessageId
+    ) {
+      out.push({
+        kind: 'assistant_message_id',
+        messageId: `${CURSOR_SYNTHETIC_ASSIST_PREFIX}${state.assistSegmentCounter}`,
+      })
+      state.assistSegmentCounter += 1
+      state.needsAssistantSegmentOpener = false
+    }
+    out.push(e)
+  }
+  return out
+}
+
+export interface CursorAgentStreamParser {
+  parseLine(
+    data: unknown,
+    options?: ParseCursorAgentStreamOptions
+  ): ClaudeStreamEvent[] | null
+}
+
+/**
+ * Stateful parser for one Cursor `agent --print --output-format stream-json` run.
+ * Cursor NDJSON usually omits `message.id`; without synthetic `assistant_message_id`
+ * events, `onAssistantSegmentBoundary` never runs and the harness persists a single DB row.
+ * Same segment pattern as `createGeminiStreamParser`: new segment after each `tool_result`.
+ */
+export function createCursorAgentStreamParser(): CursorAgentStreamParser {
+  const segmentState: CursorAgentSegmentState = {
+    assistSegmentCounter: 0,
+    needsAssistantSegmentOpener: true,
+  }
+
+  return {
+    parseLine(data, options) {
+      const raw = parseCursorAgentStreamObject(data, options)
+      if (raw === null) {
+        return null
+      }
+      return injectSyntheticAssistantSegmentIds(raw, segmentState)
+    },
+  }
+}
+
 /**
  * Parse one decoded NDJSON object from Cursor Agent stream-json output.
  * Returns null if the object is not a recognized Cursor stream shape.

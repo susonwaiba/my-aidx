@@ -4,7 +4,10 @@ import {
   createEmptyLlmHiResponse,
   parseClaudeCodeStreamObject,
 } from '@/llm/tools/claude-code-stream-json'
-import { parseCursorAgentStreamObject } from '@/llm/tools/cursor-agent-stream-json'
+import {
+  createCursorAgentStreamParser,
+  parseCursorAgentStreamObject,
+} from '@/llm/tools/cursor-agent-stream-json'
 
 describe('parseCursorAgentStreamObject', () => {
   it('maps result.usage camelCase (doc/cursor-agent-hi-console.md)', () => {
@@ -71,6 +74,83 @@ describe('parseCursorAgentStreamObject', () => {
     })
     expect(events?.some((e) => e.kind === 'assistant_text')).toBe(false)
     expect(events?.some((e) => e.kind === 'session')).toBe(true)
+  })
+})
+
+describe('createCursorAgentStreamParser', () => {
+  it('injects synthetic assistant_message_id when message has no id (Claude-style DB segments)', () => {
+    const parser = createCursorAgentStreamParser()
+    const line = {
+      type: 'assistant',
+      session_id: 's1',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'Before tools' }],
+      },
+    }
+    const events = parser.parseLine(line as unknown)
+    const ids = events?.filter((e) => e.kind === 'assistant_message_id')
+    expect(ids).toHaveLength(1)
+    expect(ids![0]).toMatchObject({
+      kind: 'assistant_message_id',
+      messageId: 'cursor-assist-0',
+    })
+  })
+
+  it('does not inject when message.id is present', () => {
+    const parser = createCursorAgentStreamParser()
+    const line = {
+      type: 'assistant',
+      session_id: 's1',
+      message: {
+        id: 'real-msg-id',
+        role: 'assistant',
+        content: [{ type: 'text', text: 'Hi' }],
+      },
+    }
+    const events = parser.parseLine(line as unknown)
+    const ids = events?.filter((e) => e.kind === 'assistant_message_id')
+    expect(ids).toEqual([
+      { kind: 'assistant_message_id', messageId: 'real-msg-id' },
+    ])
+  })
+
+  it('starts a new segment after tool_result (second assistant block gets cursor-assist-1)', () => {
+    const parser = createCursorAgentStreamParser()
+    parser.parseLine({
+      type: 'assistant',
+      session_id: 's1',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'A' }],
+      },
+    } as unknown)
+    parser.parseLine({
+      type: 'tool_call',
+      subtype: 'completed',
+      call_id: 't1',
+      tool_call: {
+        readToolCall: {
+          args: { path: '/x' },
+          result: {
+            success: { content: 'out', isEmpty: false, exceededLimit: false },
+          },
+        },
+      },
+    } as unknown)
+    const third = parser.parseLine({
+      type: 'assistant',
+      session_id: 's1',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'text', text: 'B' }],
+      },
+    } as unknown)
+    const lastId = third?.filter((e) => e.kind === 'assistant_message_id').at(-1)
+    expect(lastId).toMatchObject({
+      kind: 'assistant_message_id',
+      messageId: 'cursor-assist-1',
+    })
   })
 })
 

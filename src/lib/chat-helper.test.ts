@@ -31,6 +31,21 @@ describe('mergeMessageResponseJson', () => {
     expect(result.content).toBe('Hello World')
   })
 
+  it('expects stream chunks to be deltas (code harness); cumulative payloads duplicate text', () => {
+    let acc = mergeMessageResponseJson(null, { content: 'a' })
+    acc = mergeMessageResponseJson(acc, { content: 'b' })
+    acc = mergeMessageResponseJson(acc, { content: 'c' })
+    expect(acc.content).toBe('abc')
+
+    const bad = mergeMessageResponseJson(
+      mergeMessageResponseJson(null, { content: 'a' }),
+      { content: 'ab' },
+    )
+    expect(mergeMessageResponseJson(bad, { content: 'abc' }).content).toBe(
+      'aababc',
+    )
+  })
+
   it('does not stringify undefined as "undefined" when merging content', () => {
     const r1 = { content: 'A' }
     const r2 = { content: undefined }

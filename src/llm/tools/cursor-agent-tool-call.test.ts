@@ -4,6 +4,7 @@ import {
   createEmptyLlmHiResponse,
 } from '@/llm/tools/claude-code-stream-json'
 import {
+  CURSOR_AGENT_READ_FILE_TOOL_NAME,
   CURSOR_AGENT_SHELL_TOOL_NAME,
   parseCursorAgentToolCall,
 } from '@/llm/tools/cursor-agent-tool-call'
@@ -72,6 +73,63 @@ describe('parseCursorAgentToolCall', () => {
     }
   })
 
+  it('maps readToolCall started/completed (doc/cursor-agent-hi-console.md)', () => {
+    const started = {
+      type: 'tool_call',
+      subtype: 'started',
+      call_id: 'tool_b49a0a68-50cc-4f18-8548-20cca249c1b',
+      session_id: 'd6cd428f-36ff-4f08-9093-2fd46495f8be',
+      tool_call: {
+        readToolCall: {
+          args: { path: '/home/suson/me/aidx/README.md' },
+        },
+      },
+    }
+    const startedEv = parseCursorAgentToolCall(started)
+    const tu = startedEv!.find((e) => e.kind === 'tool_use')
+    expect(tu?.kind).toBe('tool_use')
+    if (tu?.kind === 'tool_use') {
+      expect(tu.name).toBe(CURSOR_AGENT_READ_FILE_TOOL_NAME)
+      expect(tu.input.path).toBe('/home/suson/me/aidx/README.md')
+    }
+
+    const completed = {
+      type: 'tool_call',
+      subtype: 'completed',
+      call_id: 'tool_b49a0a68-50cc-4f18-8548-20cca249c1b',
+      tool_call: {
+        readToolCall: {
+          args: { path: '/home/suson/me/aidx/README.md' },
+          result: {
+            success: {
+              content: '# bun-react-tailwind-template\n\nTo install',
+              isEmpty: false,
+              exceededLimit: false,
+            },
+          },
+        },
+      },
+    }
+    const doneEv = parseCursorAgentToolCall(completed)
+    const tr = doneEv!.find((e) => e.kind === 'tool_result')
+    expect(tr?.kind).toBe('tool_result')
+    if (tr?.kind === 'tool_result') {
+      expect(tr.content).toContain('bun-react-tailwind-template')
+      expect(tr.isError).toBe(false)
+    }
+  })
+
+  it('returns null for tool_call with unknown tool_call variant', () => {
+    expect(
+      parseCursorAgentToolCall({
+        type: 'tool_call',
+        subtype: 'started',
+        call_id: 't1',
+        tool_call: { someFutureToolCall: { args: {} } },
+      } as Record<string, unknown>)
+    ).toBeNull()
+  })
+
   it('marks tool_result isError when exitCode is non-zero', () => {
     const data = {
       type: 'tool_call',
@@ -109,6 +167,40 @@ describe('parseCursorAgentStreamObject tool_call integration', () => {
     }
     const events = parseCursorAgentStreamObject(data as unknown)
     expect(events?.some((e) => e.kind === 'tool_use')).toBe(true)
+  })
+
+  it('folds read_file tool into llm state like shell', () => {
+    const state = createEmptyLlmHiResponse('h-pending-read')
+    const started = {
+      type: 'tool_call',
+      subtype: 'started',
+      call_id: 'tool_read_1',
+      tool_call: {
+        readToolCall: { args: { path: '/tmp/a.md' } },
+      },
+    }
+    const completed = {
+      type: 'tool_call',
+      subtype: 'completed',
+      call_id: 'tool_read_1',
+      tool_call: {
+        readToolCall: {
+          args: { path: '/tmp/a.md' },
+          result: {
+            success: { content: 'body\n', isEmpty: false, exceededLimit: false },
+          },
+        },
+      },
+    }
+    for (const line of [started, completed]) {
+      const ev = parseCursorAgentStreamObject(line as unknown)
+      for (const e of ev ?? []) {
+        applyClaudeStreamEvent(state, e)
+      }
+    }
+    expect(state.tool_calls).toHaveLength(1)
+    expect(state.tool_calls[0].name).toBe(CURSOR_AGENT_READ_FILE_TOOL_NAME)
+    expect(state.tool_calls[0].output).toContain('body')
   })
 
   it('folds shell tool into llm state like Claude stream', () => {

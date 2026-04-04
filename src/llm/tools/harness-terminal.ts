@@ -15,7 +15,7 @@ import {
   type LlmHiLikeResponse,
 } from '@/llm/tools/claude-code-stream-json'
 import { createCodexStreamParser } from '@/llm/tools/codex-exec-stream-json'
-import { parseCursorAgentStreamObject } from '@/llm/tools/cursor-agent-stream-json'
+import { createCursorAgentStreamParser } from '@/llm/tools/cursor-agent-stream-json'
 import {
   createGeminiStreamParser,
   extractFirstBalancedJsonFromLine,
@@ -557,6 +557,10 @@ export async function executeHarnessCommand({
     harness === 'codex' ? createCodexStreamParser() : null
   const geminiStreamParser =
     harness === 'gemini' ? createGeminiStreamParser() : null
+  const cursorAgentStreamParser =
+    harness === 'cursor_agent' || harness === 'agent'
+      ? createCursorAgentStreamParser()
+      : null
 
   const ingestJsonLine = async (data: unknown): Promise<void> => {
     if (useStructuredStreamHarness && llmState) {
@@ -564,9 +568,10 @@ export async function executeHarnessCommand({
       if (harness === 'claude') {
         events = parseClaudeCodeStreamObject(data)
       } else if (harness === 'cursor_agent' || harness === 'agent') {
-        events = parseCursorAgentStreamObject(data, {
-          priorAssistantPlainText: llmState.content,
-        })
+        events =
+          cursorAgentStreamParser?.parseLine(data, {
+            priorAssistantPlainText: llmState.content,
+          }) ?? null
       } else if (harness === 'codex') {
         events = codexStreamParser?.parseLine(data) ?? null
       } else if (harness === 'opencode') {

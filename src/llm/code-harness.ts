@@ -107,11 +107,12 @@ export async function runCodeHarnessCompletion({
       onChunk: (content: string) => {
         console.log('[CODE HARNESS] Chunk:', content.slice(0, 100))
         streamedAssistant += content
+        // Client `mergeMessageResponseJson` concatenates each chunk; send deltas only (not full text).
         callbacks.onStreamChunk({
           type: 'message_stream',
           payload: {
             id: activeRef.message.id,
-            responseJson: { content: streamedAssistant },
+            responseJson: { content },
           },
         })
       },
@@ -126,7 +127,7 @@ export async function runCodeHarnessCompletion({
           payload: {
             id: activeRef.message.id,
             responseJson: {
-              additional_kwargs: { reasoning_content: streamedReasoning },
+              additional_kwargs: { reasoning_content: thinking },
             },
           },
         })
