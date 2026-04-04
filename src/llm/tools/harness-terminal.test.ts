@@ -37,4 +37,21 @@ describe('buildHarnessCommand', () => {
     const cmd = buildHarnessCommand('claude', 'x', 'evil"injection')
     expect(cmd).toContain('evil\\"injection')
   })
+
+  it('builds Codex exec --json --full-auto for new sessions', () => {
+    const cmd = buildHarnessCommand('codex', 'hello world', undefined)
+    expect(cmd).toBe(
+      'codex exec --json --full-auto "hello world"'
+    )
+  })
+
+  it('builds Codex exec resume with session id and prompt', () => {
+    const sessionId = '019d5689-7e80-7030-811d-ef78497c6e65'
+    const cmd = buildHarnessCommand('codex', 'next turn', sessionId)
+    expect(cmd).toContain('codex exec resume')
+    expect(cmd).toContain('--json')
+    expect(cmd).toContain('--full-auto')
+    expect(cmd).toContain(`"${sessionId}"`)
+    expect(cmd).toContain('"next turn"')
+  })
 })

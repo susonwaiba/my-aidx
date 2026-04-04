@@ -10,6 +10,7 @@ import {
   type ClaudeStreamEvent,
   type LlmHiLikeResponse,
 } from '@/llm/tools/claude-code-stream-json'
+import { createCodexStreamParser } from '@/llm/tools/codex-exec-stream-json'
 
 export type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
 
@@ -106,6 +107,38 @@ function mergeToolUsesFromLlm(
   }
 }
 
+/** Codex (and similar CLIs) log benign status lines to stderr; avoid showing as chat "errors". */
+const BENIGN_HARNESS_STDERR_SUBSTRINGS = [
+  'reading additional input from stdin',
+] as const
+
+function isBenignHarnessStderrLine(line: string): boolean {
+  const normalized = line.toLowerCase().trim()
+  return BENIGN_HARNESS_STDERR_SUBSTRINGS.some((s) => normalized.includes(s))
+}
+
+/**
+ * Forwards harness stderr to the UI only when it is not known noise.
+ * Uses a neutral label so real stderr is not mislabeled as a thrown Error.
+ */
+function forwardHarnessStderrToCallbacks(
+  errorText: string,
+  callbacks: HarnessStreamCallbacks | undefined
+): void {
+  const lines = errorText.split('\n')
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (trimmed.length === 0) {
+      continue
+    }
+    if (isBenignHarnessStderrLine(trimmed)) {
+      console.log('[HARNESS] stderr (suppressed in chat):', trimmed)
+      continue
+    }
+    callbacks?.onChunk?.(`\n[Harness stderr]\n${trimmed}\n`)
+  }
+}
+
 function syncToolUsesFromMap(
   map: Map<
     string,
@@ -129,6 +162,7 @@ function syncToolUsesFromMap(
   }
 }
 
+/** Claude `message.id` and Codex `item.id` for `agent_message` segments. */
 async function dispatchClaudeEvents(
   events: ClaudeStreamEvent[],
   callbacks: HarnessStreamCallbacks | undefined,
@@ -137,7 +171,7 @@ async function dispatchClaudeEvents(
     sessionIdCallbackSent: boolean
     sawAssistantText: boolean
   },
-  segmentTracker: { currentClaudeMessageId: string | null },
+  segmentTracker: { currentSegmentMessageId: string | null },
   transcriptAccumulator: { parts: string[] }
 ): Promise<{ sessionIdCallbackSent: boolean; sawAssistantText: boolean }> {
   let sessionIdCallbackSent = flags.sessionIdCallbackSent
@@ -147,13 +181,13 @@ async function dispatchClaudeEvents(
     if (event.kind === 'assistant_message_id') {
       const nextId = event.messageId
       if (
-        segmentTracker.currentClaudeMessageId != null &&
-        segmentTracker.currentClaudeMessageId !== nextId
+        segmentTracker.currentSegmentMessageId != null &&
+        segmentTracker.currentSegmentMessageId !== nextId
       ) {
         const endedSegment = snapshotLlmHiLikeState(llmState)
         transcriptAccumulator.parts.push(endedSegment.content)
         await callbacks?.onAssistantSegmentBoundary?.({
-          previousClaudeMessageId: segmentTracker.currentClaudeMessageId,
+          previousClaudeMessageId: segmentTracker.currentSegmentMessageId,
           nextClaudeMessageId: nextId,
           endedSegment,
         })
@@ -164,7 +198,7 @@ async function dispatchClaudeEvents(
     applyClaudeStreamEvent(llmState, event)
 
     if (event.kind === 'assistant_message_id') {
-      segmentTracker.currentClaudeMessageId = event.messageId
+      segmentTracker.currentSegmentMessageId = event.messageId
     }
 
     switch (event.kind) {
@@ -455,8 +489,9 @@ export async function executeHarnessCommand({
   let exitCode = 0
   let capturedSessionId = existingSessionId
 
-  const useClaudeParser = harness === 'claude'
-  const llmState = useClaudeParser
+  const useStructuredStreamHarness =
+    harness === 'claude' || harness === 'codex'
+  const llmState = useStructuredStreamHarness
     ? createEmptyLlmHiResponse(createPendingHarnessMessageId())
     : null
 
@@ -470,8 +505,8 @@ export async function executeHarnessCommand({
     output?: string
   }> = []
 
-  const segmentTracker: { currentClaudeMessageId: string | null } = {
-    currentClaudeMessageId: null,
+  const segmentTracker: { currentSegmentMessageId: string | null } = {
+    currentSegmentMessageId: null,
   }
   const transcriptAccumulator = { parts: [] as string[] }
   const allToolUsesById = new Map<
@@ -484,9 +519,15 @@ export async function executeHarnessCommand({
     }
   >()
 
+  const codexStreamParser =
+    harness === 'codex' ? createCodexStreamParser() : null
+
   const ingestJsonLine = async (data: unknown): Promise<void> => {
-    if (useClaudeParser && llmState) {
-      const events = parseClaudeCodeStreamObject(data)
+    if (useStructuredStreamHarness && llmState) {
+      const events =
+        harness === 'claude'
+          ? parseClaudeCodeStreamObject(data)
+          : codexStreamParser?.parseLine(data) ?? null
       if (events !== null) {
         const next = await dispatchClaudeEvents(
           events,
@@ -525,7 +566,9 @@ export async function executeHarnessCommand({
         }
         return
       }
-      console.log('[HARNESS] Unhandled Claude JSON type, skipping line')
+      console.log(
+        `[HARNESS] Unhandled ${harness} stream JSON line, skipping`
+      )
       return
     }
 
@@ -616,7 +659,7 @@ export async function executeHarnessCommand({
 
       const errorText = decoder.decode(value)
       if (errorText.trim()) {
-        callbacks?.onChunk?.(`\n[Error: ${errorText}]`)
+        forwardHarnessStderrToCallbacks(errorText, callbacks)
       }
     }
   }
@@ -625,13 +668,13 @@ export async function executeHarnessCommand({
 
   exitCode = await process.exited
 
-  if (useClaudeParser && llmState) {
+  if (useStructuredStreamHarness && llmState) {
     mergeToolUsesFromLlm(allToolUsesById, llmState)
     syncToolUsesFromMap(allToolUsesById, toolUses)
   }
 
   const combinedClaudeContent =
-    useClaudeParser && llmState
+    useStructuredStreamHarness && llmState
       ? [...transcriptAccumulator.parts, llmState.content]
           .map((s) => s.trimEnd())
           .filter((s) => s.length > 0)
@@ -685,7 +728,7 @@ export function buildHarnessCommand(
     case 'gemini':
       return `gemini-cli "${escapedCommand}"`
     case 'codex':
-      return `codex "${escapedCommand}"`
+      return buildCodexHarnessCommand(escapedCommand, opts)
     default:
       return buildClaudeHarnessCommand(escapedCommand, opts)
   }
@@ -696,6 +739,22 @@ export function buildHarnessCommand(
  * `--resume <sessionId>` targets the session we persist on Chat.harnessSessionId.
  * `--fork-session` with `--resume` branches into a new session (matches app "fork chat").
  */
+/**
+ * Codex: `exec --json` emits JSONL; `exec resume --json` continues `thread_id`
+ * from `Chat.harnessSessionId`. `--full-auto` avoids interactive approvals in CI/harness.
+ */
+function buildCodexHarnessCommand(
+  escapedCommand: string,
+  options: BuildHarnessCommandOptions = {}
+): string {
+  const { existingSessionId } = options
+  if (existingSessionId) {
+    const safeId = existingSessionId.replace(/"/g, '\\"')
+    return `codex exec resume --json --full-auto "${safeId}" "${escapedCommand}"`
+  }
+  return `codex exec --json --full-auto "${escapedCommand}"`
+}
+
 function buildClaudeHarnessCommand(
   escapedCommand: string,
   options: BuildHarnessCommandOptions = {}
