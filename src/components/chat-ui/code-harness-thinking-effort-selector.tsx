@@ -6,10 +6,7 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { BrainIcon, CheckIcon } from 'lucide-react'
-import {
-  useChatSessionContext,
-  CodeHarness,
-} from '@/context/chat-session'
+import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import {
   CODE_HARNESS_SESSION_EFFORT_AUTO,
@@ -53,13 +50,6 @@ export default function CodeHarnessThinkingEffortSelector({
       : (CODE_HARNESS_THINKING_EFFORT_OPTIONS.find((o) => o.id === selectedId)
           ?.label ?? selectedId)
 
-  const hint =
-    harness === CodeHarness.CLAUDE
-      ? 'Claude: --effort'
-      : harness === CodeHarness.CODEX
-        ? 'Codex: -c model_reasoning_effort=…'
-        : 'OpenCode: --variant'
-
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen} modal={true}>
       <PopoverTrigger asChild>
@@ -75,9 +65,6 @@ export default function CodeHarnessThinkingEffortSelector({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0 mr-2">
-        <div className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
-          Thinking effort — {hint}. Auto omits flags (harness default).
-        </div>
         <div className="flex flex-col gap-1 p-2">
           <button
             type="button"
@@ -100,11 +87,9 @@ export default function CodeHarnessThinkingEffortSelector({
                   <CheckIcon className="size-3 stroke-foreground" />
                 ) : null}
               </div>
-              <div>
+              <div className="flex items-center gap-2">
                 <span className="font-medium">Auto</span>
-                <p className="text-[10px] text-muted-foreground">
-                  No effort / reasoning override
-                </p>
+                <p className="text-[10px] text-muted-foreground">Default</p>
               </div>
             </div>
           </button>

@@ -15,6 +15,8 @@ import {
   type LlmHiLikeResponse,
 } from '@/llm/tools/claude-code-stream-json'
 import { createCodexStreamParser } from '@/llm/tools/codex-exec-stream-json'
+import { parseCursorAgentStreamObject } from '@/llm/tools/cursor-agent-stream-json'
+import { parseOpencodeRunStreamObject } from '@/llm/tools/opencode-run-stream-json'
 
 export type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
 
@@ -428,13 +430,20 @@ export const getExecuteHarnessCommand = ({
     - \`command="Explain this code", harness="claude"\` - Run Claude CLI
     - \`command="Refactor this function", harness="opencode"\` - Run OpenCode
 
-    Supported harnesses: claude, codex, gemini, opencode`,
+    Supported harnesses: claude, codex, gemini, opencode, cursor_agent`,
       schema: z.object({
         command: z
           .string()
           .describe('The prompt/command to send to the harness tool'),
         harness: z
-          .enum(['claude', 'codex', 'gemini', 'opencode'])
+          .enum([
+            'claude',
+            'codex',
+            'gemini',
+            'opencode',
+            'cursor_agent',
+            'agent',
+          ])
           .optional()
           .describe('The harness tool to use (defaults to claude)'),
       }),
@@ -502,7 +511,11 @@ export async function executeHarnessCommand({
   let capturedSessionId = existingSessionId
 
   const useStructuredStreamHarness =
-    harness === 'claude' || harness === 'codex'
+    harness === 'claude' ||
+    harness === 'codex' ||
+    harness === 'cursor_agent' ||
+    harness === 'agent' ||
+    harness === 'opencode'
   const llmState = useStructuredStreamHarness
     ? createEmptyLlmHiResponse(createPendingHarnessMessageId())
     : null
@@ -536,10 +549,18 @@ export async function executeHarnessCommand({
 
   const ingestJsonLine = async (data: unknown): Promise<void> => {
     if (useStructuredStreamHarness && llmState) {
-      const events =
-        harness === 'claude'
-          ? parseClaudeCodeStreamObject(data)
-          : codexStreamParser?.parseLine(data) ?? null
+      let events: ClaudeStreamEvent[] | null = null
+      if (harness === 'claude') {
+        events = parseClaudeCodeStreamObject(data)
+      } else if (harness === 'cursor_agent' || harness === 'agent') {
+        events = parseCursorAgentStreamObject(data, {
+          priorAssistantPlainText: llmState.content,
+        })
+      } else if (harness === 'codex') {
+        events = codexStreamParser?.parseLine(data) ?? null
+      } else if (harness === 'opencode') {
+        events = parseOpencodeRunStreamObject(data)
+      }
       if (events !== null) {
         const next = await dispatchClaudeEvents(
           events,
@@ -746,6 +767,7 @@ export function buildHarnessCommand(
     case 'codex':
       return buildCodexHarnessCommand(escapedCommand, opts)
     case 'agent':
+    case 'cursor_agent':
       return buildAgentHarnessCommand(escapedCommand, opts)
     default:
       return buildClaudeHarnessCommand(escapedCommand, opts)
@@ -809,19 +831,21 @@ function buildOpencodeHarnessCommand(
   escapedCommand: string,
   options: BuildHarnessCommandOptions = {}
 ): string {
-  const { model, thinkingEffort } = options
-  const needsRun =
-    !isHarnessSessionAuto(model) || !isHarnessSessionAuto(thinkingEffort)
-  if (!needsRun) {
-    return `opencode "${escapedCommand}"`
-  }
-  const parts: string[] = ['opencode', 'run', '--format=json']
+  const { existingSessionId, forkSession, model, thinkingEffort } = options
+  const parts: string[] = ['opencode', 'run', '--format=json', '--thinking']
   if (!isHarnessSessionAuto(model)) {
     const safeModel = model!.replace(/"/g, '\\"')
     parts.push('-m', `"${safeModel}"`)
   }
   if (!isHarnessSessionAuto(thinkingEffort)) {
     parts.push('--variant', thinkingEffort!)
+  }
+  if (existingSessionId) {
+    const safeId = existingSessionId.replace(/"/g, '\\"')
+    parts.push('-s', `"${safeId}"`)
+    if (forkSession) {
+      parts.push('--fork')
+    }
   }
   parts.push(`"${escapedCommand}"`)
   return parts.join(' ')
@@ -831,16 +855,23 @@ function buildAgentHarnessCommand(
   escapedCommand: string,
   options: BuildHarnessCommandOptions = {}
 ): string {
-  const { model } = options
+  const { existingSessionId, forkSession, model } = options
   const parts: string[] = [
     'agent',
     '--print',
     '--output-format=stream-json',
+    '--stream-partial-output',
+    '--yolo',
     '--trust',
   ]
   if (!isHarnessSessionAuto(model)) {
     const safeModel = model!.replace(/"/g, '\\"')
     parts.push('--model', `"${safeModel}"`)
+  }
+  // Cursor has no fork-session: branching uses a new agent session (see doc/cursor-agent-help.md).
+  if (existingSessionId && !forkSession) {
+    const safeId = existingSessionId.replace(/"/g, '\\"')
+    parts.push('--resume', `"${safeId}"`)
   }
   parts.push(`"${escapedCommand}"`)
   return parts.join(' ')

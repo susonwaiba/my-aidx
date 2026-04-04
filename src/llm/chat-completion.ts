@@ -98,8 +98,10 @@ export async function runChatCompletion(props: ChatCompletionProps) {
       chatId,
       content: '',
       role: 'assistant',
-      model: model,
       tokenUsage: 0,
+      ...(projectInfo?.type === ProjectType.CODE
+        ? { model: '' }
+        : { model: model }),
     },
   })
 
@@ -140,8 +142,10 @@ export async function runChatCompletion(props: ChatCompletionProps) {
               chatId,
               content: '',
               role: 'assistant',
-              model: model,
               tokenUsage: 0,
+              ...(projectInfo?.type === ProjectType.CODE
+                ? { model: '' }
+                : { model: model }),
             },
           })
           callbacks.onStreamStart(emptyAiMessage)

@@ -83,10 +83,70 @@ export function getCodeHarnessModelOptions(
         QWEN_CUSTOM,
       ]
     case CodeHarness.OPENCODE:
-      return [QWEN_CUSTOM]
+      return [
+        {
+          id: 'opencode/big-pickle',
+          label: 'big-pickle',
+          description: 'OpenCode',
+        },
+        {
+          id: 'opencode/minimax-m2.5-free',
+          label: 'minimax-m2.5-free',
+          description: 'OpenCode',
+        },
+        {
+          id: 'opencode/minimax-m2.5-free',
+          label: 'minimax-m2.5-free',
+          description: 'OpenCode',
+        },
+        {
+          id: 'opencode/nemotron-3-super-free',
+          label: 'nemotron-3-super-free',
+          description: 'OpenCode',
+        },
+        {
+          id: 'opencode/qwen3.6-plus-free',
+          label: 'qwen3.6-plus-free',
+          description: 'OpenCode',
+        },
+        {
+          id: 'nvidia/openai/gpt-oss-120b',
+          label: 'gpt-oss-120b',
+          description: 'Nvidia free',
+        },
+        {
+          id: 'nvidia/qwen/qwen3.5-122b-a10b',
+          label: 'qwen3.5-122b-a10b',
+          description: 'Nvidia free',
+        },
+        {
+          id: 'nvidia/minimaxai/minimax-m2.1',
+          label: 'minimax-m2.1',
+          description: 'Nvidia free',
+        },
+        {
+          id: 'nvidia/z-ai/glm4.7',
+          label: 'glm4.7',
+          description: 'Nvidia free',
+        },
+        {
+          id: 'nvidia/deepseek-ai/deepseek-v3.2',
+          label: 'deepseek-v3.2',
+          description: 'Nvidia free',
+        },
+        {
+          id: 'nvidia/moonshotai/kimi-k2-instruct',
+          label: 'kimi-k2-instruct',
+          description: 'Nvidia free',
+        },
+        {
+          id: 'ollama/qwen3.5:9b',
+          label: 'qwen3.5:9b',
+          description: 'Ollama local',
+        },
+      ]
     case CodeHarness.CURSOR_AGENT:
       return [
-        { id: 'auto', label: 'Auto' },
         { id: 'composer-2-fast', label: 'Composer 2 Fast  (current, default)' },
         { id: 'composer-2', label: 'omposer 2' },
         { id: 'composer-1.5', label: 'omposer 1.5' },
@@ -225,7 +285,8 @@ export function harnessSupportsThinkingEffort(harness: CodeHarness): boolean {
   return (
     harness === CodeHarness.CLAUDE ||
     harness === CodeHarness.CODEX ||
-    harness === CodeHarness.OPENCODE
+    harness === CodeHarness.OPENCODE ||
+    harness === CodeHarness.CURSOR_AGENT
   )
 }
 

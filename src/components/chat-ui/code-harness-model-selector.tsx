@@ -6,10 +6,7 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { CheckIcon, CpuIcon } from 'lucide-react'
-import {
-  useChatSessionContext,
-  CodeHarness,
-} from '@/context/chat-session'
+import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import {
   CODE_HARNESS_SESSION_MODEL_AUTO,
@@ -55,12 +52,6 @@ export default function CodeHarnessModelSelector({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-84 p-0 mr-2">
-        <div className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
-          Model — {CODE_HARNESS_OPTIONS[harness]?.name ?? harness}. Auto uses
-          harness defaults (no{' '}
-          <code className="text-[10px]">--model</code> /{' '}
-          <code className="text-[10px]">-m</code>).
-        </div>
         <div className="flex max-h-[min(70vh,24rem)] flex-col gap-1 overflow-y-auto p-2">
           <button
             type="button"
@@ -83,11 +74,9 @@ export default function CodeHarnessModelSelector({
                   <CheckIcon className="size-3 stroke-foreground" />
                 ) : null}
               </div>
-              <div>
+              <div className="flex items-center gap-2">
                 <span className="font-medium">Auto</span>
-                <p className="text-[10px] text-muted-foreground">
-                  Let the harness pick (config / session default)
-                </p>
+                <p className="text-[10px] text-muted-foreground">Default</p>
               </div>
             </div>
           </button>
@@ -114,7 +103,7 @@ export default function CodeHarnessModelSelector({
                     <CheckIcon className="size-3 stroke-foreground" />
                   ) : null}
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex items-center gap-2 flex-1">
                   <span>{opt.label}</span>
                   {opt.description ? (
                     <p className="text-[10px] text-muted-foreground">

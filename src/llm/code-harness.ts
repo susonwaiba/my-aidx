@@ -2,6 +2,7 @@ import { db } from '@/api/lib/db'
 import { WEBSOCKET_EVENTS } from '@/api/lib/websocket/websocket-events'
 import { CodeHarness } from '@/context/chat-session'
 import type { WebSocketMessage } from '@/api/lib/websocket/websocket-types'
+import { resolveHarnessMessageModel } from '@/lib/harness-message-model'
 import { Message } from '@generated/prisma'
 import { ProjectInfo } from '@/llm/completion'
 import type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
@@ -152,11 +153,17 @@ export async function runCodeHarnessCompletion({
             : endedSegment.content
         const responseJson = llmHiLikeToResponseJson(endedSegment)
         responseJson.content = contentForDb
+        const segmentModel = resolveHarnessMessageModel(
+          endedSegment,
+          config,
+          model
+        )
         await db.message.update({
           where: { id: activeRef.message.id },
           data: {
             content: contentForDb,
             responseJson: responseJson as object,
+            model: segmentModel,
           },
         })
         callbacks.onStreamEnd({
@@ -167,6 +174,7 @@ export async function runCodeHarnessCompletion({
             projectId,
             content: contentForDb,
             responseJson,
+            model: segmentModel,
           },
         })
         const nextMessage = await db.message.create({
@@ -254,6 +262,12 @@ export async function runCodeHarnessCompletion({
     responseJsonForStore.content = finalContentForDb
   }
 
+  const effectiveModel = resolveHarnessMessageModel(
+    harnessResult.llmResponse,
+    config,
+    model
+  )
+
   const endChunk: WebSocketMessage = {
     type: WEBSOCKET_EVENTS.MESSAGE_STREAM_END,
     payload: {
@@ -262,6 +276,7 @@ export async function runCodeHarnessCompletion({
       projectId,
       content: finalContentForDb,
       responseJson: responseJsonForStore,
+      model: effectiveModel,
     },
   }
   callbacks.onStreamEnd(endChunk)
@@ -271,6 +286,7 @@ export async function runCodeHarnessCompletion({
     data: {
       content: finalContentForDb,
       responseJson: responseJsonForStore as object,
+      model: effectiveModel,
     },
   })
 }

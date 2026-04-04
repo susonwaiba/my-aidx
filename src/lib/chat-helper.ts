@@ -58,6 +58,9 @@ export const mergeMessageWithData = (
   },
   data: any
 ) => {
+  if (typeof data?.model === 'string' && data.model.trim().length > 0) {
+    message.model = data.model.trim()
+  }
   if (data?.reasoning) {
     if (!message.reasoning) {
       message.reasoning = data?.reasoning
@@ -97,6 +100,9 @@ export const replaceMessageWithData = (
   },
   data: any
 ) => {
+  if (typeof data?.model === 'string' && data.model.trim().length > 0) {
+    message.model = data.model.trim()
+  }
   if (data?.reasoning) {
     message.reasoning = data?.reasoning
   }

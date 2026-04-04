@@ -75,9 +75,9 @@ export function ChatMessage({
       </div>
       <div className="text-md font-semibold">
         {selectedProject?.type === ProjectType.CODE && harnessDisplayName
-          ? `${harnessDisplayName} - `
+          ? `${harnessDisplayName} ${message.model && message.model !== '' ? ' - ' : ''}`
           : null}
-        {message.model && LLM_CONFIGS[message.model]
+        {message.model && LLM_CONFIGS[message.model]?.name
           ? LLM_CONFIGS[message.model].name
           : message.model}
       </div>
