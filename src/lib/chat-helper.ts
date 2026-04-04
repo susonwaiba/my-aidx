@@ -83,8 +83,23 @@ export const replaceMessageWithData = (
   if (data?.responseJson) {
     message.responseJson = data?.responseJson
   }
-  if (data?.MessageTool && data?.MessageTool?.length) {
-    message['MessageTool'] = data?.MessageTool
+  if (data?.MessageTool && data.MessageTool.length > 0) {
+    const incoming = data.MessageTool as MessageTool[]
+    const existing = message.MessageTool ?? []
+    const next = [...existing]
+    for (const tool of incoming) {
+      if (tool.id) {
+        const idx = next.findIndex((t) => t.id === tool.id)
+        if (idx >= 0) {
+          next[idx] = tool
+        } else {
+          next.push(tool)
+        }
+      } else {
+        next.push(tool)
+      }
+    }
+    message.MessageTool = next
   }
   return message
 }

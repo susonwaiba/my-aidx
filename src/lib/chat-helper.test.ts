@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { mergeMessageResponseJson, mergeMessageWithData } from './chat-helper'
+import {
+  mergeMessageResponseJson,
+  mergeMessageWithData,
+  replaceMessageWithData,
+} from './chat-helper'
 
 describe('mergeMessageResponseJson', () => {
   it('returns r2 when r1 is null/undefined', () => {
@@ -167,5 +171,74 @@ describe('mergeMessageWithData', () => {
     })
     expect(result.MessageTool).toHaveLength(1)
     expect(result.MessageTool?.[0]?.id).toBe('1')
+  })
+})
+
+describe('replaceMessageWithData', () => {
+  const createMessage = (partial: Record<string, unknown> = {}) => {
+    return {
+      id: 'msg-1',
+      userId: 'user-1',
+      projectId: 'project-1',
+      chatId: 'chat-1',
+      content: '',
+      reasoning: null,
+      role: 'assistant',
+      model: 'gpt-4',
+      isSummarized: false,
+      rawResponseJson: null,
+      rawToolCallJson: null,
+      responseJson: null,
+      toolCallJson: null,
+      tokenUsage: 0,
+      like: 0,
+      parentMessageId: null,
+      rootMessageId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      deletedAt: null,
+      MessageTool: [] as { id: string; toolCallId: string; responseJson?: unknown }[],
+      ...partial,
+    }
+  }
+
+  it('replaces MessageTool entry in place when id matches', () => {
+    const message = createMessage({
+      MessageTool: [
+        { id: 't1', toolCallId: 'c1', responseJson: { a: 1 } },
+        { id: 't2', toolCallId: 'c2' },
+      ],
+    })
+    const result = replaceMessageWithData(message, {
+      MessageTool: [{ id: 't1', toolCallId: 'c1', responseJson: { b: 2 } }],
+    })
+    expect(result.MessageTool).toHaveLength(2)
+    expect(result.MessageTool?.[0]).toEqual({
+      id: 't1',
+      toolCallId: 'c1',
+      responseJson: { b: 2 },
+    })
+    expect(result.MessageTool?.[1]?.id).toBe('t2')
+  })
+
+  it('appends MessageTool when id is new', () => {
+    const message = createMessage({
+      MessageTool: [{ id: 't1', toolCallId: 'c1' }],
+    })
+    const result = replaceMessageWithData(message, {
+      MessageTool: [{ id: 't2', toolCallId: 'c2' }],
+    })
+    expect(result.MessageTool).toHaveLength(2)
+    expect(result.MessageTool?.map((t) => t.id)).toEqual(['t1', 't2'])
+  })
+
+  it('appends tools without id instead of replacing the whole array', () => {
+    const message = createMessage({
+      MessageTool: [{ id: 't1', toolCallId: 'c1' }],
+    })
+    const result = replaceMessageWithData(message, {
+      MessageTool: [{ toolCallId: 'c-new' } as { id?: string; toolCallId: string }],
+    })
+    expect(result.MessageTool).toHaveLength(2)
   })
 })
