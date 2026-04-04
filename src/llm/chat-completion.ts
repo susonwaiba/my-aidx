@@ -83,7 +83,8 @@ export async function runChatCompletion(props: ChatCompletionProps) {
       MessageTool: true,
     },
     orderBy: {
-      createdAt: 'asc',
+      // If project Type is CODE just pick last user message
+      createdAt: projectInfo?.type === ProjectType.CODE ? 'desc' : 'asc',
     },
     // If project Type is CODE just pick last user message
     ...(projectInfo?.type === ProjectType.CODE ? { take: 1 } : {}),

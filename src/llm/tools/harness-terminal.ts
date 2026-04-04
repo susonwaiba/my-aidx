@@ -11,6 +11,7 @@ export interface HarnessStreamCallbacks {
   }) => void
   onThinking?: (thinking: string) => void
   onComplete?: (result: { content: string; exitCode: number }) => void
+  onSessionId?: (sessionId: string) => void
 }
 
 export interface HarnessMessage {
@@ -136,16 +137,19 @@ export async function executeHarnessCommand({
   harnessType,
   callbacks,
   abortSignal,
+  existingSessionId,
 }: {
   command: string
   projectPath: string
   harnessType: string
   callbacks?: HarnessStreamCallbacks
   abortSignal?: AbortSignal
+  existingSessionId?: string
 }): Promise<{
   status: string
   exitCode: number
   content: string
+  sessionId?: string
   toolUses?: Array<{
     name: string
     id: string
@@ -154,7 +158,11 @@ export async function executeHarnessCommand({
   }>
 }> {
   const harness = harnessType || 'claude'
-  const harnessCommand = buildHarnessCommand(harness, command)
+  const harnessCommand = buildHarnessCommand(
+    harness,
+    command,
+    existingSessionId
+  )
 
   console.log('[HARNESS] Starting harness command:', harnessCommand)
   console.log('[HARNESS] Working directory:', projectPath)
@@ -169,6 +177,7 @@ export async function executeHarnessCommand({
   let buffer = ''
   let finalContent = ''
   let exitCode = 0
+  let capturedSessionId = existingSessionId
   const toolUses: Array<{
     name: string
     id: string
@@ -203,6 +212,10 @@ export async function executeHarnessCommand({
           const data: HarnessMessage = JSON.parse(line)
           console.log('[HARNESS] Parsed JSON:', data.type)
           const parsed = parseHarnessMessage(data, callbacks)
+
+          if (parsed.sessionId) {
+            capturedSessionId = parsed.sessionId
+          }
 
           if (parsed.content) {
             finalContent += parsed.content
@@ -272,6 +285,7 @@ export async function executeHarnessCommand({
     status: exitCode === 0 ? 'success' : 'error',
     exitCode,
     content: finalContent,
+    sessionId: capturedSessionId,
     toolUses,
   }
 }
@@ -281,6 +295,7 @@ function parseHarnessMessage(
   callbacks?: HarnessStreamCallbacks
 ): {
   content?: string
+  sessionId?: string
   toolUse?: {
     name: string
     id: string
@@ -290,6 +305,7 @@ function parseHarnessMessage(
 } {
   const result: {
     content?: string
+    sessionId?: string
     toolUse?: {
       name: string
       id: string
@@ -302,9 +318,11 @@ function parseHarnessMessage(
   console.log('[HARNESS] Raw data:', JSON.stringify(data, null, 2))
 
   if (data.type === 'system') {
-    const chunk = `[${data.type} ${data.subtype || ''} - session: ${data.session_id}]\n`
-    console.log('[HARNESS] System chunk:', chunk)
-    callbacks?.onChunk?.(chunk)
+    if (data.session_id) {
+      result.sessionId = data.session_id
+      console.log('[HARNESS] Session ID captured:', data.session_id)
+      callbacks?.onSessionId?.(data.session_id)
+    }
   } else if (data.type === 'assistant' && data.message) {
     const content = data.message.content || []
     for (const item of content) {
@@ -339,12 +357,19 @@ function parseHarnessMessage(
   return result
 }
 
-function buildHarnessCommand(harness: string, command: string): string {
+function buildHarnessCommand(
+  harness: string,
+  command: string,
+  existingSessionId?: string
+): string {
   const escapedCommand = command.replace(/"/g, '\\"')
 
   switch (harness) {
     case 'claude':
-      return `claude --verbose --print --output-format=stream-json "${escapedCommand}"`
+      const sessionFlag = existingSessionId
+        ? `--session-id ${existingSessionId}`
+        : ''
+      return `claude --verbose --print --output-format=stream-json ${sessionFlag} "${escapedCommand}"`
     case 'opencode':
       return `opencode "${escapedCommand}"`
     case 'gemini':
@@ -352,6 +377,9 @@ function buildHarnessCommand(harness: string, command: string): string {
     case 'codex':
       return `codex "${escapedCommand}"`
     default:
-      return `claude --verbose --print --output-format=stream-json "${escapedCommand}"`
+      const defaultSessionFlag = existingSessionId
+        ? `--session-id ${existingSessionId}`
+        : ''
+      return `claude --verbose --print --output-format=stream-json ${defaultSessionFlag} "${escapedCommand}"`
   }
 }

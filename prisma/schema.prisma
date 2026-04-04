@@ -80,6 +80,9 @@ model Chat {
   title            String
   isGenerating     Boolean         @default(false)
   summary          String?
+  // Harness-related fields
+  codeHarness      String?         // The harness type: claude, codex, gemini, opencode
+  harnessSessionId String?         // The session ID from the harness for resumption
   // Fork-related fields
   parentChatId     String?
   parentChat       Chat?           @relation("ChatFork", fields: [parentChatId], references: [id])

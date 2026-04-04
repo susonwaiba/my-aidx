@@ -10,6 +10,7 @@ export interface CodeHarnessCallbacks {
   onStreamChunk: (chunk: WebSocketMessage) => void
   onStreamEnd: (chunk: WebSocketMessage) => void
   onToolMessage: (chunk: WebSocketMessage) => void
+  onSessionId?: (sessionId: string) => void
 }
 
 export async function runCodeHarnessCompletion({
@@ -48,12 +49,18 @@ export async function runCodeHarnessCompletion({
   const codeHarness = (config?.codeHarness as CodeHarness) || CodeHarness.CLAUDE
   const projectPath = projectInfo?.projectPath
 
+  const existingChat = await db.chat.findUnique({
+    where: { id: chatId },
+    select: { harnessSessionId: true },
+  })
+  const existingSessionId = existingChat?.harnessSessionId || undefined
+
   callbacks.onStreamChunk({
     type: 'message_stream',
     payload: {
       id: emptyAiMessage.id,
       responseJson: {
-        content: `Running ${codeHarness} harness in ${projectPath}...\n\n`,
+        content: `Running ${codeHarness} harness in ${projectPath}${existingSessionId ? ` (resuming session)` : ''}...\n\n`,
       },
     },
   })
@@ -64,14 +71,17 @@ export async function runCodeHarnessCompletion({
   console.log('[CODE HARNESS] Running harness:', codeHarness)
   console.log('[CODE HARNESS] User message:', userMessage)
   console.log('[CODE HARNESS] Project path:', projectPath)
+  console.log('[CODE HARNESS] Existing session ID:', existingSessionId)
 
   let finalResult = ''
+  let capturedSessionId = existingSessionId
 
   await executeHarnessCommand({
     command: userMessage,
     projectPath,
     harnessType: codeHarness,
     abortSignal,
+    existingSessionId,
     callbacks: {
       onChunk: (content: string) => {
         console.log('[CODE HARNESS] Chunk:', content.slice(0, 100))
@@ -116,6 +126,19 @@ export async function runCodeHarnessCompletion({
           exitCode: result.exitCode,
         })
       },
+      onSessionId: (sessionId: string) => {
+        console.log('[CODE HARNESS] Session ID:', sessionId)
+        capturedSessionId = sessionId
+        callbacks.onSessionId?.(sessionId)
+      },
+    },
+  })
+
+  await db.chat.update({
+    where: { id: chatId },
+    data: {
+      codeHarness,
+      harnessSessionId: capturedSessionId,
     },
   })
 
