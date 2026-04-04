@@ -42,7 +42,7 @@ export function ChatUi() {
                   <ScrollButton className="shadow-sm h-8 w-8" size="xs" />
                 </div>
                 <div className="bg-background pb-4 px-2 md:px-10">
-                  {isCodeProject ? <CodeInput /> : <ChatInput />}
+                  {isLoading ? null : isCodeProject ? <CodeInput /> : <ChatInput />}
                 </div>
               </div>
             </div>
