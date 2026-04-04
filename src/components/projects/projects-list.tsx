@@ -112,9 +112,7 @@ export function ProjectsList({
                         : 'outline'
                     }
                   >
-                    {project.type === ProjectType.DOCKER_CONTAINER_NEXTJS
-                      ? 'Docker / Next.js'
-                      : 'Default'}
+                    {project.type}
                   </Badge>
                   <Badge variant="secondary">
                     Created: {formatDateTime(project.createdAt)}

@@ -7,32 +7,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { CheckIcon } from 'lucide-react'
 import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
-
-export const CODE_HARNESS_OPTIONS: Record<
-  CodeHarness,
-  { id: CodeHarness; name: string; description?: string }
-> = {
-  [CodeHarness.CLAUDE]: {
-    id: CodeHarness.CLAUDE,
-    name: 'Claude',
-    description: 'Anthropic Claude for coding',
-  },
-  [CodeHarness.CODEX]: {
-    id: CodeHarness.CODEX,
-    name: 'Codex',
-    description: 'OpenAI Codex for coding',
-  },
-  [CodeHarness.GEMINI]: {
-    id: CodeHarness.GEMINI,
-    name: 'Gemini',
-    description: 'Google Gemini for coding',
-  },
-  [CodeHarness.OPENCODE]: {
-    id: CodeHarness.OPENCODE,
-    name: 'OpenCode',
-    description: 'OpenCode for coding',
-  },
-}
+import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
+import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
 
 interface CodeHarnessSelectorProps {
   isLoading?: boolean
@@ -46,6 +22,7 @@ export default function CodeHarnessSelector({
 
   const selectedHarness =
     (chatSessionConfig.codeHarness as CodeHarness) || CodeHarness.CLAUDE
+  const selectedOption = CODE_HARNESS_OPTIONS[selectedHarness]
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen} modal={true}>
@@ -53,13 +30,14 @@ export default function CodeHarnessSelector({
         <Button
           variant="ghost"
           disabled={isLoading}
-          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
+          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto gap-2 ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
           onClick={() => setIsOpen((prev: boolean) => !prev)}
         >
-          {CODE_HARNESS_OPTIONS[selectedHarness]?.name || 'Select Harness'}
+          <CodeHarnessIcon harnessId={selectedHarness} className="size-4" />
+          <span>{selectedOption?.name || 'Select Harness'}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-0 mr-2">
+      <PopoverContent align="start" className="w-84 p-0 mr-2">
         <div className="flex flex-col gap-1 p-2">
           {Object.values(CODE_HARNESS_OPTIONS).map((harness) => (
             <button
@@ -84,7 +62,8 @@ export default function CodeHarnessSelector({
                       <CheckIcon className="size-3 stroke-foreground" />
                     ) : null}
                   </div>
-                  <div>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <CodeHarnessIcon harnessId={harness.id} className="size-4" />
                     <span>{harness.name}</span>
                     {harness.description ? (
                       <span className="text-[9px] text-zinc-500 dark:text-zinc-400 pl-2">

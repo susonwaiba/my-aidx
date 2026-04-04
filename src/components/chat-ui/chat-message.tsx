@@ -13,6 +13,11 @@ import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { formatDateTime } from '@/lib/formatters'
 import { MessageActionsBar } from './message-actions'
 import { MessageEditForm } from './message-edit-form'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
+import { ProjectType } from '@/lib/project-type'
+import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
+import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
+import { CodeHarness } from '@/context/chat-session'
 
 interface ChatMessageProps {
   message: {
@@ -44,6 +49,8 @@ export function ChatMessage({
   onEdit,
   onCancelEdit,
 }: ChatMessageProps) {
+  const { selectedChat, selectedProject } = useChatSidebarContext()
+
   if (isEditing) {
     return (
       <Message
@@ -55,6 +62,13 @@ export function ChatMessage({
     )
   }
 
+  const harnessKey = selectedChat?.codeHarness ?? undefined
+  const harnessOption =
+    harnessKey != null && harnessKey !== ''
+      ? CODE_HARNESS_OPTIONS[harnessKey as CodeHarness]
+      : undefined
+  const harnessDisplayName = harnessOption?.name
+
   return (
     <Message
       key={`msg-${message.id}`}
@@ -64,9 +78,19 @@ export function ChatMessage({
         {message.role === 'assistant' ? (
           <div className="flex items-center gap-2">
             <div>
-              <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
+              {selectedProject?.type === ProjectType.CODE && harnessOption ? (
+                <CodeHarnessIcon
+                  harnessId={harnessOption.id}
+                  className="h-8 w-8 object-contain"
+                />
+              ) : (
+                <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
+              )}
             </div>
             <div className="text-md font-semibold">
+              {selectedProject?.type === ProjectType.CODE && harnessDisplayName
+                ? `${harnessDisplayName} - `
+                : null}
               {message.model && LLM_CONFIGS[message.model]
                 ? LLM_CONFIGS[message.model].name
                 : message.model}
@@ -93,8 +117,11 @@ export function ChatMessage({
             </ReasoningTrigger>
             <ReasoningContent className="border-l-2 border-l-slate-200 px-2 dark:border-l-slate-700 whitespace-pre-line">
               {safeMarkdownString(
-                (message.responseJson as { additional_kwargs?: { reasoning_content?: unknown } })
-                  ?.additional_kwargs?.reasoning_content
+                (
+                  message.responseJson as {
+                    additional_kwargs?: { reasoning_content?: unknown }
+                  }
+                )?.additional_kwargs?.reasoning_content
               )}
             </ReasoningContent>
           </Reasoning>
@@ -108,7 +135,8 @@ export function ChatMessage({
             {message.role === 'assistant' ? (
               <Markdown>
                 {safeMarkdownString(
-                  (message?.responseJson as { content?: unknown } | undefined)?.content
+                  (message?.responseJson as { content?: unknown } | undefined)
+                    ?.content
                 )}
               </Markdown>
             ) : (

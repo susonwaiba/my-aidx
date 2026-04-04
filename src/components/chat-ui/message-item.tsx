@@ -1,6 +1,7 @@
 import { Copy, RotateCcw, GitBranch, Trash2 } from 'lucide-react'
 import { MarkdownRenderer } from './markdown-renderer'
 import { ToolCall } from './tool-call'
+import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { useState } from 'react'
 import {
@@ -26,6 +27,8 @@ interface MessageItemProps {
     createdAt?: Date | string | null
     rawResponseJson?: string | null
     rawToolCallJson?: string | null
+    /** Chat harness key (e.g. `claude`) when rendering code-harness replies */
+    codeHarness?: string | null
   }
   index: number
   onCopy: (text: string) => void
@@ -75,6 +78,13 @@ export function MessageItem({
     }
     return model
   }
+
+  const harnessIcon = (
+    <CodeHarnessIcon
+      harnessId={message.codeHarness ?? undefined}
+      className="size-3.5"
+    />
+  )
 
   const getToolCallFromMessage = (message: any) => {
     if (!message.rawResponseJson) return null
@@ -225,7 +235,8 @@ export function MessageItem({
               {renderMessageContent()}
             </div>
             <div className="flex items-center justify-between mt-2 gap-2">
-              <div className="text-xs text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
+                {harnessIcon}
                 <span>{formatTime(message.createdAt)}</span>
                 <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
                 <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
@@ -301,7 +312,8 @@ export function MessageItem({
             </div>
           </div>
           <div className="flex items-center justify-between mt-2 gap-2">
-            <div className="text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
+              {harnessIcon}
               <span>{formatTime(message.createdAt)}</span>
               <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
               <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>
@@ -367,7 +379,8 @@ export function MessageItem({
             {renderMessageContent()}
           </div>
           <div className="flex items-center justify-between mt-2 group">
-            <div className="text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
+              {harnessIcon}
               <span>{formatTime(message.createdAt)}</span>
               <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.model ? ` - ${getModelName(message.model ?? '')}` : ''}</span>
               <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">{message.tokenUsage ? ` - ${message.tokenUsage} tokens` : ''}</span>

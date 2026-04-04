@@ -10,6 +10,7 @@ export enum CodeHarness {
   CODEX = 'codex',
   GEMINI = 'gemini',
   OPENCODE = 'opencode',
+  AGENT = 'agent',
 }
 
 export interface ChatSessionConfig {
