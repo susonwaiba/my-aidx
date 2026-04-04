@@ -29,6 +29,12 @@ export const chatsForkRoute = {
         })
       }
 
+      const parentHarness = originalChat.codeHarness ?? 'claude'
+      const harnessForkParentSessionId =
+        parentHarness === 'claude' && originalChat.harnessSessionId
+          ? originalChat.harnessSessionId
+          : null
+
       // Create a new chat as a fork
       const forkedChat = await db.chat.create({
         data: {
@@ -37,6 +43,8 @@ export const chatsForkRoute = {
           projectId: projectId || originalChat.projectId,
           parentChatId: chatId,
           forkMessageId: messageId,
+          codeHarness: originalChat.codeHarness,
+          harnessForkParentSessionId,
         },
       })
 

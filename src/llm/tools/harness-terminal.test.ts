@@ -16,6 +16,21 @@ describe('buildHarnessCommand', () => {
     expect(cmd).toContain('--resume')
     expect(cmd).toContain(`"${sessionId}"`)
     expect(cmd).toContain('"second turn"')
+    expect(cmd).not.toContain('--fork-session')
+  })
+
+  it('adds --fork-session when branching from a resumed Claude session', () => {
+    const sessionId = '156b06d2-5849-442b-96c4-1388c9de3390'
+    const cmd = buildHarnessCommand('claude', 'next prompt', {
+      existingSessionId: sessionId,
+      forkSession: true,
+    })
+    expect(cmd).toContain('--resume')
+    expect(cmd).toContain(`"${sessionId}"`)
+    expect(cmd).toContain('--fork-session')
+    expect(cmd.indexOf('--fork-session')).toBeGreaterThan(
+      cmd.indexOf('--resume')
+    )
   })
 
   it('escapes double quotes in session id for shell', () => {

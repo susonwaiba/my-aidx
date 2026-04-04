@@ -68,9 +68,13 @@ export async function runCodeHarnessCompletion({
 
   const existingChat = await db.chat.findUnique({
     where: { id: chatId },
-    select: { harnessSessionId: true },
+    select: { harnessSessionId: true, harnessForkParentSessionId: true },
   })
-  const existingSessionId = existingChat?.harnessSessionId || undefined
+  const forkParentSessionId =
+    existingChat?.harnessForkParentSessionId || undefined
+  const storedSessionId = existingChat?.harnessSessionId || undefined
+  const resumeSessionId = forkParentSessionId ?? storedSessionId
+  const forkSession = Boolean(forkParentSessionId)
 
   const activeRef = { message: emptyAiMessage }
 
@@ -80,18 +84,20 @@ export async function runCodeHarnessCompletion({
   console.log('[CODE HARNESS] Running harness:', codeHarness)
   console.log('[CODE HARNESS] User message:', userMessage)
   console.log('[CODE HARNESS] Project path:', projectPath)
-  console.log('[CODE HARNESS] Existing session ID:', existingSessionId)
+  console.log('[CODE HARNESS] Resume session ID:', resumeSessionId)
+  console.log('[CODE HARNESS] Fork session (Claude --fork-session):', forkSession)
 
   let streamedAssistant = ''
   let streamedReasoning = ''
-  let capturedSessionId = existingSessionId
+  let capturedSessionId = resumeSessionId
 
   const harnessResult = await executeHarnessCommand({
     command: userMessage,
     projectPath,
     harnessType: codeHarness,
     abortSignal,
-    existingSessionId,
+    existingSessionId: resumeSessionId,
+    forkSession,
     callbacks: {
       onChunk: (content: string) => {
         console.log('[CODE HARNESS] Chunk:', content.slice(0, 100))
@@ -227,6 +233,7 @@ export async function runCodeHarnessCompletion({
     data: {
       codeHarness,
       harnessSessionId: sessionForChat,
+      harnessForkParentSessionId: null,
     },
   })
 

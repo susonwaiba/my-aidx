@@ -411,6 +411,7 @@ export async function executeHarnessCommand({
   callbacks,
   abortSignal,
   existingSessionId,
+  forkSession,
 }: {
   command: string
   projectPath: string
@@ -418,6 +419,8 @@ export async function executeHarnessCommand({
   callbacks?: HarnessStreamCallbacks
   abortSignal?: AbortSignal
   existingSessionId?: string
+  /** Claude: with --resume, pass --fork-session to branch into a new session id. */
+  forkSession?: boolean
 }): Promise<{
   status: string
   exitCode: number
@@ -432,11 +435,10 @@ export async function executeHarnessCommand({
   }>
 }> {
   const harness = harnessType || 'claude'
-  const harnessCommand = buildHarnessCommand(
-    harness,
-    command,
-    existingSessionId
-  )
+  const harnessCommand = buildHarnessCommand(harness, command, {
+    existingSessionId,
+    forkSession,
+  })
 
   console.log('[HARNESS] Starting harness command:', harnessCommand)
   console.log('[HARNESS] Working directory:', projectPath)
@@ -657,17 +659,27 @@ export async function executeHarnessCommand({
   }
 }
 
+export interface BuildHarnessCommandOptions {
+  existingSessionId?: string
+  /** Claude only: with --resume, add --fork-session (branched session). */
+  forkSession?: boolean
+}
+
 /** Builds the shell command for a harness CLI. Exported for tests. */
 export function buildHarnessCommand(
   harness: string,
   command: string,
-  existingSessionId?: string
+  options?: string | BuildHarnessCommandOptions
 ): string {
   const escapedCommand = command.replace(/"/g, '\\"')
+  const opts: BuildHarnessCommandOptions =
+    typeof options === 'string' || options === undefined
+      ? { existingSessionId: typeof options === 'string' ? options : undefined }
+      : options
 
   switch (harness) {
     case 'claude':
-      return buildClaudeHarnessCommand(escapedCommand, existingSessionId)
+      return buildClaudeHarnessCommand(escapedCommand, opts)
     case 'opencode':
       return `opencode "${escapedCommand}"`
     case 'gemini':
@@ -675,18 +687,20 @@ export function buildHarnessCommand(
     case 'codex':
       return `codex "${escapedCommand}"`
     default:
-      return buildClaudeHarnessCommand(escapedCommand, existingSessionId)
+      return buildClaudeHarnessCommand(escapedCommand, opts)
   }
 }
 
 /**
  * Claude: `--continue` resumes the latest session in cwd, which breaks multi-chat same repo.
  * `--resume <sessionId>` targets the session we persist on Chat.harnessSessionId.
+ * `--fork-session` with `--resume` branches into a new session (matches app "fork chat").
  */
 function buildClaudeHarnessCommand(
   escapedCommand: string,
-  existingSessionId?: string
+  options: BuildHarnessCommandOptions = {}
 ): string {
+  const { existingSessionId, forkSession } = options
   const parts = [
     'claude',
     '--verbose',
@@ -696,6 +710,9 @@ function buildClaudeHarnessCommand(
   if (existingSessionId) {
     const safeId = existingSessionId.replace(/"/g, '\\"')
     parts.push('--resume', `"${safeId}"`)
+    if (forkSession) {
+      parts.push('--fork-session')
+    }
   }
   parts.push(`"${escapedCommand}"`)
   return parts.join(' ')

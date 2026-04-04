@@ -110,6 +110,12 @@ export async function handleForkChat(
       orderBy: { createdAt: 'asc' },
     })
 
+    const parentHarness = sourceChat.codeHarness ?? 'claude'
+    const harnessForkParentSessionId =
+      parentHarness === 'claude' && sourceChat.harnessSessionId
+        ? sourceChat.harnessSessionId
+        : null
+
     const forkedChat = await db.chat.create({
       data: {
         userId,
@@ -118,6 +124,8 @@ export async function handleForkChat(
         parentChatId: sourceChat.id,
         forkMessageId: messageId,
         isGenerating: false,
+        codeHarness: sourceChat.codeHarness,
+        harnessForkParentSessionId,
       },
     })
 

@@ -70,29 +70,30 @@ model Project {
 }
 
 model Chat {
-  id               String          @id @default(uuid())
-  User             User            @relation(fields: [userId], references: [id])
-  userId           String
-  Project          Project?        @relation(fields: [projectId], references: [id])
-  projectId        String?
-  CoderWorkspace   CoderWorkspace? @relation(fields: [coderWorkspaceId], references: [id])
-  coderWorkspaceId String?
-  title            String
-  isGenerating     Boolean         @default(false)
-  summary          String?
+  id                         String          @id @default(uuid())
+  User                       User            @relation(fields: [userId], references: [id])
+  userId                     String
+  Project                    Project?        @relation(fields: [projectId], references: [id])
+  projectId                  String?
+  CoderWorkspace             CoderWorkspace? @relation(fields: [coderWorkspaceId], references: [id])
+  coderWorkspaceId           String?
+  title                      String
+  isGenerating               Boolean         @default(false)
+  summary                    String?
   // Harness-related fields
-  codeHarness      String?         // The harness type: claude, codex, gemini, opencode
-  harnessSessionId String?         // The session ID from the harness for resumption
+  codeHarness                String? // The harness type: claude, codex, gemini, opencode
+  harnessSessionId           String? // The session ID from the harness for resumption
+  harnessForkParentSessionId String? // Parent session to resume with --fork-session (Claude); cleared after first run
   // Fork-related fields
-  parentChatId     String?
-  parentChat       Chat?           @relation("ChatFork", fields: [parentChatId], references: [id])
-  forks            Chat[]          @relation("ChatFork")
-  forkMessageId    String? // The message ID that was forked from
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @default(now()) @updatedAt
-  deletedAt        DateTime?
-  Message          Message[]
-  MessageTool      MessageTool[]
+  parentChatId               String?
+  parentChat                 Chat?           @relation("ChatFork", fields: [parentChatId], references: [id])
+  forks                      Chat[]          @relation("ChatFork")
+  forkMessageId              String? // The message ID that was forked from
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @default(now()) @updatedAt
+  deletedAt                  DateTime?
+  Message                    Message[]
+  MessageTool                MessageTool[]
 }
 
 model Message {
