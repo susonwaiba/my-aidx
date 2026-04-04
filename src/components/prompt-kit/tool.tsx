@@ -178,9 +178,7 @@ const Tool = ({ toolPart, defaultOpen = false, className }: ToolProps) => {
                   Output
                 </h4>
                 <div className="bg-background max-h-60 overflow-auto rounded border p-2 font-mono text-sm">
-                  <pre className="whitespace-pre-wrap">
-                    {formatValue(output)}
-                  </pre>
+                  <pre>{formatValue(output)}</pre>
                 </div>
               </div>
             )}

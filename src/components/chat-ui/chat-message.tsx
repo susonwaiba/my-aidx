@@ -36,6 +36,7 @@ interface ChatMessageProps {
   }
   isLastMessage: boolean
   isGenerating: boolean
+  hideAssistantProfile?: boolean
   isEditing: boolean
   onEdit: () => void
   onCancelEdit: () => void
@@ -45,6 +46,7 @@ export function ChatMessage({
   message,
   isLastMessage,
   isGenerating,
+  hideAssistantProfile,
   isEditing,
   onEdit,
   onCancelEdit,
@@ -61,31 +63,37 @@ export function ChatMessage({
       : undefined
   const harnessDisplayName = harnessOption?.name
 
-  const renderAssistantProfile = () => (
-    <div className="flex items-center gap-2">
-      <div>
-        {selectedProject?.type === ProjectType.CODE && harnessOption ? (
-          <CodeHarnessIcon
-            harnessId={harnessOption.id}
-            className="h-8 w-8 object-contain"
-          />
-        ) : (
-          <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
-        )}
+  const renderAssistantProfile = () => {
+    if (hideAssistantProfile) {
+      return null
+    }
+
+    return (
+      <div className="flex items-center gap-2">
+        <div>
+          {selectedProject?.type === ProjectType.CODE && harnessOption ? (
+            <CodeHarnessIcon
+              harnessId={harnessOption.id}
+              className="h-8 w-8 object-contain"
+            />
+          ) : (
+            <MessageAvatar src="#" alt="AI Assistant" fallback="AI" />
+          )}
+        </div>
+        <div className="text-md font-semibold">
+          {selectedProject?.type === ProjectType.CODE && harnessDisplayName
+            ? `${harnessDisplayName} ${message.model && message.model !== '' ? ' - ' : ''}`
+            : null}
+          {message.model && LLM_CONFIGS[message.model]?.name
+            ? LLM_CONFIGS[message.model].name
+            : message.model}
+        </div>
+        <div className="text-xs text-muted-foreground md:hidden group-hover:inline text-right pt-1">
+          {formatDateTime(message.createdAt)}
+        </div>
       </div>
-      <div className="text-md font-semibold">
-        {selectedProject?.type === ProjectType.CODE && harnessDisplayName
-          ? `${harnessDisplayName} ${message.model && message.model !== '' ? ' - ' : ''}`
-          : null}
-        {message.model && LLM_CONFIGS[message.model]?.name
-          ? LLM_CONFIGS[message.model].name
-          : message.model}
-      </div>
-      <div className="text-xs text-muted-foreground md:hidden group-hover:inline text-right pt-1">
-        {formatDateTime(message.createdAt)}
-      </div>
-    </div>
-  )
+    )
+  }
 
   if (isEditing) {
     return (
@@ -198,8 +206,9 @@ export function ChatMessage({
                   embeddedStatus = (responseContent as any).status
                 }
 
-                const resolvedStatus =
-                  hasTopLevelResult ? topLevelStatus : embeddedStatus
+                const resolvedStatus = hasTopLevelResult
+                  ? topLevelStatus
+                  : embeddedStatus
                 const isComplete =
                   resolvedStatus === 'success' || resolvedStatus === 'error'
 
