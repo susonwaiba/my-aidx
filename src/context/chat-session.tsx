@@ -10,7 +10,7 @@ export enum CodeHarness {
   CODEX = 'codex',
   GEMINI = 'gemini',
   OPENCODE = 'opencode',
-  AGENT = 'agent',
+  CURSOR_AGENT = 'cursor_agent',
 }
 
 export interface ChatSessionConfig {

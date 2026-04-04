@@ -21,7 +21,9 @@ export const CODE_HARNESS_SESSION_EFFORT_AUTO = 'auto'
 export function isHarnessSessionAuto(
   value: string | undefined | null
 ): boolean {
-  return value == null || value === '' || value === CODE_HARNESS_SESSION_MODEL_AUTO
+  return (
+    value == null || value === '' || value === CODE_HARNESS_SESSION_MODEL_AUTO
+  )
 }
 
 export interface CodeHarnessModelOption {
@@ -33,7 +35,7 @@ export interface CodeHarnessModelOption {
 const QWEN_CUSTOM: CodeHarnessModelOption = {
   id: 'qwen3.5:9b',
   label: 'qwen3.5:9b',
-  description: 'Custom model id (see harness --help / config)',
+  description: 'Custom local model',
 }
 
 /**
@@ -82,11 +84,127 @@ export function getCodeHarnessModelOptions(
       ]
     case CodeHarness.OPENCODE:
       return [QWEN_CUSTOM]
-    case CodeHarness.AGENT:
+    case CodeHarness.CURSOR_AGENT:
       return [
-        { id: 'gpt-5', label: 'gpt-5' },
-        { id: 'sonnet-4', label: 'sonnet-4' },
-        { id: 'sonnet-4-thinking', label: 'sonnet-4-thinking' },
+        { id: 'auto', label: 'Auto' },
+        { id: 'composer-2-fast', label: 'Composer 2 Fast  (current, default)' },
+        { id: 'composer-2', label: 'omposer 2' },
+        { id: 'composer-1.5', label: 'omposer 1.5' },
+        { id: 'gpt-5.3-codex-low', label: 'GPT-5.3 Codex Low' },
+        { id: 'gpt-5.3-codex-low-fast', label: 'GPT-5.3 Codex Low Fast' },
+        { id: 'gpt-5.3-codex', label: 'GPT-5.3 Codex' },
+        { id: 'gpt-5.3-codex-fast', label: 'GPT-5.3 Codex Fast' },
+        { id: 'gpt-5.3-codex-high', label: 'GPT-5.3 Codex High' },
+        { id: 'gpt-5.3-codex-high-fast', label: 'GPT-5.3 Codex High Fast' },
+        { id: 'gpt-5.3-codex-xhigh', label: 'GPT-5.3 Codex Extra High' },
+        {
+          id: 'gpt-5.3-codex-xhigh-fast',
+          label: 'GPT-5.3 Codex Extra High Fast',
+        },
+        { id: 'gpt-5.2', label: 'PT-5.2' },
+        {
+          id: 'gpt-5.3-codex-spark-preview-low',
+          label: 'GPT-5.3 Codex Spark Low',
+        },
+        { id: 'gpt-5.3-codex-spark-preview', label: 'GPT-5.3 Codex Spark' },
+        {
+          id: 'gpt-5.3-codex-spark-preview-high',
+          label: 'GPT-5.3 Codex Spark High',
+        },
+        {
+          id: 'gpt-5.3-codex-spark-preview-xhigh',
+          label: 'GPT-5.3 Codex Spark Extra High',
+        },
+        { id: 'gpt-5.2-codex-low', label: 'GPT-5.2 Codex Low' },
+        { id: 'gpt-5.2-codex-low-fast', label: 'GPT-5.2 Codex Low Fast' },
+        { id: 'gpt-5.2-codex', label: 'GPT-5.2 Codex' },
+        { id: 'gpt-5.2-codex-fast', label: 'GPT-5.2 Codex Fast' },
+        { id: 'gpt-5.2-codex-high', label: 'GPT-5.2 Codex High' },
+        { id: 'gpt-5.2-codex-high-fast', label: 'GPT-5.2 Codex High Fast' },
+        { id: 'gpt-5.2-codex-xhigh', label: 'GPT-5.2 Codex Extra High' },
+        {
+          id: 'gpt-5.2-codex-xhigh-fast',
+          label: 'GPT-5.2 Codex Extra High Fast',
+        },
+        { id: 'gpt-5.1-codex-max-low', label: 'GPT-5.1 Codex Max Low' },
+        {
+          id: 'gpt-5.1-codex-max-low-fast',
+          label: 'GPT-5.1 Codex Max Low Fast',
+        },
+        { id: 'gpt-5.1-codex-max-medium', label: 'GPT-5.1 Codex Max' },
+        {
+          id: 'gpt-5.1-codex-max-medium-fast',
+          label: 'GPT-5.1 Codex Max Medium Fast',
+        },
+        { id: 'gpt-5.1-codex-max-high', label: 'GPT-5.1 Codex Max High' },
+        {
+          id: 'gpt-5.1-codex-max-high-fast',
+          label: 'GPT-5.1 Codex Max High Fast',
+        },
+        {
+          id: 'gpt-5.1-codex-max-xhigh',
+          label: 'GPT-5.1 Codex Max Extra High',
+        },
+        {
+          id: 'gpt-5.1-codex-max-xhigh-fast',
+          label: 'GPT-5.1 Codex Max Extra High Fast',
+        },
+        { id: 'gpt-5.4-high', label: 'GPT-5.4 1M High' },
+        { id: 'gpt-5.4-high-fast', label: 'GPT-5.4 High Fast' },
+        { id: 'gpt-5.4-xhigh-fast', label: 'GPT-5.4 Extra High Fast' },
+        { id: 'claude-4.6-opus-high-thinking', label: 'Opus 4.6 1M Thinking' },
+        { id: 'gpt-5.4-low', label: 'GPT-5.4 1M Low' },
+        { id: 'gpt-5.4-medium', label: 'GPT-5.4 1M' },
+        { id: 'gpt-5.4-medium-fast', label: 'GPT-5.4 Fast' },
+        { id: 'gpt-5.4-xhigh', label: 'GPT-5.4 1M Extra High' },
+        { id: 'claude-4.6-sonnet-medium', label: 'Sonnet 4.6 1M' },
+        {
+          id: 'claude-4.6-sonnet-medium-thinking',
+          label: 'Sonnet 4.6 1M Thinking',
+        },
+        { id: 'claude-4.6-opus-high', label: 'Opus 4.6 1M' },
+        { id: 'claude-4.6-opus-max', label: 'Opus 4.6 1M Max' },
+        {
+          id: 'claude-4.6-opus-max-thinking',
+          label: 'Opus 4.6 1M Max Thinking',
+        },
+        { id: 'claude-4.5-opus-high', label: 'Opus 4.5' },
+        { id: 'claude-4.5-opus-high-thinking', label: 'Opus 4.5 Thinking' },
+        { id: 'gpt-5.2-low', label: 'GPT-5.2 Low' },
+        { id: 'gpt-5.2-low-fast', label: 'GPT-5.2 Low Fast' },
+        { id: 'gpt-5.2-fast', label: 'GPT-5.2 Fast' },
+        { id: 'gpt-5.2-high', label: 'GPT-5.2 High' },
+        { id: 'gpt-5.2-high-fast', label: 'GPT-5.2 High Fast' },
+        { id: 'gpt-5.2-xhigh', label: 'GPT-5.2 Extra High' },
+        { id: 'gpt-5.2-xhigh-fast', label: 'GPT-5.2 Extra High Fast' },
+        { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro' },
+        { id: 'gpt-5.4-mini-none', label: 'GPT-5.4 Mini None' },
+        { id: 'gpt-5.4-mini-low', label: 'GPT-5.4 Mini Low' },
+        { id: 'gpt-5.4-mini-medium', label: 'GPT-5.4 Mini' },
+        { id: 'gpt-5.4-mini-high', label: 'GPT-5.4 Mini High' },
+        { id: 'gpt-5.4-mini-xhigh', label: 'GPT-5.4 Mini Extra High' },
+        { id: 'gpt-5.4-nano-none', label: 'GPT-5.4 Nano None' },
+        { id: 'gpt-5.4-nano-low', label: 'GPT-5.4 Nano Low' },
+        { id: 'gpt-5.4-nano-medium', label: 'GPT-5.4 Nano' },
+        { id: 'gpt-5.4-nano-high', label: 'GPT-5.4 Nano High' },
+        { id: 'gpt-5.4-nano-xhigh', label: 'GPT-5.4 Nano Extra High' },
+        { id: 'grok-4-20', label: 'rok 4.20' },
+        { id: 'grok-4-20-thinking', label: 'Grok 4.20 Thinking' },
+        { id: 'claude-4.5-sonnet', label: 'Sonnet 4.5 1M' },
+        { id: 'claude-4.5-sonnet-thinking', label: 'Sonnet 4.5 1M Thinking' },
+        { id: 'gpt-5.1-low', label: 'GPT-5.1 Low' },
+        { id: 'gpt-5.1', label: 'PT-5.1' },
+        { id: 'gpt-5.1-high', label: 'GPT-5.1 High' },
+        { id: 'gemini-3-flash', label: 'Gemini 3 Flash' },
+        { id: 'gpt-5.1-codex-mini-low', label: 'GPT-5.1 Codex Mini Low' },
+        { id: 'gpt-5.1-codex-mini', label: 'GPT-5.1 Codex Mini' },
+        { id: 'gpt-5.1-codex-mini-high', label: 'GPT-5.1 Codex Mini High' },
+        { id: 'claude-4-sonnet', label: 'Sonnet 4' },
+        { id: 'claude-4-sonnet-1m', label: 'Sonnet 4 1M' },
+        { id: 'claude-4-sonnet-thinking', label: 'Sonnet 4 Thinking' },
+        { id: 'claude-4-sonnet-1m-thinking', label: 'Sonnet 4 1M Thinking' },
+        { id: 'gpt-5-mini', label: 'GPT-5 Mini' },
+        { id: 'kimi-k2.5', label: 'imi K2.5' },
         QWEN_CUSTOM,
       ]
   }

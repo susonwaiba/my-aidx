@@ -33,8 +33,8 @@ export const CODE_HARNESS_OPTIONS: Record<
     description: 'OpenCode for coding',
     iconUrl: opencodeIcon,
   },
-  [CodeHarness.AGENT]: {
-    id: CodeHarness.AGENT,
+  [CodeHarness.CURSOR_AGENT]: {
+    id: CodeHarness.CURSOR_AGENT,
     name: 'Agent',
     description: 'Cursor agent cli for coding',
     iconUrl: cursorIcon,
@@ -58,5 +58,8 @@ export function harnessIconInvertInDarkMode(
   if (harnessKey == null || harnessKey === '') {
     return false
   }
-  return harnessKey === CodeHarness.OPENCODE || harnessKey === CodeHarness.AGENT
+  return (
+    harnessKey === CodeHarness.OPENCODE ||
+    harnessKey === CodeHarness.CURSOR_AGENT
+  )
 }
