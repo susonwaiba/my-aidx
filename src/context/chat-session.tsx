@@ -20,6 +20,14 @@ export interface ChatSessionConfig {
   enableTools?: boolean
   allowedTools?: string[]
   codeHarness?: CodeHarness
+  /**
+   * Code harness CLI model (`auto` or omit = no `--model` / `-m`; harness default).
+   */
+  codeHarnessModel?: string
+  /**
+   * Code harness thinking / reasoning override (`auto` or omit = no flag).
+   */
+  codeHarnessThinkingEffort?: string
 }
 
 export type ChatSessionMessage = Message & {

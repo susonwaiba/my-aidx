@@ -98,6 +98,10 @@ export async function runCodeHarnessCompletion({
     abortSignal,
     existingSessionId: resumeSessionId,
     forkSession,
+    harnessModel: config?.codeHarnessModel as string | undefined,
+    harnessThinkingEffort: config?.codeHarnessThinkingEffort as
+      | string
+      | undefined,
     callbacks: {
       onChunk: (content: string) => {
         console.log('[CODE HARNESS] Chunk:', content.slice(0, 100))

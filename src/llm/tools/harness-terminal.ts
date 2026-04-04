@@ -2,6 +2,10 @@ import { tool, ToolRuntime } from 'langchain'
 import z from 'zod'
 
 import {
+  isHarnessSessionAuto,
+  mapEffortToCodexReasoningEffort,
+} from '@/lib/code-harness-session'
+import {
   applyClaudeStreamEvent,
   createEmptyLlmHiResponse,
   parseClaudeCodeStreamObject,
@@ -446,6 +450,8 @@ export async function executeHarnessCommand({
   abortSignal,
   existingSessionId,
   forkSession,
+  harnessModel,
+  harnessThinkingEffort,
 }: {
   command: string
   projectPath: string
@@ -455,6 +461,10 @@ export async function executeHarnessCommand({
   existingSessionId?: string
   /** Claude: with --resume, pass --fork-session to branch into a new session id. */
   forkSession?: boolean
+  /** Omit or `auto`: no model CLI flag. */
+  harnessModel?: string
+  /** Omit or `auto`: no thinking/reasoning override flag. */
+  harnessThinkingEffort?: string
 }): Promise<{
   status: string
   exitCode: number
@@ -472,6 +482,8 @@ export async function executeHarnessCommand({
   const harnessCommand = buildHarnessCommand(harness, command, {
     existingSessionId,
     forkSession,
+    model: harnessModel,
+    thinkingEffort: harnessThinkingEffort,
   })
 
   console.log('[HARNESS] Starting harness command:', harnessCommand)
@@ -706,6 +718,10 @@ export interface BuildHarnessCommandOptions {
   existingSessionId?: string
   /** Claude only: with --resume, add --fork-session (branched session). */
   forkSession?: boolean
+  /** Omit, empty, or `auto`: do not pass model flags. */
+  model?: string
+  /** Omit, empty, or `auto`: do not pass effort / reasoning flags. */
+  thinkingEffort?: string
 }
 
 /** Builds the shell command for a harness CLI. Exported for tests. */
@@ -724,11 +740,13 @@ export function buildHarnessCommand(
     case 'claude':
       return buildClaudeHarnessCommand(escapedCommand, opts)
     case 'opencode':
-      return `opencode "${escapedCommand}"`
+      return buildOpencodeHarnessCommand(escapedCommand, opts)
     case 'gemini':
-      return `gemini-cli "${escapedCommand}"`
+      return buildGeminiHarnessCommand(escapedCommand, opts)
     case 'codex':
       return buildCodexHarnessCommand(escapedCommand, opts)
+    case 'agent':
+      return buildAgentHarnessCommand(escapedCommand, opts)
     default:
       return buildClaudeHarnessCommand(escapedCommand, opts)
   }
@@ -747,25 +765,105 @@ function buildCodexHarnessCommand(
   escapedCommand: string,
   options: BuildHarnessCommandOptions = {}
 ): string {
-  const { existingSessionId } = options
+  const { existingSessionId, model, thinkingEffort } = options
+  const parts: string[] = ['codex', 'exec']
+
+  if (!isHarnessSessionAuto(model)) {
+    const safeModel = model!.replace(/"/g, '\\"')
+    parts.push('-m', `"${safeModel}"`)
+  }
+  if (!isHarnessSessionAuto(thinkingEffort)) {
+    const codexEffort = mapEffortToCodexReasoningEffort(thinkingEffort!)
+    parts.push('-c', `model_reasoning_effort=${codexEffort}`)
+  }
+
   if (existingSessionId) {
     const safeId = existingSessionId.replace(/"/g, '\\"')
-    return `codex exec resume --json --full-auto "${safeId}" "${escapedCommand}"`
+    parts.push(
+      'resume',
+      '--json',
+      '--full-auto',
+      `"${safeId}"`,
+      `"${escapedCommand}"`
+    )
+    return parts.join(' ')
   }
-  return `codex exec --json --full-auto "${escapedCommand}"`
+
+  parts.push('--json', '--full-auto', `"${escapedCommand}"`)
+  return parts.join(' ')
+}
+
+function buildGeminiHarnessCommand(
+  escapedCommand: string,
+  options: BuildHarnessCommandOptions = {}
+): string {
+  const { model } = options
+  if (!isHarnessSessionAuto(model)) {
+    const safeModel = model!.replace(/"/g, '\\"')
+    return `gemini-cli -m "${safeModel}" "${escapedCommand}"`
+  }
+  return `gemini-cli "${escapedCommand}"`
+}
+
+function buildOpencodeHarnessCommand(
+  escapedCommand: string,
+  options: BuildHarnessCommandOptions = {}
+): string {
+  const { model, thinkingEffort } = options
+  const needsRun =
+    !isHarnessSessionAuto(model) || !isHarnessSessionAuto(thinkingEffort)
+  if (!needsRun) {
+    return `opencode "${escapedCommand}"`
+  }
+  const parts: string[] = ['opencode', 'run', '--format=json']
+  if (!isHarnessSessionAuto(model)) {
+    const safeModel = model!.replace(/"/g, '\\"')
+    parts.push('-m', `"${safeModel}"`)
+  }
+  if (!isHarnessSessionAuto(thinkingEffort)) {
+    parts.push('--variant', thinkingEffort!)
+  }
+  parts.push(`"${escapedCommand}"`)
+  return parts.join(' ')
+}
+
+function buildAgentHarnessCommand(
+  escapedCommand: string,
+  options: BuildHarnessCommandOptions = {}
+): string {
+  const { model } = options
+  const parts: string[] = [
+    'agent',
+    '--print',
+    '--output-format=stream-json',
+    '--trust',
+  ]
+  if (!isHarnessSessionAuto(model)) {
+    const safeModel = model!.replace(/"/g, '\\"')
+    parts.push('--model', `"${safeModel}"`)
+  }
+  parts.push(`"${escapedCommand}"`)
+  return parts.join(' ')
 }
 
 function buildClaudeHarnessCommand(
   escapedCommand: string,
   options: BuildHarnessCommandOptions = {}
 ): string {
-  const { existingSessionId, forkSession } = options
+  const { existingSessionId, forkSession, model, thinkingEffort } = options
   const parts = [
     'claude',
     '--verbose',
     '--print',
     '--output-format=stream-json',
   ]
+  if (!isHarnessSessionAuto(model)) {
+    const safeModel = model!.replace(/"/g, '\\"')
+    parts.push('--model', `"${safeModel}"`)
+  }
+  if (!isHarnessSessionAuto(thinkingEffort)) {
+    parts.push('--effort', thinkingEffort!)
+  }
   if (existingSessionId) {
     const safeId = existingSessionId.replace(/"/g, '\\"')
     parts.push('--resume', `"${safeId}"`)

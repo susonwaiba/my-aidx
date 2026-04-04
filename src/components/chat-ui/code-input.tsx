@@ -8,6 +8,8 @@ import {
   PromptInputTextarea,
 } from '@/components/prompt-kit/prompt-input'
 import CodeHarnessSelector from '@/components/chat-ui/code-harness-selector'
+import CodeHarnessModelSelector from '@/components/chat-ui/code-harness-model-selector'
+import CodeHarnessThinkingEffortSelector from '@/components/chat-ui/code-harness-thinking-effort-selector'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
@@ -88,8 +90,10 @@ export function CodeInput() {
       <PromptInputTextarea placeholder="Describe the code you want to build..." />
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <CodeHarnessSelector isLoading={isGenerating} />
+          <CodeHarnessModelSelector isLoading={isGenerating} />
+          <CodeHarnessThinkingEffortSelector isLoading={isGenerating} />
         </div>
         <div className="flex items-center gap-2">
           <ChatAddInput

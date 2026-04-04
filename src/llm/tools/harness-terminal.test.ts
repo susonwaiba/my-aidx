@@ -54,4 +54,43 @@ describe('buildHarnessCommand', () => {
     expect(cmd).toContain(`"${sessionId}"`)
     expect(cmd).toContain('"next turn"')
   })
+
+  it('adds Claude --model and --effort when not auto', () => {
+    const cmd = buildHarnessCommand('claude', 'hi', {
+      model: 'qwen3.5:9b',
+      thinkingEffort: 'medium',
+    })
+    expect(cmd).toContain('--model')
+    expect(cmd).toContain('"qwen3.5:9b"')
+    expect(cmd).toContain('--effort')
+    expect(cmd).toContain('medium')
+  })
+
+  it('adds Codex -m and -c model_reasoning_effort when set', () => {
+    const cmd = buildHarnessCommand('codex', 'hi', {
+      model: 'gpt-5.3-codex',
+      thinkingEffort: 'max',
+    })
+    expect(cmd).toContain('-m')
+    expect(cmd).toContain('"gpt-5.3-codex"')
+    expect(cmd).toContain('model_reasoning_effort=xhigh')
+  })
+
+  it('builds Cursor agent with --model when set', () => {
+    const cmd = buildHarnessCommand('agent', 'hi', {
+      model: 'qwen3.5:9b',
+    })
+    expect(cmd.startsWith('agent --print')).toBe(true)
+    expect(cmd).toContain('--model')
+    expect(cmd).toContain('"qwen3.5:9b"')
+  })
+
+  it('uses opencode run when model override is set', () => {
+    const cmd = buildHarnessCommand('opencode', 'hi', {
+      model: 'anthropic/claude-sonnet-4-5',
+    })
+    expect(cmd).toContain('opencode run')
+    expect(cmd).toContain('--format=json')
+    expect(cmd).toContain('-m')
+  })
 })
