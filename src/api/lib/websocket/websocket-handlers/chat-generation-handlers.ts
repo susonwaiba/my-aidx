@@ -1,5 +1,7 @@
 import { db } from '@/api/lib/db'
 import { calculateTokenUsage } from '@/api/lib/llm/token-helper'
+import { coerceCodeHarnessId } from '@/lib/code-harness-session'
+import { ProjectType } from '@/lib/project-type'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { Chat } from '@generated/prisma'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
@@ -13,6 +15,30 @@ import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
 import { isRegisteredLlmModel } from '../websocket-llm'
 import { sendAuthRequired, sendUnknownModel } from './ws-errors'
 import { generateAIResponse } from './generate-ai-response'
+
+const DEFAULT_CODE_HARNESS_ID = 'claude'
+
+async function resolveCodeHarnessForNewChat(
+  userId: string,
+  projectId: string | undefined,
+  config: Record<string, unknown> | undefined
+): Promise<string | undefined> {
+  const fromConfig = coerceCodeHarnessId(config?.codeHarness)
+  if (fromConfig) {
+    return fromConfig
+  }
+  if (!projectId) {
+    return undefined
+  }
+  const project = await db.project.findFirst({
+    where: { id: projectId, userId },
+    select: { type: true },
+  })
+  if (project?.type === ProjectType.CODE) {
+    return DEFAULT_CODE_HARNESS_ID
+  }
+  return undefined
+}
 
 export async function handleChatMessage(
   deps: WebSocketHandlerDeps,
@@ -54,12 +80,18 @@ export async function handleChatMessage(
 
     if (!chat) {
       const title = message.split(' ').slice(0, 5).join(' ') + '...'
+      const codeHarness = await resolveCodeHarnessForNewChat(
+        userId,
+        projectId,
+        config
+      )
       chat = await db.chat.create({
         data: {
           userId,
           title: title,
           projectId: projectId ? projectId : null,
           isGenerating: true,
+          ...(codeHarness ? { codeHarness } : {}),
         },
       })
     }

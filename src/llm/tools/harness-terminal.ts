@@ -853,6 +853,7 @@ function buildClaudeHarnessCommand(
   const { existingSessionId, forkSession, model, thinkingEffort } = options
   const parts = [
     'claude',
+    '--dangerously-skip-permissions',
     '--verbose',
     '--print',
     '--output-format=stream-json',

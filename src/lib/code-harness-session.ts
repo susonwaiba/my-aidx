@@ -1,5 +1,17 @@
 import { CodeHarness } from '@/context/chat-session'
 
+const CODE_HARNESS_IDS = new Set<string>(Object.values(CodeHarness))
+
+/**
+ * Returns a valid `Chat.codeHarness` string from websocket/API config, or undefined.
+ */
+export function coerceCodeHarnessId(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value === '') {
+    return undefined
+  }
+  return CODE_HARNESS_IDS.has(value) ? value : undefined
+}
+
 /** Sentinel: omit CLI model flags; harness uses its configured default. */
 export const CODE_HARNESS_SESSION_MODEL_AUTO = 'auto'
 
