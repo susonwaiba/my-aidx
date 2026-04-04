@@ -1,0 +1,222 @@
+import { db } from '@/api/lib/db'
+import { WEBSOCKET_EVENTS } from '../websocket-events'
+import type {
+  EditMessagePayload,
+  ForkChatPayload,
+  LikeMessagePayload,
+} from '../websocket-types'
+import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
+import { sendAuthRequired } from './ws-errors'
+
+export async function handleEditMessage(
+  deps: WebSocketHandlerDeps,
+  payload: EditMessagePayload
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  try {
+    const { chatId, messageId, content } = payload
+
+    const message = await db.message.findFirst({
+      where: { id: messageId, chatId, userId, deletedAt: null },
+      include: { MessageTool: true },
+    })
+
+    if (!message) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Message not found' },
+      })
+      return
+    }
+
+    const updateData: Record<string, unknown> = { content }
+
+    if (message.role === 'assistant' && message.responseJson) {
+      const responseJson = {
+        ...(message.responseJson as Record<string, unknown>),
+        content,
+      }
+      updateData.responseJson = responseJson
+    }
+
+    const updatedMessage = await db.message.update({
+      where: { id: messageId },
+      data: updateData,
+      include: { MessageTool: true },
+    })
+
+    deps.send({
+      type: WEBSOCKET_EVENTS.MESSAGE_EDITED,
+      payload: updatedMessage,
+    })
+  } catch (error) {
+    console.error('Edit message error:', error)
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Failed to edit message' },
+    })
+  }
+}
+
+export async function handleForkChat(
+  deps: WebSocketHandlerDeps,
+  payload: ForkChatPayload
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  try {
+    const { chatId, messageId } = payload
+
+    const sourceChat = await db.chat.findUnique({
+      where: { id: chatId, userId },
+    })
+
+    if (!sourceChat) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Chat not found' },
+      })
+      return
+    }
+
+    const targetMessage = await db.message.findFirst({
+      where: { id: messageId, chatId, deletedAt: null },
+    })
+
+    if (!targetMessage) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Message not found' },
+      })
+      return
+    }
+
+    const messagesToCopy = await db.message.findMany({
+      where: {
+        chatId,
+        deletedAt: null,
+        createdAt: { lte: targetMessage.createdAt },
+      },
+      include: { MessageTool: true },
+      orderBy: { createdAt: 'asc' },
+    })
+
+    const forkedChat = await db.chat.create({
+      data: {
+        userId,
+        title: `Fork: ${sourceChat.title}`,
+        projectId: sourceChat.projectId,
+        parentChatId: sourceChat.id,
+        forkMessageId: messageId,
+        isGenerating: false,
+      },
+    })
+
+    for (const msg of messagesToCopy) {
+      const newMessage = await db.message.create({
+        data: {
+          userId: msg.userId,
+          projectId: msg.projectId,
+          chatId: forkedChat.id,
+          content: msg.content,
+          reasoning: msg.reasoning,
+          role: msg.role,
+          model: msg.model,
+          responseJson: msg.responseJson ?? undefined,
+          rawResponseJson: msg.rawResponseJson,
+          rawToolCallJson: msg.rawToolCallJson,
+          toolCallJson: msg.toolCallJson ?? undefined,
+          tokenUsage: msg.tokenUsage,
+          like: 0,
+        },
+      })
+
+      if (msg.MessageTool?.length) {
+        for (const tool of msg.MessageTool) {
+          await db.messageTool.create({
+            data: {
+              chatId: forkedChat.id,
+              messageId: newMessage.id,
+              toolCallId: tool.toolCallId,
+              responseJson: tool.responseJson ?? undefined,
+            },
+          })
+        }
+      }
+    }
+
+    deps.send({
+      type: WEBSOCKET_EVENTS.FORK_CHAT_CREATED,
+      payload: forkedChat,
+    })
+  } catch (error) {
+    console.error('Fork chat error:', error)
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Failed to fork chat' },
+    })
+  }
+}
+
+export async function handleLikeMessage(
+  deps: WebSocketHandlerDeps,
+  payload: LikeMessagePayload
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  const { chatId, messageId, value } = payload
+
+  const message = await db.message.findFirst({
+    where: {
+      id: messageId,
+      chatId,
+      userId,
+      deletedAt: null,
+    },
+  })
+
+  if (!message) {
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Message not found' },
+    })
+    return
+  }
+
+  await db.message.update({
+    where: {
+      id: messageId,
+      chatId,
+    },
+    data: {
+      like: value,
+    },
+  })
+
+  deps.send({
+    type: WEBSOCKET_EVENTS.MESSAGE_LIKE_UPDATED,
+    payload: {
+      messageId,
+      likeValue: value,
+      message:
+        value === 0
+          ? 'Like removed'
+          : value > 0
+            ? 'Message liked'
+            : 'Message disliked',
+    },
+  })
+}

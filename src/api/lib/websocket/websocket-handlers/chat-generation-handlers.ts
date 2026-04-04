@@ -1,0 +1,236 @@
+import { db } from '@/api/lib/db'
+import { calculateTokenUsage } from '@/api/lib/llm/token-helper'
+import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { Chat } from '@generated/prisma'
+import { WEBSOCKET_EVENTS } from '../websocket-events'
+import type {
+  ChatMessage,
+  CancelMessage,
+  RegenerateMessagePayload,
+} from '../websocket-types'
+import { getUserSession, clearUserGeneration } from '../websocket-sessions'
+import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
+import { isRegisteredLlmModel } from '../websocket-llm'
+import { sendAuthRequired, sendUnknownModel } from './ws-errors'
+import { generateAIResponse } from './generate-ai-response'
+
+export async function handleChatMessage(
+  deps: WebSocketHandlerDeps,
+  payload: ChatMessage
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  try {
+    const {
+      message,
+      model = LLM_DEFAULT_MODEL,
+      chatId,
+      projectId,
+      config,
+    } = payload
+
+    if (!isRegisteredLlmModel(model)) {
+      sendUnknownModel(deps)
+      return
+    }
+
+    let chat: Chat | null = chatId
+      ? await db.chat.findUnique({
+          where: { id: chatId, userId },
+        })
+      : null
+
+    if (chatId && !chat) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Chat not found' },
+      })
+      return
+    }
+
+    if (!chat) {
+      const title = message.split(' ').slice(0, 5).join(' ') + '...'
+      chat = await db.chat.create({
+        data: {
+          userId,
+          title: title,
+          projectId: projectId ? projectId : null,
+          isGenerating: true,
+        },
+      })
+    }
+
+    if (!chatId) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.NEW_CHAT_START,
+        payload: chat,
+      })
+    } else {
+      chat = await db.chat.update({
+        where: { id: chat.id },
+        data: { isGenerating: true },
+      })
+      deps.send({
+        type: WEBSOCKET_EVENTS.UPDATE_CHAT,
+        payload: chat,
+      })
+    }
+
+    const userTokenUsage = calculateTokenUsage(message)
+    const userMessage = await db.message.create({
+      data: {
+        userId: chat.userId,
+        projectId: chat.projectId,
+        chatId: chat.id,
+        content: message,
+        role: 'user',
+        model: model,
+        tokenUsage: userTokenUsage,
+      },
+    })
+
+    deps.send({
+      type: WEBSOCKET_EVENTS.USER_MESSAGE,
+      payload: userMessage,
+    })
+
+    await generateAIResponse(deps, { chat, model, config })
+  } catch (error) {
+    console.error('Chat message error:', error)
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Internal server error' },
+    })
+  }
+}
+
+export async function handleRegenerateMessage(
+  deps: WebSocketHandlerDeps,
+  payload: RegenerateMessagePayload
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  try {
+    const {
+      model = LLM_DEFAULT_MODEL,
+      chatId,
+      messageId,
+      config,
+    } = payload
+
+    if (!isRegisteredLlmModel(model)) {
+      sendUnknownModel(deps)
+      return
+    }
+
+    let chat: Chat | null = chatId
+      ? await db.chat.findUnique({
+          where: { id: chatId, userId },
+        })
+      : null
+
+    if (!chat) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Chat not found' },
+      })
+      return
+    }
+
+    chat = await db.chat.update({
+      where: { id: chat.id },
+      data: { isGenerating: true },
+    })
+    deps.send({
+      type: WEBSOCKET_EVENTS.UPDATE_CHAT,
+      payload: chat,
+    })
+
+    const targetMessage = await db.message.findFirst({
+      where: {
+        id: messageId,
+        chatId,
+      },
+    })
+
+    if (!targetMessage) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Message not found' },
+      })
+      return
+    }
+
+    await db.message.updateMany({
+      where: {
+        chatId: chat.id,
+        createdAt: {
+          gte: targetMessage.createdAt,
+        },
+      },
+      data: {
+        deletedAt: new Date(),
+      },
+    })
+
+    await generateAIResponse(deps, {
+      chat,
+      model,
+      config,
+    })
+  } catch (error) {
+    console.error('Chat message error:', error)
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Internal server error' },
+    })
+  }
+}
+
+export async function handleCancelGeneration(
+  deps: WebSocketHandlerDeps,
+  payload: CancelMessage
+): Promise<void> {
+  const { chatId } = payload
+
+  if (!chatId) {
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'ChatId required' },
+    })
+    return
+  }
+
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  const session = getUserSession(userId)
+  const abortController = session?.generations[chatId]
+
+  if (!abortController) {
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Chat not found' },
+    })
+    return
+  }
+
+  abortController.abort()
+  clearUserGeneration(userId, chatId)
+
+  deps.send({
+    type: WEBSOCKET_EVENTS.CANCELLED,
+    payload: { chatId },
+  })
+}

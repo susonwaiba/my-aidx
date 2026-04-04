@@ -1,0 +1,88 @@
+import { WEBSOCKET_EVENTS } from '../websocket-events'
+import type {
+  WebSocketMessage,
+  ChatMessage,
+  CancelMessage,
+  FetchProjectPayload,
+  FetchRecentChatsPayload,
+  FetchChatMessagesPayload,
+  RegenerateMessagePayload,
+  EditMessagePayload,
+  ForkChatPayload,
+  LikeMessagePayload,
+} from '../websocket-types'
+import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
+import {
+  handleFetchProject,
+  handleFetchRecentChats,
+  handleFetchChatMessages,
+} from './fetch-handlers'
+import {
+  handleChatMessage,
+  handleRegenerateMessage,
+  handleCancelGeneration,
+} from './chat-generation-handlers'
+import {
+  handleEditMessage,
+  handleForkChat,
+  handleLikeMessage,
+} from './message-mutation-handlers'
+
+export async function dispatchWebSocketMessage(
+  deps: WebSocketHandlerDeps,
+  data: WebSocketMessage
+): Promise<void> {
+  switch (data.type) {
+    case WEBSOCKET_EVENTS.FETCH_PROJECT: {
+      await handleFetchProject(deps, data.payload as FetchProjectPayload)
+      return
+    }
+    case WEBSOCKET_EVENTS.FETCH_RECENT_CHATS: {
+      await handleFetchRecentChats(
+        deps,
+        data.payload as FetchRecentChatsPayload
+      )
+      return
+    }
+    case WEBSOCKET_EVENTS.FETCH_CHAT_MESSAGES: {
+      await handleFetchChatMessages(
+        deps,
+        data.payload as FetchChatMessagesPayload
+      )
+      return
+    }
+    case WEBSOCKET_EVENTS.CHAT_MESSAGE: {
+      await handleChatMessage(deps, data.payload as ChatMessage)
+      return
+    }
+    case WEBSOCKET_EVENTS.CANCEL_GENERATION: {
+      await handleCancelGeneration(deps, data.payload as CancelMessage)
+      return
+    }
+    case WEBSOCKET_EVENTS.REGENERATE_MESSAGE: {
+      await handleRegenerateMessage(
+        deps,
+        data.payload as RegenerateMessagePayload
+      )
+      return
+    }
+    case WEBSOCKET_EVENTS.FORK_CHAT: {
+      await handleForkChat(deps, data.payload as ForkChatPayload)
+      return
+    }
+    case WEBSOCKET_EVENTS.EDIT_MESSAGE: {
+      await handleEditMessage(deps, data.payload as EditMessagePayload)
+      return
+    }
+    case WEBSOCKET_EVENTS.LIKE_MESSAGE: {
+      await handleLikeMessage(deps, data.payload as LikeMessagePayload)
+      return
+    }
+    default: {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Unknown message type' },
+      })
+    }
+  }
+}

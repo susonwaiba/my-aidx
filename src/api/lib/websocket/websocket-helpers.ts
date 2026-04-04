@@ -1,28 +1,39 @@
 import { mergeMessageWithData } from '@/lib/chat-helper'
+import type { Message, MessageTool } from '@generated/prisma'
+import { WEBSOCKET_EVENTS } from './websocket-events'
 import type { WebSocketMessage } from './websocket-types'
-import type { ActiveGenerationState } from './websocket-sessions'
+import {
+  getActiveGenerationState,
+  type ActiveGenerationState,
+} from './websocket-sessions'
 
-export function replayActiveGeneration(
+export function mergeActiveGenerationToStreamMessage(
   state: ActiveGenerationState
-): WebSocketMessage | null {
-  if (!state) return null
-
-  const baseMessage = state.message as unknown as Record<string, unknown>
-
-  let mergedMessage: Record<string, unknown> = {
-    ...baseMessage,
-    MessageTool: baseMessage['MessageTool'] ?? [],
+): WebSocketMessage {
+  const snapshot = state.message as Message & { MessageTool?: MessageTool[] }
+  let merged: Message & { MessageTool?: MessageTool[] } = {
+    ...snapshot,
+    MessageTool: snapshot.MessageTool ?? [],
   }
-
   for (const chunk of state.chunks) {
-    mergedMessage = mergeMessageWithData(
-      mergedMessage as Parameters<typeof mergeMessageWithData>[0],
+    merged = mergeMessageWithData(
+      merged,
       chunk.payload as Record<string, unknown>
     )
   }
-
   return {
-    type: 'message_stream_start',
-    payload: mergedMessage,
+    type: WEBSOCKET_EVENTS.MESSAGE_STREAM_START,
+    payload: merged,
   }
+}
+
+export function replayMessageForUserChat(
+  userId: string,
+  chatId: string
+): WebSocketMessage | null {
+  const state = getActiveGenerationState(userId, chatId)
+  if (!state) {
+    return null
+  }
+  return mergeActiveGenerationToStreamMessage(state)
 }

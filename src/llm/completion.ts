@@ -7,7 +7,6 @@ import {
   AIMessageChunk,
   ToolMessage,
   BaseMessage,
-  HumanMessage,
 } from '@langchain/core/messages'
 import { BuiltInState, createAgent, UserInput } from 'langchain'
 import { getWebBrowserTool } from '@/llm/tools/web-browser-tool'
@@ -36,7 +35,252 @@ export interface CreateCompletionProps extends UserInput {
   abortSignal?: AbortSignal
 }
 
-export const createCompletion = async (props: CreateCompletionProps) => {
+/** Narrow surface used for fallback tool execution (LangChain tools use richer invoke signatures). */
+type InvokableTool = {
+  name: string
+  invoke: (input: unknown) => Promise<unknown>
+}
+
+const AGENT_RECURSION_LIMIT = 1000
+
+function agentStreamOptions(
+  isLocalProject: boolean,
+  projectPath: string | null | undefined
+): Record<string, unknown> {
+  return {
+    streamMode: ['updates', 'messages', 'custom'],
+    recursionLimit: AGENT_RECURSION_LIMIT,
+    ...(isLocalProject && { state: { projectPath } }),
+  }
+}
+
+type FallbackToolCallShape = {
+  id: string
+  name: string
+  args?: Record<string, unknown>
+  arguments?: Record<string, unknown>
+}
+
+type ToolUpdateMessage = {
+  id?: string
+  content?: unknown
+  lc_kwargs?: { status?: string }
+}
+
+type ModelRequestAiMessage = BaseMessage & {
+  name?: string
+  additional_kwargs?: Record<string, unknown>
+  tool_calls?: FallbackToolCallShape[]
+}
+
+function meaningfulToolContent(content: unknown): boolean {
+  if (typeof content === 'string') {
+    return content.trim().length > 0
+  }
+  if (!Array.isArray(content)) {
+    return false
+  }
+  return content.some((block: unknown) => {
+    if (typeof block === 'string') {
+      return block.trim().length > 0
+    }
+    if (block && typeof block === 'object' && 'text' in block) {
+      const text = (block as { text?: unknown }).text
+      return typeof text === 'string' && text.trim().length > 0
+    }
+    return false
+  })
+}
+
+function toEnhancedAIMessageChunk(msg: BaseMessage): AIMessageChunk {
+  const extra =
+    'additional_kwargs' in msg && msg.additional_kwargs
+      ? (msg.additional_kwargs as Record<string, unknown>)
+      : {}
+  return new AIMessageChunk({
+    ...msg,
+    additional_kwargs: { ...extra },
+  })
+}
+
+function normalizeFallbackToolCall(tc: FallbackToolCallShape): {
+  id: string
+  name: string
+  arguments: Record<string, unknown>
+} {
+  return {
+    id: tc.id,
+    name: tc.name,
+    arguments: tc.args ?? tc.arguments ?? {},
+  }
+}
+
+async function invokeFallbackTool(
+  toolMap: Map<string, InvokableTool>,
+  toolCall: { id: string; name: string; arguments: Record<string, unknown> },
+  onToolMessage: CreateCompletionProps['onToolMessage']
+): Promise<ToolMessage> {
+  const tool = toolMap.get(toolCall.name)
+
+  if (!tool) {
+    const message = new ToolMessage({
+      tool_call_id: toolCall.id,
+      content: `Error: Tool "${toolCall.name}" not found`,
+      status: 'error',
+    })
+    if (onToolMessage) {
+      await onToolMessage(message)
+    }
+    return message
+  }
+
+  try {
+    const result = await tool.invoke(toolCall.arguments as unknown)
+    const content =
+      typeof result === 'string' ? result : JSON.stringify(result)
+    const message = new ToolMessage({
+      tool_call_id: toolCall.id,
+      content,
+      status: 'success',
+    })
+    if (onToolMessage) {
+      await onToolMessage(message)
+    }
+    return message
+  } catch (error) {
+    const errorText = `Error executing tool: ${error instanceof Error ? error.message : String(error)}`
+    const message = new ToolMessage({
+      tool_call_id: toolCall.id,
+      content: errorText,
+      status: 'error',
+    })
+    if (onToolMessage) {
+      await onToolMessage(message)
+    }
+    return message
+  }
+}
+
+async function emitToolUpdateIfNeeded(
+  msg: ToolUpdateMessage | undefined,
+  onToolMessage: CreateCompletionProps['onToolMessage']
+): Promise<void> {
+  if (!onToolMessage || !msg?.id || !meaningfulToolContent(msg.content)) {
+    return
+  }
+  const statusRaw = msg.lc_kwargs?.status
+  const status =
+    statusRaw === 'error' || statusRaw === 'success' ? statusRaw : undefined
+  const content =
+    typeof msg.content === 'string'
+      ? msg.content
+      : msg.content !== undefined
+        ? JSON.stringify(msg.content)
+        : ''
+  await onToolMessage(
+    new ToolMessage({
+      ...msg,
+      tool_call_id: msg.id,
+      content,
+      status,
+    } as ConstructorParameters<typeof ToolMessage>[0])
+  )
+}
+
+type AgentWithStream = {
+  stream: (
+    input: { messages: BaseMessage[] },
+    options: Record<string, unknown>
+  ) => Promise<AsyncIterable<unknown>>
+}
+
+async function handleModelRequestMessage(
+  msg: ModelRequestAiMessage | undefined,
+  props: CreateCompletionProps,
+  agent: AgentWithStream,
+  toolMap: Map<string, InvokableTool>,
+  isLocalProject: boolean
+): Promise<void> {
+  if (!props.onFinalMessage || !msg || msg.name !== 'model') {
+    return
+  }
+
+  const enhanced = toEnhancedAIMessageChunk(msg)
+  await props.onFinalMessage(enhanced)
+
+  const additional = msg.additional_kwargs ?? {}
+  const isFallback = additional._fallbackToolCalls === true
+  const toolCalls = msg.tool_calls
+
+  if (!isFallback || !toolCalls?.length) {
+    return
+  }
+
+  const toolMessages: ToolMessage[] = []
+  for (const tc of toolCalls) {
+    const normalized = normalizeFallbackToolCall(tc)
+    toolMessages.push(
+      await invokeFallbackTool(toolMap, normalized, props.onToolMessage)
+    )
+  }
+
+  const continuationMessages: BaseMessage[] = [
+    ...((props.messages as BaseMessage[]) || []),
+    new AIMessageChunk({
+      ...(msg as unknown as AIMessageChunk),
+      additional_kwargs: additional,
+    }),
+    ...toolMessages,
+  ]
+
+  const continuationStream = await agent.stream(
+    { messages: continuationMessages },
+    agentStreamOptions(isLocalProject, props.project?.projectPath)
+  )
+
+  for await (const raw of continuationStream) {
+    const contChunk = raw as unknown as [string, unknown]
+    if (
+      contChunk[0] === 'messages' &&
+      contChunk[1] &&
+      Array.isArray(contChunk[1]) &&
+      contChunk[1][0] &&
+      (contChunk[1][0] as { type?: string }).type === 'ai'
+    ) {
+      const contMsg = contChunk[1][0] as BaseMessage
+      if (props.onMessage) {
+        await props.onMessage(toEnhancedAIMessageChunk(contMsg))
+      }
+      continue
+    }
+
+    if (contChunk[0] !== 'updates' || !contChunk[1]) {
+      continue
+    }
+
+    const update = contChunk[1] as {
+      tools?: { messages?: ToolUpdateMessage[] }
+      model_request?: { messages?: ModelRequestAiMessage[] }
+    }
+
+    if (update.tools?.messages?.[0]) {
+      await emitToolUpdateIfNeeded(
+        update.tools.messages[0],
+        props.onToolMessage
+      )
+      continue
+    }
+
+    const finalMsg = update.model_request?.messages?.[0]
+    if (props.onFinalMessage && finalMsg && finalMsg.name === 'model') {
+      await props.onFinalMessage(toEnhancedAIMessageChunk(finalMsg))
+    }
+  }
+}
+
+export const createCompletion = async (
+  props: CreateCompletionProps
+): Promise<void> => {
   const baseModel = resolveModel({
     model: props.model,
     verbose: props.verbose,
@@ -47,20 +291,16 @@ export const createCompletion = async (props: CreateCompletionProps) => {
   const isLocalProject =
     (props.project?.type === ProjectType.LOCAL ||
       props.project?.type === ProjectType.CODE) &&
-    props.project?.projectPath
+    Boolean(props.project?.projectPath)
+
+  const projectPath = props.project?.projectPath
 
   const localTools =
-    isLocalProject && props.project?.projectPath
+    isLocalProject && projectPath
       ? [
-          getReadFileTool({
-            projectPath: props.project.projectPath,
-          }),
-          getWriteFileTool({
-            projectPath: props.project?.projectPath,
-          }),
-          getExecuteTerminalCommand({
-            projectPath: props.project?.projectPath,
-          }),
+          getReadFileTool({ projectPath }),
+          getWriteFileTool({ projectPath }),
+          getExecuteTerminalCommand({ projectPath }),
         ]
       : []
 
@@ -80,106 +320,10 @@ export const createCompletion = async (props: CreateCompletionProps) => {
         ? localTools
         : undefined
 
-  const toolMap = new Map<string, any>()
+  const toolMap = new Map<string, InvokableTool>()
   if (tools) {
     for (const t of tools) {
-      toolMap.set(t.name, t)
-    }
-  }
-
-  async function executeFallbackToolAndCallOnToolMessage(toolCall: {
-    id: string
-    name: string
-    arguments: Record<string, unknown>
-  }): Promise<void> {
-    const tool = toolMap.get(toolCall.name)
-
-    if (!tool) {
-      if (props.onToolMessage) {
-        await props.onToolMessage(
-          new ToolMessage({
-            tool_call_id: toolCall.id,
-            content: `Error: Tool "${toolCall.name}" not found`,
-            status: 'error',
-          })
-        )
-      }
-      return
-    }
-
-    try {
-      const result = await tool.invoke(toolCall.arguments)
-      if (props.onToolMessage) {
-        await props.onToolMessage(
-          new ToolMessage({
-            tool_call_id: toolCall.id,
-            content:
-              typeof result === 'string' ? result : JSON.stringify(result),
-            status: 'success',
-          })
-        )
-      }
-    } catch (error) {
-      if (props.onToolMessage) {
-        await props.onToolMessage(
-          new ToolMessage({
-            tool_call_id: toolCall.id,
-            content: `Error executing tool: ${error instanceof Error ? error.message : String(error)}`,
-            status: 'error',
-          })
-        )
-      }
-    }
-  }
-
-  async function executeFallbackToolAndGetResult(toolCall: {
-    id: string
-    name: string
-    arguments: Record<string, unknown>
-  }): Promise<ToolMessage> {
-    const tool = toolMap.get(toolCall.name)
-
-    if (!tool) {
-      return new ToolMessage({
-        tool_call_id: toolCall.id,
-        content: `Error: Tool "${toolCall.name}" not found`,
-        status: 'error',
-      })
-    }
-
-    try {
-      const result = await tool.invoke(toolCall.arguments)
-      if (props.onToolMessage) {
-        await props.onToolMessage(
-          new ToolMessage({
-            tool_call_id: toolCall.id,
-            content:
-              typeof result === 'string' ? result : JSON.stringify(result),
-            status: 'success',
-          })
-        )
-      }
-      return new ToolMessage({
-        tool_call_id: toolCall.id,
-        content: typeof result === 'string' ? result : JSON.stringify(result),
-        status: 'success',
-      })
-    } catch (error) {
-      const errorMsg = `Error executing tool: ${error instanceof Error ? error.message : String(error)}`
-      if (props.onToolMessage) {
-        await props.onToolMessage(
-          new ToolMessage({
-            tool_call_id: toolCall.id,
-            content: errorMsg,
-            status: 'error',
-          })
-        )
-      }
-      return new ToolMessage({
-        tool_call_id: toolCall.id,
-        content: errorMsg,
-        status: 'error',
-      })
+      toolMap.set(t.name, t as InvokableTool)
     }
   }
 
@@ -199,196 +343,52 @@ export const createCompletion = async (props: CreateCompletionProps) => {
     {
       messages: props?.messages,
     },
-    {
-      streamMode: ['updates', 'messages', 'custom'],
-      recursionLimit: 1000,
-      ...(isLocalProject && {
-        state: { projectPath: props.project?.projectPath },
-      }),
-    }
+    agentStreamOptions(isLocalProject, projectPath)
   )
 
-  for await (const chunk of stream) {
-    if (chunk[0] === 'messages') {
-      if (
-        chunk[1] &&
-        chunk[1][0] &&
-        chunk[1][0].type === 'ai' &&
-        chunk[1][1].langgraph_node === 'model_request'
-      ) {
-        const msg = chunk[1][0]
-        if (props?.onMessage && msg) {
-          const msgAny = msg as any
-          const enhancedMsg = new AIMessageChunk({
-            ...msg,
-            additional_kwargs: {
-              ...msgAny.additional_kwargs,
-            },
-          })
-
-          await props.onMessage(enhancedMsg)
-        }
+  for await (const raw of stream) {
+    const chunk = raw as unknown as [string, unknown]
+    if (
+      chunk[0] === 'messages' &&
+      chunk[1] &&
+      Array.isArray(chunk[1]) &&
+      chunk[1][0] &&
+      (chunk[1][0] as { type?: string }).type === 'ai' &&
+      chunk[1][1] &&
+      typeof chunk[1][1] === 'object' &&
+      (chunk[1][1] as { langgraph_node?: string }).langgraph_node ===
+        'model_request'
+    ) {
+      const msg = chunk[1][0] as BaseMessage
+      if (props.onMessage) {
+        await props.onMessage(toEnhancedAIMessageChunk(msg))
       }
-    } else if (chunk[0] === 'updates') {
-      if (chunk[1]) {
-        if (chunk[1]?.tools?.messages && chunk[1]?.tools?.messages[0]) {
-          const msg = chunk[1]?.tools?.messages[0]
-          const msgContent = msg?.content
-          const hasContent =
-            typeof msgContent === 'string'
-              ? msgContent.trim().length > 0
-              : Array.isArray(msgContent)
-                ? msgContent.some((c: any) =>
-                    typeof c === 'string'
-                      ? c.trim().length > 0
-                      : c?.text?.trim?.()?.length > 0
-                  )
-                : false
-          if (props.onToolMessage && msg && msg.id && hasContent) {
-            await props.onToolMessage(
-              new ToolMessage({
-                ...msg,
-                tool_call_id: msg.id,
-                status: msg.lc_kwargs.status,
-              })
-            )
-          }
-        } else if (
-          chunk[1]?.model_request?.messages &&
-          chunk[1]?.model_request?.messages[0]
-        ) {
-          const msg = chunk[1]?.model_request?.messages[0]
-          if (props.onFinalMessage && msg && msg.name === 'model') {
-            const msgAny = msg as any
-            const enhancedMsg = new AIMessageChunk({
-              ...msg,
-              additional_kwargs: {
-                ...msgAny.additional_kwargs,
-              },
-            })
-
-            await props.onFinalMessage(enhancedMsg)
-
-            const isFallback =
-              msgAny.additional_kwargs?._fallbackToolCalls === true
-            const toolCalls = msgAny.tool_calls as
-              | Array<{
-                  id: string
-                  name: string
-                  args?: Record<string, unknown>
-                  arguments?: Record<string, unknown>
-                }>
-              | undefined
-
-            if (isFallback && toolCalls && toolCalls.length > 0) {
-              const toolMessages: ToolMessage[] = []
-
-              for (const tc of toolCalls) {
-                const normalizedToolCall = {
-                  id: tc.id,
-                  name: tc.name,
-                  arguments: tc.args ?? tc.arguments ?? {},
-                }
-                const toolResult =
-                  await executeFallbackToolAndGetResult(normalizedToolCall)
-                toolMessages.push(toolResult)
-              }
-
-              const continuationMessages: BaseMessage[] = [
-                ...((props.messages as BaseMessage[]) || []),
-                new AIMessageChunk({
-                  ...msg,
-                  additional_kwargs: msgAny.additional_kwargs || {},
-                }),
-                ...toolMessages,
-              ]
-
-              const continuationStream = await agent.stream(
-                { messages: continuationMessages },
-                {
-                  streamMode: ['updates', 'messages', 'custom'],
-                  recursionLimit: 1000,
-                  ...(isLocalProject && {
-                    state: { projectPath: props.project?.projectPath },
-                  }),
-                }
-              )
-
-              for await (const contChunk of continuationStream) {
-                if (
-                  contChunk[0] === 'messages' &&
-                  contChunk[1] &&
-                  contChunk[1][0] &&
-                  contChunk[1][0].type === 'ai'
-                ) {
-                  const contMsg = contChunk[1][0]
-                  if (props?.onMessage && contMsg) {
-                    const contMsgAny = contMsg as any
-                    const enhancedContMsg = new AIMessageChunk({
-                      ...contMsg,
-                      additional_kwargs: {
-                        ...contMsgAny.additional_kwargs,
-                      },
-                    })
-                    await props.onMessage(enhancedContMsg)
-                  }
-                } else if (contChunk[0] === 'updates') {
-                  if (
-                    contChunk[1]?.tools?.messages &&
-                    contChunk[1]?.tools?.messages[0]
-                  ) {
-                    const contMsg = contChunk[1]?.tools?.messages[0]
-                    const contMsgContent = contMsg?.content
-                    const hasContent =
-                      typeof contMsgContent === 'string'
-                        ? contMsgContent.trim().length > 0
-                        : Array.isArray(contMsgContent)
-                          ? contMsgContent.some((c: any) =>
-                              typeof c === 'string'
-                                ? c.trim().length > 0
-                                : c?.text?.trim?.()?.length > 0
-                            )
-                          : false
-                    if (
-                      props.onToolMessage &&
-                      contMsg &&
-                      contMsg.id &&
-                      hasContent
-                    ) {
-                      await props.onToolMessage(
-                        new ToolMessage({
-                          ...contMsg,
-                          tool_call_id: contMsg.id,
-                          status: contMsg.lc_kwargs.status,
-                        })
-                      )
-                    }
-                  } else if (
-                    contChunk[1]?.model_request?.messages &&
-                    contChunk[1]?.model_request?.messages[0]
-                  ) {
-                    const contMsg = contChunk[1]?.model_request?.messages[0]
-                    if (
-                      props.onFinalMessage &&
-                      contMsg &&
-                      contMsg.name === 'model'
-                    ) {
-                      const contMsgAny = contMsg as any
-                      const enhancedFinalMsg = new AIMessageChunk({
-                        ...contMsg,
-                        additional_kwargs: {
-                          ...contMsgAny.additional_kwargs,
-                        },
-                      })
-                      await props.onFinalMessage(enhancedFinalMsg)
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      continue
     }
+
+    if (chunk[0] !== 'updates' || !chunk[1]) {
+      continue
+    }
+
+    const update = chunk[1] as {
+      tools?: { messages?: ToolUpdateMessage[] }
+      model_request?: { messages?: ModelRequestAiMessage[] }
+    }
+
+    if (update.tools?.messages?.[0]) {
+      await emitToolUpdateIfNeeded(
+        update.tools.messages[0],
+        props.onToolMessage
+      )
+      continue
+    }
+
+    await handleModelRequestMessage(
+      update.model_request?.messages?.[0],
+      props,
+      agent as AgentWithStream,
+      toolMap,
+      isLocalProject
+    )
   }
 }

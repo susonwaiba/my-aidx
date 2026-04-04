@@ -1,0 +1,134 @@
+import { db } from '@/api/lib/db'
+import {
+  systemPromptCodingAgent,
+  systemPromptHelpfulAssistant,
+} from '@/api/lib/llm/prompts/system-prompts'
+import { ProjectType } from '@/lib/project-type'
+import { runChatCompletion } from '@/llm/chat-completion'
+import { Chat, Message } from '@generated/prisma'
+import { WEBSOCKET_EVENTS } from '../websocket-events'
+import type { WebSocketMessage } from '../websocket-types'
+import {
+  getOrCreateUserSession,
+  clearUserGeneration,
+} from '../websocket-sessions'
+import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
+
+export async function generateAIResponse(
+  deps: WebSocketHandlerDeps,
+  {
+    chat,
+    model,
+    config,
+  }: {
+    chat: Chat
+    model: string
+    config?: Record<string, unknown>
+  }
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    throw new Error('User not authenticated for AI response generation')
+  }
+
+  try {
+    const requestUserSession = getOrCreateUserSession(userId)
+    const abortController = new AbortController()
+    requestUserSession.generations[chat.id] = abortController
+
+    let systemPrompt = systemPromptHelpfulAssistant
+
+    if (chat.projectId) {
+      const project = await db.project.findUnique({
+        where: { id: chat.projectId },
+        select: { systemPrompt: true, type: true, projectPath: true },
+      })
+
+      if (project?.type === ProjectType.DEFAULT) {
+        systemPrompt =
+          project.systemPrompt && project.systemPrompt.trim() !== ''
+            ? project.systemPrompt
+            : systemPromptHelpfulAssistant
+      } else if (
+        project &&
+        project.systemPrompt &&
+        project.systemPrompt.trim() !== ''
+      ) {
+        systemPrompt = project.systemPrompt
+      } else if (project) {
+        systemPrompt = systemPromptCodingAgent
+      }
+    }
+
+    const session = getOrCreateUserSession(chat.userId)
+
+    await runChatCompletion({
+      chatId: chat.id,
+      userId: chat.userId,
+      projectId: chat.projectId,
+      model,
+      systemPrompt,
+      abortSignal: abortController.signal,
+      config,
+      onCallbacks: (callbacks) => {
+        callbacks.onStreamStart = (message: Message) => {
+          session.generationStates[chat.id] = {
+            chatId: chat.id,
+            userId: chat.userId,
+            messageId: message.id,
+            message,
+            chunks: [],
+          }
+          deps.send({
+            type: WEBSOCKET_EVENTS.MESSAGE_STREAM_START,
+            payload: message,
+          })
+        }
+
+        callbacks.onStreamChunk = (chunk: WebSocketMessage) => {
+          deps.pushGenerationChunk(session, chat.id, chunk)
+        }
+
+        callbacks.onStreamEnd = (chunk: WebSocketMessage) => {
+          deps.pushGenerationChunk(session, chat.id, chunk)
+        }
+
+        callbacks.onToolMessage = (chunk: WebSocketMessage) => {
+          deps.pushGenerationChunk(session, chat.id, chunk)
+        }
+
+        callbacks.onError = (message: string) => {
+          deps.send({
+            type: WEBSOCKET_EVENTS.ERROR,
+            payload: { message },
+          })
+        }
+
+        callbacks.onEnd = () => {
+          deps.send({
+            type: WEBSOCKET_EVENTS.END,
+            payload: {},
+          })
+        }
+      },
+    })
+  } catch (error: unknown) {
+    console.error('AI generation error:', error)
+    if (error instanceof Error && error.name !== 'AbortError') {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'AI generation failed' },
+      })
+    }
+  } finally {
+    clearUserGeneration(chat.userId, chat.id)
+    const updatedChat = await db.chat.update({
+      where: { id: chat.id },
+      data: { isGenerating: false },
+    })
+    deps.send({
+      type: WEBSOCKET_EVENTS.UPDATE_CHAT,
+      payload: updatedChat,
+    })
+  }
+}
