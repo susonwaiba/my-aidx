@@ -58,6 +58,8 @@ model Project {
   type            ProjectType       @default(DEFAULT)
   name            String
   projectPath     String?
+  /// JSON: synced file paths under `projectPath` for LOCAL/CODE projects (see `ProjectFileListPayload`).
+  fileList        Json?
   description     String?
   systemPrompt    String?
   createdAt       DateTime          @default(now())

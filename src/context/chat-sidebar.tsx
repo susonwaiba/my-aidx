@@ -1,5 +1,6 @@
 import type { Chat, Project } from '@generated/prisma'
-import { createContext, useContext, useState } from 'react'
+import type { ProjectFileListPayload } from '@/lib/project-file-list'
+import { createContext, useCallback, useContext, useState } from 'react'
 
 export interface ChatSidebarContextValue {
   isLoading: boolean
@@ -16,6 +17,13 @@ export interface ChatSidebarContextValue {
   selectedProject?: Partial<Project>
   setSelectedProject: (project: Partial<Project> | undefined) => void
   updateChatData: (chat: Chat) => void
+
+  /** Latest synced file index per project (LOCAL/CODE); for autocomplete, etc. */
+  projectFileListByProjectId: Readonly<Record<string, ProjectFileListPayload>>
+  setProjectFileListData: (
+    projectId: string,
+    fileList: ProjectFileListPayload
+  ) => void
 }
 
 export const initialChatSidebarContextValue: ChatSidebarContextValue = {
@@ -30,6 +38,8 @@ export const initialChatSidebarContextValue: ChatSidebarContextValue = {
   selectedProject: undefined,
   setSelectedProject: (project: Partial<Project> | undefined) => {},
   updateChatData: (chat: Chat) => {},
+  projectFileListByProjectId: {},
+  setProjectFileListData: () => {},
 }
 
 export const ChatSidebarContext = createContext<ChatSidebarContextValue>(
@@ -45,9 +55,28 @@ export function ChatSidebarContextProvider({
   const [isLoading, setIsLoading] = useState(
     initialChatSidebarContextValue.isLoading
   )
-  const [selectedProject, setSelectedProject] = useState<
+  const [selectedProject, setSelectedProjectState] = useState<
     Partial<Project> | undefined
   >()
+  const [projectFileListByProjectId, setProjectFileListByProjectId] = useState<
+    Record<string, ProjectFileListPayload>
+  >({})
+
+  const setProjectFileListData = useCallback(
+    (projectId: string, fileList: ProjectFileListPayload) => {
+      setProjectFileListByProjectId((prev) => ({
+        ...prev,
+        [projectId]: fileList,
+      }))
+      setSelectedProjectState((prev) => {
+        if (!prev || prev.id !== projectId) {
+          return prev
+        }
+        return { ...prev, fileList }
+      })
+    },
+    []
+  )
   const [selectedChat, setSelectedChat] = useState(
     initialChatSidebarContextValue.selectedChat
   )
@@ -101,8 +130,10 @@ export function ChatSidebarContextProvider({
         setRecentChats: handleSetRecentChats,
         prependRecentChat,
         selectedProject,
-        setSelectedProject,
+        setSelectedProject: setSelectedProjectState,
         updateChatData,
+        projectFileListByProjectId,
+        setProjectFileListData,
       }}
     >
       {children}
@@ -118,4 +149,24 @@ export function useChatSidebarContext() {
     )
   }
   return context
+}
+
+/**
+ * Resolved file list for autocomplete: prefers WebSocket-synced payload, then `selectedProject.fileList` from API.
+ */
+export function useProjectFileList(
+  projectId: string | undefined
+): ProjectFileListPayload | undefined {
+  const { projectFileListByProjectId, selectedProject } = useChatSidebarContext()
+  if (!projectId) {
+    return undefined
+  }
+  const synced = projectFileListByProjectId[projectId]
+  if (synced) {
+    return synced
+  }
+  if (selectedProject?.id === projectId && selectedProject.fileList != null) {
+    return selectedProject.fileList as ProjectFileListPayload
+  }
+  return undefined
 }

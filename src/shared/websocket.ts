@@ -22,4 +22,5 @@ export type {
   CancelledPayload,
   MessageLikeUpdatedPayload,
   ToastNotificationPayload,
+  ProjectFileListUpdatedPayload,
 } from '@/api/lib/websocket/websocket-types'

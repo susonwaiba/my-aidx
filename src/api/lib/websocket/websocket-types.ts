@@ -1,3 +1,5 @@
+import type { ProjectFileListPayload } from '@/lib/project-file-list'
+
 export interface WebSocketMessage {
   type: string
   payload: unknown
@@ -32,6 +34,7 @@ export interface FetchRecentChatsPayload {
 
 export interface FetchChatMessagesPayload {
   chatId: string
+  projectId?: string
 }
 
 export interface RegenerateMessagePayload {
@@ -79,4 +82,9 @@ export interface MessageLikeUpdatedPayload {
 export interface ToastNotificationPayload {
   message: string
   type?: 'info' | 'success' | 'error' | 'warning'
+}
+
+export interface ProjectFileListUpdatedPayload {
+  projectId: string
+  fileList: ProjectFileListPayload
 }

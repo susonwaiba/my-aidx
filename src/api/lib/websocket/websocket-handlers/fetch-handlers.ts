@@ -1,6 +1,9 @@
 import { getRecentChats } from '@/api/services/chat.services'
 import { getChatMessages } from '@/api/services/message.services'
-import { getProject } from '@/api/services/project.services'
+import {
+  getProject,
+  scheduleProjectFileListSyncAfterFetch,
+} from '@/api/services/project.services'
 import { setupDockerContainerForProject } from '@/api/lib/docker'
 import { ProjectType } from '@/lib/project-type'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
@@ -11,6 +14,23 @@ import type {
 } from '../websocket-types'
 import { replayMessageForUserChat } from '../websocket-helpers'
 import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
+
+function scheduleFileListSyncWithNotify(
+  deps: WebSocketHandlerDeps,
+  projectId: string,
+  userId: string | undefined
+): void {
+  scheduleProjectFileListSyncAfterFetch({
+    projectId,
+    userId,
+    onSynced: ({ projectId: pid, fileList }) => {
+      deps.send({
+        type: WEBSOCKET_EVENTS.PROJECT_FILE_LIST_UPDATED,
+        payload: { projectId: pid, fileList },
+      })
+    },
+  })
+}
 
 export async function handleFetchProject(
   deps: WebSocketHandlerDeps,
@@ -55,6 +75,11 @@ export async function handleFetchRecentChats(
     type: WEBSOCKET_EVENTS.RECENT_CHATS,
     payload: chats,
   })
+
+  const userId = deps.getUserId()
+  if (payload.projectId) {
+    scheduleFileListSyncWithNotify(deps, payload.projectId, userId)
+  }
 }
 
 export async function handleFetchChatMessages(
@@ -85,5 +110,9 @@ export async function handleFetchChatMessages(
     if (replay) {
       deps.send(replay)
     }
+  }
+
+  if (payload.projectId) {
+    scheduleFileListSyncWithNotify(deps, payload.projectId, userId)
   }
 }

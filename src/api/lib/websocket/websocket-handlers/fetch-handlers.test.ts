@@ -8,6 +8,7 @@ vi.mock('@/api/services/chat.services', () => ({
 }))
 vi.mock('@/api/services/project.services', () => ({
   getProject: vi.fn(),
+  scheduleProjectFileListSyncAfterFetch: vi.fn(),
 }))
 vi.mock('@/api/lib/docker', () => ({
   setupDockerContainerForProject: vi.fn(),
@@ -24,8 +25,12 @@ import {
 } from '../websocket-sessions'
 
 import { getChatMessages } from '@/api/services/message.services'
+import { scheduleProjectFileListSyncAfterFetch } from '@/api/services/project.services'
 
 const mockedGetChatMessages = vi.mocked(getChatMessages)
+const mockedScheduleProjectFileListSyncAfterFetch = vi.mocked(
+  scheduleProjectFileListSyncAfterFetch
+)
 
 describe('handleFetchChatMessages', () => {
   beforeEach(() => {
@@ -34,6 +39,7 @@ describe('handleFetchChatMessages', () => {
       items: [],
       rowCount: 0,
     })
+    mockedScheduleProjectFileListSyncAfterFetch.mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -104,5 +110,33 @@ describe('handleFetchChatMessages', () => {
 
     expect(sent).toHaveLength(1)
     expect(sent[0]?.type).toBe(WEBSOCKET_EVENTS.CHAT_MESSAGES)
+  })
+
+  it('schedules file list sync when projectId is present', async () => {
+    const sent: WebSocketMessage[] = []
+    const deps: WebSocketHandlerDeps = {
+      ws: {} as WebSocketHandlerDeps['ws'],
+      getUserId: () => 'user-1',
+      setUserId: () => {},
+      send: (m) => {
+        sent.push(m)
+      },
+      pushGenerationChunk: () => {},
+    }
+
+    await handleFetchChatMessages(deps, {
+      chatId: 'chat-1',
+      projectId: 'proj-1',
+    })
+
+    expect(mockedScheduleProjectFileListSyncAfterFetch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: 'proj-1',
+        userId: 'user-1',
+      })
+    )
+    expect(
+      mockedScheduleProjectFileListSyncAfterFetch.mock.calls[0]?.[0]?.onSynced
+    ).toEqual(expect.any(Function))
   })
 })

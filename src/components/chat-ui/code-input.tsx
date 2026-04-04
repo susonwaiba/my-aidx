@@ -5,8 +5,8 @@ import {
   PromptInput,
   PromptInputAction,
   PromptInputActions,
-  PromptInputTextarea,
 } from '@/components/prompt-kit/prompt-input'
+import { AtFileAutocompleteTextarea } from '@/components/chat-ui/at-file-autocomplete-textarea'
 import CodeHarnessSelector from '@/components/chat-ui/code-harness-selector'
 import CodeHarnessModelSelector from '@/components/chat-ui/code-harness-model-selector'
 import CodeHarnessThinkingEffortSelector from '@/components/chat-ui/code-harness-thinking-effort-selector'
@@ -99,7 +99,10 @@ export function CodeInput() {
         </div>
       )}
 
-      <PromptInputTextarea placeholder="Describe the code you want to build..." />
+      <AtFileAutocompleteTextarea
+        projectId={selectedProject?.id}
+        placeholder="Describe the code you want to build... Type @ to tag project files."
+      />
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">

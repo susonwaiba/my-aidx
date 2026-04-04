@@ -5,7 +5,10 @@ import {
   type WebSocketMessage,
   type ChatMessage,
 } from '@/hooks/use-web-socket'
-import { WEBSOCKET_EVENTS } from '@/shared/websocket'
+import {
+  WEBSOCKET_EVENTS,
+  type ProjectFileListUpdatedPayload,
+} from '@/shared/websocket'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { createContext, useCallback, useContext, useEffect } from 'react'
 import { toast } from 'sonner'
@@ -70,6 +73,7 @@ export function WebSocketContextProvider({
     setSelectedProject,
     setSelectedChat,
     updateChatData,
+    setProjectFileListData,
   } = useChatSidebarContext()
   const {
     setChatMessages,
@@ -119,6 +123,10 @@ export function WebSocketContextProvider({
         }
       } else if (message.type === WEBSOCKET_EVENTS.PROJECT) {
         setSelectedProject(payload)
+      } else if (message.type === WEBSOCKET_EVENTS.PROJECT_FILE_LIST_UPDATED) {
+        const { projectId: updatedProjectId, fileList } =
+          message.payload as ProjectFileListUpdatedPayload
+        setProjectFileListData(updatedProjectId, fileList)
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM_END) {
         if (payload?.chatId && payload.chatId === chatId) {
           appendMessage(payload as any)
@@ -166,6 +174,7 @@ export function WebSocketContextProvider({
       setRecentChats,
       setSelectedChat,
       setSelectedProject,
+      setProjectFileListData,
       updateChatData,
     ]
   )
@@ -236,7 +245,7 @@ export function WebSocketContextProvider({
     //     }
     //   }
     // }
-  }, [isConnected, chatId])
+  }, [isConnected, chatId, projectId])
 
   const handleRegenerateMessage = (payload: {
     chatId: string

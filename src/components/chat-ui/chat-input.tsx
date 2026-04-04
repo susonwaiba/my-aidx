@@ -5,8 +5,8 @@ import {
   PromptInput,
   PromptInputAction,
   PromptInputActions,
-  PromptInputTextarea,
 } from '@/components/prompt-kit/prompt-input'
+import { AtFileAutocompleteTextarea } from '@/components/chat-ui/at-file-autocomplete-textarea'
 import ModelSelector from '@/components/chat-ui/model-selector'
 import ChatSessionConfig from '@/components/chat-ui/chat-session-config'
 import { useWebSocketContext } from '@/context/web-socket'
@@ -86,7 +86,10 @@ export function ChatInput() {
         </div>
       )}
 
-      <PromptInputTextarea placeholder="Ask me anything..." />
+      <AtFileAutocompleteTextarea
+        projectId={selectedProject?.id}
+        placeholder="Ask me anything... Type @ to tag project files."
+      />
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
         <div className="flex items-center gap-1">
