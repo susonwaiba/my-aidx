@@ -16,6 +16,10 @@ import {
 } from '@/llm/tools/claude-code-stream-json'
 import { createCodexStreamParser } from '@/llm/tools/codex-exec-stream-json'
 import { parseCursorAgentStreamObject } from '@/llm/tools/cursor-agent-stream-json'
+import {
+  createGeminiStreamParser,
+  extractFirstBalancedJsonFromLine,
+} from '@/llm/tools/gemini-cli-stream-json'
 import { parseOpencodeRunStreamObject } from '@/llm/tools/opencode-run-stream-json'
 
 export type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
@@ -113,9 +117,13 @@ function mergeToolUsesFromLlm(
   }
 }
 
-/** Codex (and similar CLIs) log benign status lines to stderr; avoid showing as chat "errors". */
+/** Codex / Gemini / similar CLIs log benign status lines to stderr; avoid showing as chat content. */
 const BENIGN_HARNESS_STDERR_SUBSTRINGS = [
   'reading additional input from stdin',
+  'yolo mode is enabled',
+  'all tool calls will be automatically approved',
+  'loaded cached credentials',
+  'skill conflict detected',
 ] as const
 
 function isBenignHarnessStderrLine(line: string): boolean {
@@ -513,6 +521,7 @@ export async function executeHarnessCommand({
   const useStructuredStreamHarness =
     harness === 'claude' ||
     harness === 'codex' ||
+    harness === 'gemini' ||
     harness === 'cursor_agent' ||
     harness === 'agent' ||
     harness === 'opencode'
@@ -546,6 +555,8 @@ export async function executeHarnessCommand({
 
   const codexStreamParser =
     harness === 'codex' ? createCodexStreamParser() : null
+  const geminiStreamParser =
+    harness === 'gemini' ? createGeminiStreamParser() : null
 
   const ingestJsonLine = async (data: unknown): Promise<void> => {
     if (useStructuredStreamHarness && llmState) {
@@ -560,6 +571,8 @@ export async function executeHarnessCommand({
         events = codexStreamParser?.parseLine(data) ?? null
       } else if (harness === 'opencode') {
         events = parseOpencodeRunStreamObject(data)
+      } else if (harness === 'gemini') {
+        events = geminiStreamParser?.parseLine(data) ?? null
       }
       if (events !== null) {
         const next = await dispatchClaudeEvents(
@@ -659,9 +672,28 @@ export async function executeHarnessCommand({
           )
           await ingestJsonLine(data)
         } catch {
-          console.log('[HARNESS] Non-JSON line (as chunk):', line.slice(0, 200))
-          callbacks?.onChunk?.(line)
-          finalContent += line
+          let recovered: unknown | undefined
+          if (harness === 'gemini') {
+            const slice = extractFirstBalancedJsonFromLine(line)
+            if (slice) {
+              try {
+                recovered = JSON.parse(slice) as unknown
+              } catch {
+                recovered = undefined
+              }
+            }
+          }
+          if (recovered !== undefined) {
+            console.log('[HARNESS] Parsed JSON (embedded in line):', line.slice(0, 80))
+            await ingestJsonLine(recovered)
+          } else {
+            console.log(
+              '[HARNESS] Non-JSON line (as chunk):',
+              line.slice(0, 200)
+            )
+            callbacks?.onChunk?.(line)
+            finalContent += line
+          }
         }
       }
     }
@@ -671,7 +703,22 @@ export async function executeHarnessCommand({
         const data: unknown = JSON.parse(buffer)
         await ingestJsonLine(data)
       } catch {
-        finalContent += buffer
+        let recovered: unknown | undefined
+        if (harness === 'gemini') {
+          const slice = extractFirstBalancedJsonFromLine(buffer)
+          if (slice) {
+            try {
+              recovered = JSON.parse(slice) as unknown
+            } catch {
+              recovered = undefined
+            }
+          }
+        }
+        if (recovered !== undefined) {
+          await ingestJsonLine(recovered)
+        } else {
+          finalContent += buffer
+        }
       }
     }
   }
@@ -811,16 +858,30 @@ function buildCodexHarnessCommand(
   return parts.join(' ')
 }
 
+/**
+ * Gemini: `--output-format stream-json` for NDJSON; `--yolo` non-interactive approvals;
+ * `-p` / `--prompt` for headless prompt (see doc/gemini-help.md).
+ */
 function buildGeminiHarnessCommand(
   escapedCommand: string,
   options: BuildHarnessCommandOptions = {}
 ): string {
-  const { model } = options
+  const { existingSessionId, model } = options
+  const parts: string[] = [
+    'gemini',
+    '--yolo',
+    '--output-format=stream-json',
+  ]
   if (!isHarnessSessionAuto(model)) {
     const safeModel = model!.replace(/"/g, '\\"')
-    return `gemini-cli -m "${safeModel}" "${escapedCommand}"`
+    parts.push('-m', `"${safeModel}"`)
   }
-  return `gemini-cli "${escapedCommand}"`
+  if (existingSessionId) {
+    const safeId = existingSessionId.replace(/"/g, '\\"')
+    parts.push('-r', `"${safeId}"`)
+  }
+  parts.push('--prompt', `"${escapedCommand}"`)
+  return parts.join(' ')
 }
 
 function buildOpencodeHarnessCommand(

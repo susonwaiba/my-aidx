@@ -152,4 +152,26 @@ describe('buildHarnessCommand', () => {
     expect(cmd).toContain('-s')
     expect(cmd).toContain('--fork')
   })
+
+  it('builds Gemini stream-json yolo prompt for new sessions', () => {
+    const cmd = buildHarnessCommand('gemini', 'Hi', undefined)
+    expect(cmd).toBe(
+      'gemini --yolo --output-format=stream-json --prompt "Hi"'
+    )
+  })
+
+  it('adds Gemini -m and -r when model and session are set', () => {
+    const cmd = buildHarnessCommand('gemini', 'next', {
+      model: 'gemini-3-flash-preview',
+      existingSessionId: 'd0300b7c-5f0d-405b-9367-cd228327b42f',
+    })
+    expect(cmd).toContain('gemini --yolo')
+    expect(cmd).toContain('--output-format=stream-json')
+    expect(cmd).toContain('-m')
+    expect(cmd).toContain('gemini-3-flash-preview')
+    expect(cmd).toContain('-r')
+    expect(cmd).toContain('d0300b7c-5f0d-405b-9367-cd228327b42f')
+    expect(cmd).toContain('--prompt')
+    expect(cmd).toContain('"next"')
+  })
 })

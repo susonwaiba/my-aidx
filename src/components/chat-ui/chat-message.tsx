@@ -161,14 +161,22 @@ export function ChatMessage({
               const messageTool = message?.MessageTool?.find(
                 (val) => val.toolCallId === item.id
               )
-              const responseContent = messageTool?.responseJson?.content
+              const stored = messageTool?.responseJson as
+                | { content?: unknown; status?: string }
+                | undefined
+              const responseContent = stored?.content
               const isTerminal = item?.name === 'execute_terminal'
+
+              /** DB row uses { content, status }; empty content is valid (e.g. Gemini tool_result output: ""). */
+              const topLevelStatus = stored?.status
+              const hasTopLevelResult =
+                topLevelStatus === 'success' || topLevelStatus === 'error'
 
               if (isTerminal) {
                 let stdout: string | undefined
                 let stderr: string | undefined
                 let exitCode: number | undefined
-                let status: string | undefined
+                let embeddedStatus: string | undefined
 
                 if (typeof responseContent === 'string') {
                   try {
@@ -176,7 +184,7 @@ export function ChatMessage({
                     stdout = parsed.stdout
                     stderr = parsed.stderr
                     exitCode = parsed.exitCode
-                    status = parsed.status
+                    embeddedStatus = parsed.status
                   } catch {
                     stdout = responseContent
                   }
@@ -187,8 +195,13 @@ export function ChatMessage({
                   stdout = (responseContent as any).stdout
                   stderr = (responseContent as any).stderr
                   exitCode = (responseContent as any).exitCode
-                  status = (responseContent as any).status
+                  embeddedStatus = (responseContent as any).status
                 }
+
+                const resolvedStatus =
+                  hasTopLevelResult ? topLevelStatus : embeddedStatus
+                const isComplete =
+                  resolvedStatus === 'success' || resolvedStatus === 'error'
 
                 return (
                   <TerminalTool
@@ -198,8 +211,8 @@ export function ChatMessage({
                     toolCallId={item.id}
                     command={item?.args?.command ?? ''}
                     state={
-                      responseContent
-                        ? status === 'success'
+                      isComplete
+                        ? resolvedStatus === 'success'
                           ? 'output-available'
                           : 'output-error'
                         : 'input-streaming'
@@ -211,6 +224,8 @@ export function ChatMessage({
                 )
               }
 
+              const isGenericComplete = hasTopLevelResult
+
               return (
                 <Tool
                   key={tIndex}
@@ -218,8 +233,8 @@ export function ChatMessage({
                   className="w-full max-w-md mb-4"
                   toolPart={{
                     type: item?.name ?? '',
-                    state: responseContent
-                      ? (messageTool?.responseJson as any)?.status === 'success'
+                    state: isGenericComplete
+                      ? topLevelStatus === 'success'
                         ? 'output-available'
                         : 'output-error'
                       : 'input-streaming',

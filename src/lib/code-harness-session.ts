@@ -285,6 +285,7 @@ export function harnessSupportsThinkingEffort(harness: CodeHarness): boolean {
   return (
     harness === CodeHarness.CLAUDE ||
     harness === CodeHarness.CODEX ||
+    harness === CodeHarness.GEMINI ||
     harness === CodeHarness.OPENCODE ||
     harness === CodeHarness.CURSOR_AGENT
   )
