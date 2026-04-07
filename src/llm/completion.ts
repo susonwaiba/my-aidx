@@ -13,7 +13,9 @@ import { getWebBrowserTool } from '@/llm/tools/web-browser-tool'
 import { getReadTool } from '@/llm/tools/read-tool'
 import { getWriteTool } from '@/llm/tools/write-tool'
 import { getEditTool } from '@/llm/tools/edit-tool'
-import { getExecuteTerminalCommand } from '@/llm/tools/terminal'
+import { getBashTool } from '@/llm/tools/bash-tool'
+import { getGlobTool } from '@/llm/tools/glob-tool'
+import { getGrepTool } from '@/llm/tools/grep-tool'
 import { ProjectType } from '@/lib/project-type'
 import { calculatorTool } from '@/llm/tools/calculator-tool'
 import { getToolTruncationMiddleware } from '@/llm/middlewares/tool-truncation'
@@ -301,7 +303,9 @@ export const createCompletion = async (
           getReadTool({ projectPath }),
           getWriteTool({ projectPath }),
           getEditTool({ projectPath }),
-          getExecuteTerminalCommand({ projectPath }),
+          getBashTool({ projectPath }),
+          getGlobTool({ projectPath }),
+          getGrepTool({ projectPath }),
         ]
       : []
 
@@ -325,6 +329,10 @@ export const createCompletion = async (
   if (tools) {
     for (const t of tools) {
       toolMap.set(t.name, t as InvokableTool)
+    }
+    const bashTool = toolMap.get('Bash')
+    if (bashTool) {
+      toolMap.set('execute_terminal', bashTool)
     }
   }
 

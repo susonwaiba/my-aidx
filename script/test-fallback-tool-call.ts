@@ -22,7 +22,7 @@ Let me check the weather.
 Let me search for any performance optimization patterns or existing examples in the codebase.
 
 <tool_call>
-<function=execute_terminal>
+<function=Bash>
 <parameter=command>
 grep -r "memo\\|useMemo\\|useCallback\\|useRef" src/ --include="*.tsx" --include="*.ts" | head -20
 </parameter>
@@ -99,7 +99,7 @@ src/block-editor.tsx
     content: `
 I'll search for memo patterns first.
 <tool_call>
-<function=execute_terminal>
+<function=Bash>
 <parameter=command>
 find src -name "*.tsx" -exec grep -l "useMemo" {} \;
 </parameter>
@@ -108,7 +108,7 @@ find src -name "*.tsx" -exec grep -l "useMemo" {} \;
 
 Now let me check for useCallback.
 <tool_call>
-<function=execute_terminal>
+<function=Bash>
 <parameter=command>
 find src -name "*.tsx" -exec grep -l "useCallback" {} \;
 </parameter>

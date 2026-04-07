@@ -21,7 +21,10 @@ function cleanToolResponse(
 ): Record<string, unknown> {
   const name = responseJson.name as string | undefined
 
-  if (name === 'execute_terminal' && typeof responseJson.content === 'string') {
+  if (
+    (name === 'Bash' || name === 'execute_terminal') &&
+    typeof responseJson.content === 'string'
+  ) {
     try {
       const parsed = JSON.parse(responseJson.content)
       if (parsed.stdout || parsed.stderr) {

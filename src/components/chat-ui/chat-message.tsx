@@ -173,7 +173,8 @@ export function ChatMessage({
                 | { content?: unknown; status?: string }
                 | undefined
               const responseContent = stored?.content
-              const isTerminal = item?.name === 'execute_terminal'
+              const isTerminal =
+                item?.name === 'Bash' || item?.name === 'execute_terminal'
 
               /** DB row uses { content, status }; empty content is valid (e.g. Gemini tool_result output: ""). */
               const topLevelStatus = stored?.status

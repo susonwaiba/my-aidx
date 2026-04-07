@@ -1,7 +1,7 @@
 import { tool, ToolRuntime } from 'langchain'
 import z from 'zod'
 
-export const getExecuteTerminalCommand = ({
+export const getBashTool = ({
   projectPath,
 }: {
   projectPath: string
@@ -9,11 +9,11 @@ export const getExecuteTerminalCommand = ({
   return tool(
     async (input, config: ToolRuntime) => {
       config.writer?.(
-        `Executing terminal command in ${projectPath}: ${input.command}`
+        `Executing bash command in ${projectPath}: ${input.command}`
       )
 
       try {
-        const process = await Bun.spawn(['sh', '-c', input.command], {
+        const process = await Bun.spawn(['bash', '-c', input.command], {
           cwd: projectPath,
           stdout: 'pipe',
           stderr: 'pipe',
@@ -72,32 +72,29 @@ export const getExecuteTerminalCommand = ({
       }
     },
     {
-      name: 'execute_terminal',
-      description: `Execute a terminal command in the project directory and return its output.
+      name: 'Bash',
+      description: `Run terminal commands, scripts, git operations. Executes bash in the project directory and returns stdout, stderr, and exit code.
 
-    This tool runs commands in the shell environment using sh -c with cwd option set to projectPath.
+    This tool runs commands with \`bash -c\` and cwd set to the project root.
 
     Usage:
-    - Provide \`command\` parameter with the shell command to execute relative to projectPath
-    - Command can be simple (ls, cat file) or complex (pipelines, conditionals)
-    - Output includes both stdout and stderr if applicable
-    - Exit code determines success (0) vs failure (non-zero)
+    - Provide \`command\` with the bash command to run (relative to the project directory)
+    - Supports pipelines, conditionals, and compound commands (\`&&\`, \`;\`)
+    - Success is exit code 0; non-zero exit codes return status "error" with output preserved
 
     Examples:
-    - \`command="ls -la"\` - List files in project root
-    - \`command="cat src/llm/tools/terminal.ts"\` - Read file
-    - \`command="npm run build"\` - Run npm scripts
-    - \`command="git status"\` - Check git status
+    - \`command="ls -la"\` — list files
+    - \`command="git status"\` — git state
+    - \`command="npm run build"\` — run scripts
 
-    Safety notes:
-    - Commands are executed in the shell environment within projectPath
-    - Avoid potentially harmful commands (rm -rf /, curl to malicious URLs)
-    - The tool streams updates via config.writer during execution`,
+    Safety:
+    - Commands run in the project directory only
+    - Avoid destructive or untrusted operations (e.g. \`rm -rf /\`, piping to shell from network)`,
       schema: z.object({
         command: z
           .string()
           .describe(
-            'The shell command to execute. Can include pipes, redirections, and multiple commands chained with && or ;'
+            'The bash command to run. May include pipes, redirections, and multiple commands chained with && or ;'
           ),
       }),
     }
