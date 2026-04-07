@@ -77,29 +77,29 @@ describe('createGeminiStreamParser', () => {
     expect(
       p.parseLine({
         type: 'tool_use',
-        tool_name: 'read_file',
-        tool_id: 'read_file_1',
+        tool_name: 'Read',
+        tool_id: 'Read_1',
         parameters: { file_path: 'README.md' },
       })
     ).toEqual([
       {
         kind: 'tool_use',
-        id: 'read_file_1',
-        name: 'read_file',
+        id: 'Read_1',
+        name: 'Read',
         input: { file_path: 'README.md' },
       },
     ])
     expect(
       p.parseLine({
         type: 'tool_result',
-        tool_id: 'read_file_1',
+        tool_id: 'Read_1',
         status: 'success',
         output: 'ok',
       })
     ).toEqual([
       {
         kind: 'tool_result',
-        toolUseId: 'read_file_1',
+        toolUseId: 'Read_1',
         content: 'ok',
         isError: false,
       },
@@ -111,7 +111,7 @@ describe('createGeminiStreamParser', () => {
     expect(
       p.parseLine({
         type: 'tool_result',
-        tool_id: 'read_file_1',
+        tool_id: 'Read_1',
         status: 'success',
         output: '',
       })
@@ -237,10 +237,8 @@ describe('createGeminiStreamParser', () => {
 
 describe('extractFirstBalancedJsonFromLine', () => {
   it('pulls JSON after log prefix on the same line', () => {
-    const prefix =
-      'Skill conflict detected: "x".'
-    const json =
-      '{"type":"init","session_id":"abc","model":"m"}'
+    const prefix = 'Skill conflict detected: "x".'
+    const json = '{"type":"init","session_id":"abc","model":"m"}'
     const extracted = extractFirstBalancedJsonFromLine(prefix + json)
     expect(extracted).toBe(json)
     expect(JSON.parse(extracted!).type).toBe('init')

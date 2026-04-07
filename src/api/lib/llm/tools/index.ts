@@ -41,7 +41,12 @@ const TOOLS_FOR_PROJECT: string[] = [
   // 'test_coverage_runner',
 ]
 
-const TOOLS_NOT_FOR_PROJECT: string[] = ['get_current_weather', 'read_file']
+const TOOLS_NOT_FOR_PROJECT: string[] = [
+  'get_current_weather',
+  'Read',
+  'Write',
+  'Edit',
+]
 
 const TOOLS_UPDATE_DATA: Record<
   string,

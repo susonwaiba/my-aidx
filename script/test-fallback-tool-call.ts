@@ -52,7 +52,7 @@ And another one:
     name: 'Complex Parameters',
     content: `
 <tool_call>
-<function name="write_file">
+<function name="Edit">
 <path>src/test.ts</path>
 <content>
 import React from 'react';
@@ -68,14 +68,14 @@ export const Test = () => <div>Test</div>;
 Let me explore the project structure more to find any examples or documentation about React best practices for preventing unnecessary re-renders. I should look at the existing code files and see if there are any patterns already used in the project.
 
 <tool_call>
-<function=read_file>
+<function=Read>
 <parameter=relativePath>
 src/react.ts
 </parameter>
 </function>
 </tool_call>
 <tool_call>
-<function=read_file>
+<function=Read>
 <parameter=relativePath>
 src/block-editor.tsx
 </parameter>

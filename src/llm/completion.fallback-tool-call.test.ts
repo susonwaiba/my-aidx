@@ -95,7 +95,7 @@ vi.mock('langchain', async () => {
     ...actual,
     createAgent: vi.fn().mockImplementation(() => {
       return mockStreamWithFallback(
-        'Reading file<tool_call><function name="read_file"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>'
+        'Reading file<tool_call><function name="Read"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>'
       )
     }),
   }
@@ -139,7 +139,7 @@ describe('Fallback tool call with onToolMessage', () => {
     const { createAgent } = await import('langchain')
     ;(createAgent as ReturnType<typeof vi.fn>).mockImplementation(() => {
       return mockStreamWithFallback(
-        '<tool_call><function name="read_file"><parameter name="relativePath">a.ts</parameter></function></tool_call> and <tool_call><function name="calculator"><parameter name="expression">1+1</parameter></function></tool_call>'
+        '<tool_call><function name="Read"><parameter name="relativePath">a.ts</parameter></function></tool_call> and <tool_call><function name="calculator"><parameter name="expression">1+1</parameter></function></tool_call>'
       )
     })
 
@@ -171,10 +171,10 @@ describe('Fallback tool call with onToolMessage', () => {
 describe('extractToolCallsFromContent', () => {
   it('should parse basic parameter tags', () => {
     const content =
-      '<tool_call><function name="read_file"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>'
+      '<tool_call><function name="Read"><parameter name="relativePath">src/utils.ts</parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
     expect(result).toHaveLength(1)
-    expect(result[0].name).toBe('read_file')
+    expect(result[0].name).toBe('Read')
     expect(result[0].arguments).toEqual({ relativePath: 'src/utils.ts' })
   })
 
@@ -202,23 +202,23 @@ describe('extractToolCallsFromContent', () => {
 
   it('should handle CDATA sections', () => {
     const content =
-      '<tool_call><function name="read_file"><parameter name="content"><![CDATA[<html><body>Test</body></html>]]></parameter></function></tool_call>'
+      '<tool_call><function name="Read"><parameter name="content"><![CDATA[<html><body>Test</body></html>]]></parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
     expect(result[0].arguments.content).toContain('<html>')
   })
 
   it('should handle multi-line content', () => {
     const content =
-      '<tool_call><function name="write_file"><parameter name="content">line1\nline2\nline3</parameter></function></tool_call>'
+      '<tool_call><function name="Edit"><parameter name="content">line1\nline2\nline3</parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
     expect(result[0].arguments.content).toContain('line1')
   })
 
   it('should handle parameter=value syntax', () => {
     const content =
-      '<tool_call><function=read_file><parameter=relativePath>src/utils.ts</parameter></function></tool_call>'
+      '<tool_call><function=Read><parameter=relativePath>src/utils.ts</parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
-    expect(result[0].name).toBe('read_file')
+    expect(result[0].name).toBe('Read')
     expect(result[0].arguments.relativePath).toBe('src/utils.ts')
   })
 
@@ -257,21 +257,21 @@ describe('extractToolCallsFromContent', () => {
 
   it('should handle newlines after opening parameter tag', () => {
     const content =
-      '<tool_call><function name="write_file"><parameter name="content">\nHello World</parameter></function></tool_call>'
+      '<tool_call><function name="Edit"><parameter name="content">\nHello World</parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
     expect(result[0].arguments.content).toBe('Hello World')
   })
 
   it('should handle newlines before closing parameter tag', () => {
     const content =
-      '<tool_call><function name="write_file"><parameter name="content">Hello World\n</parameter></function></tool_call>'
+      '<tool_call><function name="Edit"><parameter name="content">Hello World\n</parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
     expect(result[0].arguments.content).toBe('Hello World')
   })
 
   it('should handle newlines both after opening and before closing parameter tag', () => {
     const content =
-      '<tool_call><function name="write_file"><parameter name="content">\nHello World\n</parameter></function></tool_call>'
+      '<tool_call><function name="Edit"><parameter name="content">\nHello World\n</parameter></function></tool_call>'
     const result = getFallbackToolCalls(content)
     expect(result[0].arguments.content).toBe('Hello World')
   })
@@ -286,9 +286,9 @@ describe('extractToolCallsFromContent', () => {
 
   it('should handle newlines in function block', () => {
     const content =
-      '<tool_call>\n<function name="read_file">\n<parameter name="relativePath">src/utils.ts</parameter>\n</function>\n</tool_call>'
+      '<tool_call>\n<function name="Read">\n<parameter name="relativePath">src/utils.ts</parameter>\n</function>\n</tool_call>'
     const result = getFallbackToolCalls(content)
-    expect(result[0].name).toBe('read_file')
+    expect(result[0].name).toBe('Read')
     expect(result[0].arguments.relativePath).toBe('src/utils.ts')
   })
 })

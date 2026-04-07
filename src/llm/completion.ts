@@ -10,8 +10,9 @@ import {
 } from '@langchain/core/messages'
 import { BuiltInState, createAgent, UserInput } from 'langchain'
 import { getWebBrowserTool } from '@/llm/tools/web-browser-tool'
-import { getReadFileTool } from '@/llm/tools/file-read-tool'
-import { getWriteFileTool } from '@/llm/tools/file-write-tool'
+import { getReadTool } from '@/llm/tools/read-tool'
+import { getWriteTool } from '@/llm/tools/write-tool'
+import { getEditTool } from '@/llm/tools/edit-tool'
 import { getExecuteTerminalCommand } from '@/llm/tools/terminal'
 import { ProjectType } from '@/lib/project-type'
 import { calculatorTool } from '@/llm/tools/calculator-tool'
@@ -136,8 +137,7 @@ async function invokeFallbackTool(
 
   try {
     const result = await tool.invoke(toolCall.arguments as unknown)
-    const content =
-      typeof result === 'string' ? result : JSON.stringify(result)
+    const content = typeof result === 'string' ? result : JSON.stringify(result)
     const message = new ToolMessage({
       tool_call_id: toolCall.id,
       content,
@@ -298,8 +298,9 @@ export const createCompletion = async (
   const localTools =
     isLocalProject && projectPath
       ? [
-          getReadFileTool({ projectPath }),
-          getWriteFileTool({ projectPath }),
+          getReadTool({ projectPath }),
+          getWriteTool({ projectPath }),
+          getEditTool({ projectPath }),
           getExecuteTerminalCommand({ projectPath }),
         ]
       : []

@@ -11,7 +11,7 @@ import {
   type ClaudeStreamEvent,
   type LlmHiLikeResponse,
 } from '@/llm/tools/claude-code-stream-json'
-import { CURSOR_AGENT_READ_FILE_TOOL_NAME } from '@/llm/tools/cursor-agent-tool-call'
+import { CURSOR_AGENT_READ_TOOL_NAME } from '@/llm/tools/cursor-agent-tool-call'
 import { createCursorAgentStreamParser } from '@/llm/tools/cursor-agent-stream-json'
 
 function foldCursorStreamLines(lines: string[]): {
@@ -125,10 +125,10 @@ describe('doc/cursor-agent-hi-console.md — tool-call prefix', () => {
   it('parses readToolCall started/completed and merges two tools into state', () => {
     const { state } = foldCursorStreamLines(DOC_TOOL_PREFIX_LINES)
     expect(state.tool_calls).toHaveLength(2)
-    expect(state.tool_calls[0].name).toBe(CURSOR_AGENT_READ_FILE_TOOL_NAME)
+    expect(state.tool_calls[0].name).toBe(CURSOR_AGENT_READ_TOOL_NAME)
     expect(state.tool_calls[0].args.path).toBe('/home/suson/me/aidx/README.md')
     expect(state.tool_calls[0].output).toContain('bun-react-tailwind-template')
-    expect(state.tool_calls[1].name).toBe(CURSOR_AGENT_READ_FILE_TOOL_NAME)
+    expect(state.tool_calls[1].name).toBe(CURSOR_AGENT_READ_TOOL_NAME)
     expect(state.tool_calls[1].args.path).toBe(
       '/home/suson/me/aidx/package.json'
     )
@@ -138,10 +138,9 @@ describe('doc/cursor-agent-hi-console.md — tool-call prefix', () => {
   it('opens a new synthetic segment after tool_result (post-tool assistant)', () => {
     const { allEvents } = foldCursorStreamLines(DOC_TOOL_PREFIX_LINES)
     const ids = allEvents.filter((e) => e.kind === 'assistant_message_id')
-    expect(ids.map((e) => (e.kind === 'assistant_message_id' ? e.messageId : ''))).toEqual([
-      'cursor-assist-0',
-      'cursor-assist-1',
-    ])
+    expect(
+      ids.map((e) => (e.kind === 'assistant_message_id' ? e.messageId : ''))
+    ).toEqual(['cursor-assist-0', 'cursor-assist-1'])
   })
 
   it('accumulates pre-tool newlines and post-tool heading in content', () => {

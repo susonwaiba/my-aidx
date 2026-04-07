@@ -28,7 +28,7 @@ function readBool(r: Record<string, unknown>, k: string): boolean | undefined {
 export const CURSOR_AGENT_SHELL_TOOL_NAME = 'shell'
 
 /** Cursor read-file tool in stream-json (`readToolCall`). */
-export const CURSOR_AGENT_READ_FILE_TOOL_NAME = 'read_file'
+export const CURSOR_AGENT_READ_TOOL_NAME = 'Read'
 
 function formatShellSuccessOutput(success: Record<string, unknown>): {
   text: string
@@ -89,9 +89,7 @@ function parseShellToolCallEvents(
   const args = isRecord(shell.args) ? shell.args : {}
   const command = readString(args, 'command') ?? ''
   const description =
-    readString(shell, 'description') ??
-    readString(args, 'description') ??
-    ''
+    readString(shell, 'description') ?? readString(args, 'description') ?? ''
 
   const input: Record<string, unknown> = {
     command,
@@ -169,7 +167,7 @@ function parseReadToolCallEvents(
     events.push({
       kind: 'tool_use',
       id: callId,
-      name: CURSOR_AGENT_READ_FILE_TOOL_NAME,
+      name: CURSOR_AGENT_READ_TOOL_NAME,
       input,
     })
     return events
@@ -179,7 +177,7 @@ function parseReadToolCallEvents(
     events.push({
       kind: 'tool_use',
       id: callId,
-      name: CURSOR_AGENT_READ_FILE_TOOL_NAME,
+      name: CURSOR_AGENT_READ_TOOL_NAME,
       input,
     })
 

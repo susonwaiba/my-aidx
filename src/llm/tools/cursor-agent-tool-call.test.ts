@@ -4,7 +4,7 @@ import {
   createEmptyLlmHiResponse,
 } from '@/llm/tools/claude-code-stream-json'
 import {
-  CURSOR_AGENT_READ_FILE_TOOL_NAME,
+  CURSOR_AGENT_READ_TOOL_NAME,
   CURSOR_AGENT_SHELL_TOOL_NAME,
   parseCursorAgentToolCall,
 } from '@/llm/tools/cursor-agent-tool-call'
@@ -89,7 +89,7 @@ describe('parseCursorAgentToolCall', () => {
     const tu = startedEv!.find((e) => e.kind === 'tool_use')
     expect(tu?.kind).toBe('tool_use')
     if (tu?.kind === 'tool_use') {
-      expect(tu.name).toBe(CURSOR_AGENT_READ_FILE_TOOL_NAME)
+      expect(tu.name).toBe(CURSOR_AGENT_READ_TOOL_NAME)
       expect(tu.input.path).toBe('/home/suson/me/aidx/README.md')
     }
 
@@ -169,7 +169,7 @@ describe('parseCursorAgentStreamObject tool_call integration', () => {
     expect(events?.some((e) => e.kind === 'tool_use')).toBe(true)
   })
 
-  it('folds read_file tool into llm state like shell', () => {
+  it('folds Read tool into llm state like shell', () => {
     const state = createEmptyLlmHiResponse('h-pending-read')
     const started = {
       type: 'tool_call',
@@ -187,7 +187,11 @@ describe('parseCursorAgentStreamObject tool_call integration', () => {
         readToolCall: {
           args: { path: '/tmp/a.md' },
           result: {
-            success: { content: 'body\n', isEmpty: false, exceededLimit: false },
+            success: {
+              content: 'body\n',
+              isEmpty: false,
+              exceededLimit: false,
+            },
           },
         },
       },
@@ -199,7 +203,7 @@ describe('parseCursorAgentStreamObject tool_call integration', () => {
       }
     }
     expect(state.tool_calls).toHaveLength(1)
-    expect(state.tool_calls[0].name).toBe(CURSOR_AGENT_READ_FILE_TOOL_NAME)
+    expect(state.tool_calls[0].name).toBe(CURSOR_AGENT_READ_TOOL_NAME)
     expect(state.tool_calls[0].output).toContain('body')
   })
 

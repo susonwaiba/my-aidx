@@ -14,6 +14,7 @@ import { useChatSessionContext } from '@/context/chat-session'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import ChatAddInput from '@/components/chat-ui/chat-add-input'
+import { ProjectType } from '@/lib/project-type'
 
 export function ChatInput() {
   const { sendChatMessage, cancelGeneration } = useWebSocketContext()
@@ -88,7 +89,7 @@ export function ChatInput() {
 
       <AtFileAutocompleteTextarea
         projectId={selectedProject?.id}
-        placeholder="Ask me anything... Type @ to tag project files."
+        placeholder={`Ask me anything...${selectedProject?.type === ProjectType.LOCAL ? ' Type @ to tag project files.' : ''}`}
       />
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">

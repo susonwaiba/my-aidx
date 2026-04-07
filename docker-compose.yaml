@@ -18,7 +18,7 @@ services:
   #   volumes:
   #     - ./docker_data/pgvector:/data/postgres
   adminer:
-    image: adminer:5
+    image: adminer:latest
     ports:
       - 8080:8080
     depends_on:
