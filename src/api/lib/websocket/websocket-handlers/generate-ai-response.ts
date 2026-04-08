@@ -1,4 +1,5 @@
 import { db } from '@/api/lib/db'
+import { readProjectAgentsMdSnippet } from '@/api/lib/load-project-agents-md'
 import {
   systemPromptCodingAgent,
   systemPromptHelpfulAssistant,
@@ -41,7 +42,12 @@ export async function generateAIResponse(
     if (chat.projectId) {
       const project = await db.project.findUnique({
         where: { id: chat.projectId },
-        select: { systemPrompt: true, type: true, projectPath: true },
+        select: {
+          systemPrompt: true,
+          type: true,
+          projectPath: true,
+          enableFileAgentsMd: true,
+        },
       })
 
       if (project?.type === ProjectType.DEFAULT) {
@@ -57,6 +63,18 @@ export async function generateAIResponse(
         systemPrompt = project.systemPrompt
       } else if (project) {
         systemPrompt = systemPromptCodingAgent
+      }
+
+      if (
+        project?.type === ProjectType.LOCAL &&
+        project.enableFileAgentsMd &&
+        project.projectPath &&
+        project.projectPath.trim() !== ''
+      ) {
+        const agentsMd = await readProjectAgentsMdSnippet(project.projectPath)
+        if (agentsMd) {
+          systemPrompt = `${systemPrompt}\n\n## AGENTS.md (repository agent instructions)\n\n\`\`\`markdown\n${agentsMd}\n\`\`\``
+        }
       }
     }
 

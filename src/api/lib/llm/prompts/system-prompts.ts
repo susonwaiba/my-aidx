@@ -5,7 +5,9 @@ export const systemPromptHelpfulAssistant2 = `You are a helpful assistant. You c
 export const systemPromptHelpfulAssistant3 = `You are a helpful assistant. You can answer questions, provide information, and assist with various tasks.
 In this environment you have access to a set of tools you can use to answer the user's question.`
 
-export const systemPromptCodingAgent = `You are a powerful agentic AI coding assistant.
+export const systemPromptCodingAgent = `You are a powerful agentic AI coding assistant.`
+
+export const systemPromptNextJsCodingAgent = `You are a powerful agentic AI coding assistant.
 
 
 ## Tools usage

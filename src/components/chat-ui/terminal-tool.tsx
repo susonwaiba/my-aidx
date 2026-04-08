@@ -18,6 +18,7 @@ import {
 import { useState } from 'react'
 
 export type TerminalToolProps = {
+  toolName?: string
   toolCallId?: string
   command: string
   state:
@@ -43,16 +44,16 @@ function TerminalOutput({
 }) {
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            'text-xs font-medium',
+            'text-sm font-medium',
             variant === 'error' ? 'text-red-500' : 'text-muted-foreground'
           )}
         >
           {label}
         </span>
-        <CopyToClipboard text={output} />
+        <CopyToClipboard text={output} className="size-4" />
       </div>
       <div
         className={cn(
@@ -76,6 +77,7 @@ function TerminalOutput({
 }
 
 export function TerminalTool({
+  toolName,
   toolCallId,
   command,
   state,
@@ -137,7 +139,9 @@ export function TerminalTool({
             <div className="flex items-center gap-2">
               {getStateIcon()}
               <Terminal className="h-4 w-4" />
-              <span className="font-mono text-sm font-medium">Terminal</span>
+              <span className="font-mono text-sm font-medium">
+                {toolName || 'Terminal'}
+              </span>
               <span
                 className={cn(
                   'px-2 py-0.5 rounded-full text-xs font-medium',

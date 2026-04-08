@@ -52,6 +52,8 @@ export function ProjectEditPage() {
                     systemPrompt: selectedProject?.systemPrompt ?? '',
                     type: selectedProject?.type ?? ProjectType.DEFAULT,
                     projectPath: selectedProject?.projectPath ?? undefined,
+                    enableFileAgentsMd:
+                      selectedProject?.enableFileAgentsMd ?? false,
                   }}
                 />
               </CardContent>

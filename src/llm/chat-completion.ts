@@ -217,7 +217,11 @@ export async function runChatCompletion(props: ChatCompletionProps) {
                 toolCallId,
                 responseJson: {
                   ...(val as any)._printableFields,
-                  status: (val as any).lc_kwargs?.status,
+                  // ToolMessage.status is set by LangGraph ToolNode; _printableFields omits it.
+                  status:
+                    (val as { status?: string }).status ??
+                    (val as { lc_kwargs?: { status?: string } }).lc_kwargs
+                      ?.status,
                 },
               },
             })

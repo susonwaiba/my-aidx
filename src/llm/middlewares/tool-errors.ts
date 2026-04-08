@@ -10,6 +10,7 @@ export const toolErrorsMiddleware = createMiddleware({
       return new ToolMessage({
         content: `Tool error: Please check your input and try again. (${error})`,
         tool_call_id: request.toolCall.id!,
+        status: 'error',
       })
     }
   },

@@ -1,4 +1,4 @@
-import { Copy, RotateCcw, GitBranch, Trash2 } from 'lucide-react'
+import { RotateCcw, GitBranch, Trash2 } from 'lucide-react'
 import { MarkdownRenderer } from './markdown-renderer'
 import { ToolCall } from './tool-call'
 import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
@@ -445,4 +445,3 @@ export function MessageItem({
     </>
   )
 }
-

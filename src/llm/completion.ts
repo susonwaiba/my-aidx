@@ -67,6 +67,7 @@ type FallbackToolCallShape = {
 type ToolUpdateMessage = {
   id?: string
   content?: unknown
+  status?: string
   lc_kwargs?: { status?: string }
 }
 
@@ -170,7 +171,7 @@ async function emitToolUpdateIfNeeded(
   if (!onToolMessage || !msg?.id || !meaningfulToolContent(msg.content)) {
     return
   }
-  const statusRaw = msg.lc_kwargs?.status
+  const statusRaw = msg.lc_kwargs?.status ?? msg.status
   const status =
     statusRaw === 'error' || statusRaw === 'success' ? statusRaw : undefined
   const content =
@@ -300,12 +301,12 @@ export const createCompletion = async (
   const localTools =
     isLocalProject && projectPath
       ? [
-          getReadTool({ projectPath }),
-          getWriteTool({ projectPath }),
-          getEditTool({ projectPath }),
           getBashTool({ projectPath }),
           getGlobTool({ projectPath }),
           getGrepTool({ projectPath }),
+          getReadTool({ projectPath }),
+          getWriteTool({ projectPath }),
+          getEditTool({ projectPath }),
         ]
       : []
 
