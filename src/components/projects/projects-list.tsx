@@ -34,6 +34,7 @@ interface Project {
   projectPath?: string
   description?: string
   systemPrompt?: string
+  enableFileAgentsMd?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -223,6 +224,8 @@ export function ProjectsList({
                     systemPrompt: editingProject.systemPrompt || '',
                     type: editingProject.type ?? ProjectType.DEFAULT,
                     projectPath: editingProject.projectPath,
+                    enableFileAgentsMd:
+                      editingProject.enableFileAgentsMd ?? false,
                   }}
                   onCancel={() => setEditingProject(null)}
                 />

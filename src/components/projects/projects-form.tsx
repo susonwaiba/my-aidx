@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -41,6 +42,7 @@ export function ProjectsForm({
       ? {
           ...formData,
           type: formData.type ?? ProjectType.DEFAULT,
+          enableFileAgentsMd: formData.enableFileAgentsMd ?? false,
         }
       : {
           name: '',
@@ -48,6 +50,7 @@ export function ProjectsForm({
           description: '',
           systemPrompt: '',
           type: ProjectType.DEFAULT,
+          enableFileAgentsMd: false,
         },
   })
 
@@ -136,6 +139,33 @@ export function ProjectsForm({
                   The absolute path to your project directory on the system.
                 </FormDescription>
                 <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+
+        {currentType === ProjectType.LOCAL && (
+          <FormField
+            control={form.control}
+            name="enableFileAgentsMd"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                <div className="space-y-0.5">
+                  <FormLabel className="text-base">Enable file AGENTS.md</FormLabel>
+                  <FormDescription>
+                    When on, the contents of <code className="text-xs">AGENTS.md</code>{' '}
+                    at the project path are appended to the model system prompt for this
+                    project.
+                  </FormDescription>
+                </div>
+                <FormControl>
+                  <Switch
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    disabled={isPending}
+                    aria-label="Enable AGENTS.md in context"
+                  />
+                </FormControl>
               </FormItem>
             )}
           />

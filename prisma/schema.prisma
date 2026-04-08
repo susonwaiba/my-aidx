@@ -60,6 +60,8 @@ model Project {
   projectPath     String?
   /// JSON: synced file paths under `projectPath` for LOCAL/CODE projects (see `ProjectFileListPayload`).
   fileList        Json?
+  /// When true (LOCAL projects), load `AGENTS.md` from `projectPath` into the model system prompt.
+  enableFileAgentsMd Boolean         @default(false)
   description     String?
   systemPrompt    String?
   createdAt       DateTime          @default(now())

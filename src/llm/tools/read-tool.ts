@@ -26,7 +26,8 @@ export const getReadTool = ({ projectPath }: { projectPath: string }) => {
     },
     {
       name: 'Read',
-      description: 'Read any file in the working directory',
+      description:
+        'Read any file in the working directory. You must make sure file exists using Glob and Grep tools.',
       schema: z.object({
         relativePath: z
           .string()

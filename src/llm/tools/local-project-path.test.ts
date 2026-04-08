@@ -26,22 +26,22 @@ describe('local-project-path', () => {
   })
 
   it('resolveSearchRoot rejects paths that escape the project', async () => {
-    projectDir = await mkdtemp(join(tmpdir(), 'proj-path-'))
-    await mkdir(join(projectDir, 'src'), { recursive: true })
+    const dir = await mkdtemp(join(tmpdir(), 'proj-path-'))
+    projectDir = dir
+    await mkdir(join(dir, 'src'), { recursive: true })
 
-    expect(() => resolveSearchRoot(projectDir, '..')).toThrow(
-      /escapes project root/
-    )
+    expect(() => resolveSearchRoot(dir, '..')).toThrow(/escapes project root/)
   })
 
   it('assertPathInsideProject rejects paths outside the project', async () => {
-    projectDir = await mkdtemp(join(tmpdir(), 'proj-path-'))
-    const outside = join(projectDir, '..', 'other-root')
+    const dir = await mkdtemp(join(tmpdir(), 'proj-path-'))
+    projectDir = dir
+    const outside = join(dir, '..', 'other-root')
     await mkdir(outside, { recursive: true })
     const evil = join(outside, 'secret.txt')
     await writeFile(evil, 'x', 'utf8')
 
-    expect(() => assertPathInsideProject(projectDir, evil)).toThrow(
+    expect(() => assertPathInsideProject(dir, evil)).toThrow(
       /escapes project root/
     )
   })

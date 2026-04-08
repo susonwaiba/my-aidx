@@ -1,5 +1,6 @@
 'use client'
 
+import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -174,9 +175,12 @@ const Tool = ({ toolPart, defaultOpen = false, className }: ToolProps) => {
 
             {output && (
               <div>
-                <h4 className="text-muted-foreground mb-2 text-sm font-medium">
-                  Output
-                </h4>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h4 className="text-muted-foreground text-sm font-medium">
+                    Output
+                  </h4>
+                  <CopyToClipboard text={formatValue(output)} className="size-4" />
+                </div>
                 <div className="bg-background max-h-60 overflow-auto rounded border p-2 font-mono text-sm">
                   <pre>{formatValue(output)}</pre>
                 </div>

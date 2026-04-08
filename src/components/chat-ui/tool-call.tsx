@@ -14,7 +14,7 @@ interface ToolCallProps {
 export function ToolCall({ toolCall }: ToolCallProps) {
   const functionName = toolCall.function?.name || 'Unknown Tool'
   const argumentsStr = toolCall.function?.arguments || '{}'
-  
+
   let parsedArgs: any = {}
   try {
     parsedArgs = JSON.parse(argumentsStr)
@@ -30,7 +30,7 @@ export function ToolCall({ toolCall }: ToolCallProps) {
           Tool Call: {functionName}
         </span>
       </div>
-      
+
       {Object.keys(parsedArgs).length > 0 && (
         <div className="space-y-2">
           <div className="text-xs text-orange-700 dark:text-orange-300 font-medium">
@@ -45,4 +45,5 @@ export function ToolCall({ toolCall }: ToolCallProps) {
       )}
     </div>
   )
-} 
+}
+

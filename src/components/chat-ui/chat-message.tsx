@@ -213,11 +213,26 @@ export function ChatMessage({
                 const isComplete =
                   resolvedStatus === 'success' || resolvedStatus === 'error'
 
+                let displayExitCode = exitCode
+                if (
+                  displayExitCode === undefined &&
+                  resolvedStatus === 'success'
+                ) {
+                  displayExitCode = 0
+                }
+                if (
+                  displayExitCode === undefined &&
+                  resolvedStatus === 'error'
+                ) {
+                  displayExitCode = 1
+                }
+
                 return (
                   <TerminalTool
                     key={tIndex}
                     // defaultOpen={isLastMessage}
                     className="w-full max-w-md mb-4"
+                    toolName={item?.name}
                     toolCallId={item.id}
                     command={item?.args?.command ?? ''}
                     state={
@@ -229,7 +244,7 @@ export function ChatMessage({
                     }
                     stdout={stdout}
                     stderr={stderr}
-                    exitCode={exitCode}
+                    exitCode={displayExitCode}
                   />
                 )
               }
@@ -250,7 +265,7 @@ export function ChatMessage({
                       : 'input-streaming',
                     input: item?.args ?? {},
                     toolCallId: item.id,
-                    output: responseContent,
+                    output: responseContent as any,
                   }}
                 />
               )

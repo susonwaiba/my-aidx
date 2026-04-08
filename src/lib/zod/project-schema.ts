@@ -20,6 +20,8 @@ export const projectFormSchema = z
       .max(10000, 'System prompt must be less than 10000 characters')
       .optional(),
     type: z.nativeEnum(ProjectType).optional(),
+    /** LOCAL: include `AGENTS.md` from the project directory in the model system prompt. */
+    enableFileAgentsMd: z.boolean().optional(),
   })
   .refine(
     (data) => {
@@ -37,5 +39,12 @@ export const projectFormSchema = z
       path: ['projectPath'],
     }
   )
+  .transform((data) => ({
+    ...data,
+    enableFileAgentsMd:
+      data.type === ProjectType.LOCAL
+        ? Boolean(data.enableFileAgentsMd)
+        : false,
+  }))
 
 export type ProjectFormSchema = z.infer<typeof projectFormSchema>
