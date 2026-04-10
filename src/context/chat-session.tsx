@@ -13,6 +13,17 @@ export enum CodeHarness {
   CURSOR_AGENT = 'cursor_agent',
 }
 
+export enum ChatMode {
+  NORMAL = 'normal',
+  AGENT = 'agent',
+  PLAN = 'plan',
+  RESEARCH = 'research',
+  ASK = 'ask',
+  DEBUG = 'debug',
+  TEST = 'test',
+  WRITE = 'write',
+}
+
 export interface ChatSessionConfig {
   selectedModel?: string
   think?: boolean
@@ -28,6 +39,7 @@ export interface ChatSessionConfig {
    * Code harness thinking / reasoning override (`auto` or omit = no flag).
    */
   codeHarnessThinkingEffort?: string
+  mode?: ChatMode
 }
 
 export type ChatSessionMessage = Message & {

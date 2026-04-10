@@ -1,10 +1,5 @@
-import { useContext, useState } from 'react'
-import { LLM_CONFIGS, LLMConfigTool } from '@/lib/llmConfig'
-import { CHAT_STATE_ACTION } from '@/components/chat-provider/chat-provider'
-import {
-  ChatContext,
-  ChatDispatchContext,
-} from '@/components/chat-provider/chat-provider'
+import { useState } from 'react'
+import { LLM_CONFIGS, LLM_DEFAULT_MODEL, LLMConfigTool } from '@/lib/llmConfig'
 import {
   Popover,
   PopoverContent,
@@ -23,6 +18,8 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { useChatSessionContext } from '@/context/chat-session'
 import { useIsMobile } from '@/hooks/use-mobile'
+import CodeHarnessSelector from '@/components/chat-ui/code-harness-selector'
+import ModeSelector from '@/components/chat-ui/mode-selector'
 
 interface ChatSessionConfigProps {
   isLoading?: boolean
@@ -33,21 +30,21 @@ export default function ChatSessionConfig({
 }: ChatSessionConfigProps) {
   const isMobile = useIsMobile()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
-  const state = useContext(ChatContext)
-  const dispatch = useContext(ChatDispatchContext)
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [toolSearchQuery, setToolSearchQuery] = useState('')
 
-  // Filter tools based on search query
-  const filteredTools: LLMConfigTool[] =
-    Object.values(LLM_CONFIGS[state.selectedModel || '']?.tools ?? {})?.filter(
-      (tool) => tool.name.toLowerCase().includes(toolSearchQuery.toLowerCase())
-    ) || []
+  const modelId = chatSessionConfig.selectedModel || LLM_DEFAULT_MODEL
+  const modelTools = LLM_CONFIGS[modelId]?.tools ?? {}
 
-  if (
-    Object.keys(LLM_CONFIGS[state.selectedModel || '']?.tools ?? {}).length ===
-    0
-  ) {
+  // Filter tools based on search query
+  const filteredTools: LLMConfigTool[] = Object.values(modelTools).filter(
+    (tool) => tool.name.toLowerCase().includes(toolSearchQuery.toLowerCase())
+  )
+
+  // Get enabled tools from session config
+  const enabledTools = chatSessionConfig.allowedTools || []
+
+  if (Object.keys(modelTools).length === 0) {
     return null
   }
 
@@ -65,11 +62,6 @@ export default function ChatSessionConfig({
               <div className="py-2">
                 <Settings2Icon className="size-4" />
               </div>
-              {state.selectedTools?.length !== 0 ? (
-                <div className="bg-primary/20 rounded-full px-1.5 text-xs text-center">
-                  {state.selectedTools?.length}
-                </div>
-              ) : null}
             </div>
           </Button>
         </PopoverTrigger>
@@ -101,34 +93,23 @@ export default function ChatSessionConfig({
                 <div>
                   <label className="flex items-center gap-2">
                     <span className="text-sm">Enable tools</span>
-                    <Switch size="sm" />
+                    <Switch
+                      size="sm"
+                      checked={chatSessionConfig.enableTools ?? false}
+                      onCheckedChange={(checked) => {
+                        setChatSessionConfig({
+                          ...chatSessionConfig,
+                          enableTools: checked,
+                          allowedTools: checked
+                            ? filteredTools.map((tool) => tool.id)
+                            : [],
+                        })
+                      }}
+                    />
                   </label>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="text-xs text-primary/80 hover:text-primary cursor-pointer"
-                    onClick={() => {
-                      dispatch({
-                        type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
-                        payload: filteredTools.map((tool) => tool.id),
-                      })
-                    }}
-                  >
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    className="text-xs text-primary/80 hover:text-primary cursor-pointer"
-                    onClick={() => {
-                      dispatch({
-                        type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
-                        payload: [],
-                      })
-                    }}
-                  >
-                    None
-                  </button>
+                <div className="text-xs text-foreground/50 pt-1">
+                  {enabledTools.length} tools enabled
                 </div>
               </div>
             </div>
@@ -144,11 +125,7 @@ export default function ChatSessionConfig({
                 filteredTools.map((tool) => (
                   <label
                     key={tool.id}
-                    className={`w-full p-0 text-left text-sm rounded-md group cursor-pointer ${
-                      tool.id === state.selectedModel
-                        ? 'bg-primary/20 text-primary'
-                        : 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50'
-                    }`}
+                    className={`w-full p-0 text-left text-sm rounded-md group cursor-pointer hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50`}
                   >
                     <div className="flex items-start justify-between gap-2 p-2">
                       <div className="grow">
@@ -161,21 +138,26 @@ export default function ChatSessionConfig({
                       </div>
                       <div>
                         <Switch
-                          checked={state.selectedTools.includes(tool.id)}
+                          checked={enabledTools.includes(tool.id)}
                           onCheckedChange={(checked) => {
+                            const current = chatSessionConfig.allowedTools ?? []
                             if (checked) {
-                              dispatch({
-                                type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
-                                payload: [...state.selectedTools, tool.id],
+                              if (current.includes(tool.id)) {
+                                return
+                              }
+                              setChatSessionConfig({
+                                ...chatSessionConfig,
+                                enableTools: true,
+                                allowedTools: [...current, tool.id],
                               })
-                            } else {
-                              dispatch({
-                                type: CHAT_STATE_ACTION.SET_SELECTED_TOOLS,
-                                payload: state.selectedTools.filter(
-                                  (t) => t !== tool.id
-                                ),
-                              })
+                              return
                             }
+                            setChatSessionConfig({
+                              ...chatSessionConfig,
+                              allowedTools: current.filter(
+                                (t) => t !== tool.id
+                              ),
+                            })
                           }}
                         />
                       </div>
@@ -183,6 +165,10 @@ export default function ChatSessionConfig({
                   </label>
                 ))
               )}
+              <div className="flex justify-center items-center">
+                <CodeHarnessSelector isLoading={isLoading} />
+                <ModeSelector isLoading={isLoading} />
+              </div>
             </div>
           </div>
         </PopoverContent>
