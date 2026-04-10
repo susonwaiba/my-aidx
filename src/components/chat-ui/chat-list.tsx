@@ -41,13 +41,13 @@ export function ChatList(props: ChatListProps) {
             isEditing={messageEditIds.includes(message.id)}
             onEdit={() => handleEdit(message.id)}
             onCancelEdit={() => handleCancelEdit(message.id)}
-            hideAssistantProfile={
-              index > 0 &&
-              chatMessages.items[index - 1]?.role === 'assistant' &&
-              message.role === 'assistant'
-                ? true
-                : false
-            }
+            // hideAssistantProfile={
+            //   index > 0 &&
+            //   chatMessages.items[index - 1]?.role === 'assistant' &&
+            //   message.role === 'assistant'
+            //     ? true
+            //     : false
+            // }
           />
         )
       })}
