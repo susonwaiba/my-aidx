@@ -3,6 +3,7 @@ import { loginRoute } from '@/api/routes/session/login-route'
 import { profileRoute } from '@/api/routes/session/profile-route'
 import { refreshTokenRoute } from '@/api/routes/session/refresh-token-route'
 import { chatsRoute } from '@/api/routes/chats/chats-route'
+import { chatsSidebarRoute } from '@/api/routes/chats/chats-sidebar-route'
 import { chatsForkRoute } from '@/api/routes/chats/chats-fork-route'
 import { promptsRoute } from '@/api/routes/prompts/prompts-route'
 import { projectsRoute } from '@/api/routes/projects/projects-route'
@@ -14,6 +15,7 @@ export const apiRoutes = {
   '/api/refresh-token': refreshTokenRoute,
   '/api/logout': logoutRoute,
   '/api/profile': profileRoute,
+  '/api/chats/sidebar': chatsSidebarRoute,
   '/api/chats': chatsRoute,
   '/api/chats/fork': chatsForkRoute,
   '/api/chats/:chatId/forks': chatsForkRoute,

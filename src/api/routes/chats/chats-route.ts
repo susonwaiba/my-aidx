@@ -80,20 +80,39 @@ export const chatsRoute = {
         })
       }
 
-      const whereClause: { userId: string; projectId: string | null } = {
+      const whereClause = {
         userId: currentUser.id,
+        deletedAt: null,
+        projectId: projectId ?? null,
       }
 
-      if (projectId) {
-        whereClause.projectId = projectId
-      } else {
-        whereClause.projectId = null
+      const limitRaw = searchParams.get('limit')
+      const offsetRaw = searchParams.get('offset')
+      const limit = limitRaw ? Number.parseInt(limitRaw, 10) : undefined
+      const offset = offsetRaw ? Number.parseInt(offsetRaw, 10) : 0
+
+      if (limit !== undefined && Number.isFinite(limit) && limit > 0) {
+        const take = Math.min(limit, 100)
+        const skip = Number.isFinite(offset) && offset >= 0 ? offset : 0
+        const [items, rowCount] = await Promise.all([
+          db.chat.findMany({
+            where: whereClause,
+            orderBy: { updatedAt: 'desc' },
+            take,
+            skip,
+          }),
+          db.chat.count({ where: whereClause }),
+        ])
+        return new Response(JSON.stringify({ items, rowCount }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
       }
 
       const chats = await db.chat.findMany({
         where: whereClause,
         orderBy: {
-          createdAt: 'desc',
+          updatedAt: 'desc',
         },
       })
       return new Response(JSON.stringify(chats), {

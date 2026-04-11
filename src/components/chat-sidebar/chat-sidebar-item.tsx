@@ -1,3 +1,4 @@
+import type { Chat } from '@generated/prisma'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
   ArchiveIcon,
@@ -17,30 +18,21 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from '@/components/ui/sidebar'
+import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { formatShortestDate } from '@/lib/formatters'
 import { Spinner } from '@/components/ui/spinner'
 
 interface ChatSidebarItemProps {
-  chat: {
-    id: string
-    title: string
-    updatedAt: Date
-    isGenerating: boolean | null
-    [key: string]: unknown
-  }
-  selectedProject: { id: string } | null | undefined
-  onSelect: (chat: unknown) => void
+  chat: Chat
+  /** When set, links to `/p/{id}/c/{chat}`; otherwise `/c/{chat}` (no project). */
+  linkProjectId?: string
+  onSelect: (chat: Chat) => void
   setIsGenerating: (value: boolean) => void
 }
 
 export function ChatSidebarItem({
   chat,
-  selectedProject,
+  linkProjectId,
   onSelect,
   setIsGenerating,
 }: ChatSidebarItemProps) {
@@ -48,8 +40,8 @@ export function ChatSidebarItem({
 
   const isActive =
     location.pathname === `/c/${chat.id}` ||
-    (selectedProject &&
-      location.pathname === `/p/${selectedProject.id}/c/${chat.id}`)
+    (linkProjectId !== undefined &&
+      location.pathname === `/p/${linkProjectId}/c/${chat.id}`)
 
   return (
     <SidebarMenuItem>
@@ -58,10 +50,10 @@ export function ChatSidebarItem({
           className={`group/sidebar-chat-item gap-0 !p-0 ${isActive ? 'bg-accent' : ''}`}
         >
           <Link
-            className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2"
+            className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2 text-xs"
             to={
-              selectedProject
-                ? `/p/${selectedProject.id}/c/${chat.id}`
+              linkProjectId !== undefined
+                ? `/p/${linkProjectId}/c/${chat.id}`
                 : `/c/${chat.id}`
             }
             onClick={() => {

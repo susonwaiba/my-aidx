@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import ToolSelector from '@/components/chat-ui/chat-session-config'
 import { SendIcon, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useChatContext } from '@/components/chat-provider/chat-provider'
+import { useWebSocketContext } from '@/context/web-socket'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
 
 export type ChatInputProps = {
   initialInput?: string
@@ -20,7 +21,13 @@ export function ChatInput({
   onSubmit,
 }: ChatInputProps) {
   const { state: sidebarState, isMobile } = useSidebar()
-  const { handleStopGeneration } = useChatContext()
+  const { cancelGeneration } = useWebSocketContext()
+  const { selectedChat } = useChatSidebarContext()
+  const handleStopGeneration = () => {
+    if (selectedChat?.id) {
+      cancelGeneration(selectedChat.id)
+    }
+  }
   const [input, setInput] = useState(initialInput ?? '')
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null)
   const textareaRef = externalTextareaRef || internalTextareaRef

@@ -4,7 +4,7 @@ vi.mock('@/api/services/message.services', () => ({
   getChatMessages: vi.fn(),
 }))
 vi.mock('@/api/services/chat.services', () => ({
-  getRecentChats: vi.fn(),
+  getSidebarSnapshot: vi.fn(),
 }))
 vi.mock('@/api/services/project.services', () => ({
   getProject: vi.fn(),

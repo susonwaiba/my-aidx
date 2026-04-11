@@ -12,6 +12,8 @@ export type {
   CancelMessage,
   FetchProjectPayload,
   FetchRecentChatsPayload,
+  FetchSidebarChatsMorePayload,
+  SidebarChatsMorePayload,
   FetchChatMessagesPayload,
   RegenerateMessagePayload,
   ForkChatPayload,

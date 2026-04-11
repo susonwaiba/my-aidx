@@ -6,11 +6,28 @@ import {
   type ChatMessage,
 } from '@/hooks/use-web-socket'
 import {
+  findChatInSnapshot,
+  prependChatToSidebarSnapshot,
+  upsertChatInSidebarSnapshot,
+} from '@/lib/chat-sidebar-utils'
+import { queryKeys } from '@/lib/query-hooks'
+import type { ChatSidebarSnapshot } from '@/types/chat-sidebar'
+import {
   WEBSOCKET_EVENTS,
+  type FetchSidebarChatsMorePayload,
   type ProjectFileListUpdatedPayload,
+  type SidebarChatsMorePayload,
 } from '@/shared/websocket'
+import type { Chat } from '@generated/prisma'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { createContext, useCallback, useContext, useEffect } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+} from 'react'
 import { toast } from 'sonner'
 
 export interface WebSocketContextValue {
@@ -34,6 +51,9 @@ export interface WebSocketContextValue {
     messageId: string
     content: string
   }) => boolean
+  fetchSidebarChatsMore: (
+    input: Omit<FetchSidebarChatsMorePayload, 'requestId'>
+  ) => Promise<{ appendedCount: number }>
 }
 
 export const initialWebSocketContextValue: WebSocketContextValue = {
@@ -53,6 +73,7 @@ export const initialWebSocketContextValue: WebSocketContextValue = {
   }) => {},
   forkChat: (payload: { chatId: string; messageId: string }) => {},
   editMessage: () => false,
+  fetchSidebarChatsMore: async () => ({ appendedCount: 0 }),
 }
 
 export const WebSocketContext = createContext<WebSocketContextValue>(
@@ -67,13 +88,13 @@ export function WebSocketContextProvider({
 }: WebSocketContextProviderProps) {
   const { id: chatId, pid: projectId } = useParams({ strict: false })
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const {
-    setRecentChats,
-    prependRecentChat,
     setSelectedProject,
     setSelectedChat,
-    updateChatData,
     setProjectFileListData,
+    applySidebarChatsMoreResult,
+    upsertChatInSidebarExtras,
   } = useChatSidebarContext()
   const {
     setChatMessages,
@@ -84,6 +105,18 @@ export function WebSocketContextProvider({
     updateMessage,
     setIsGenerating,
   } = useChatSessionContext()
+
+  const sendMessageRef = useRef<(msg: WebSocketMessage) => boolean>(() => false)
+  const pendingSidebarMoreRef = useRef(
+    new Map<
+      string,
+      {
+        resolve: (v: { appendedCount: number }) => void
+        reject: (e: Error) => void
+        timeout: ReturnType<typeof setTimeout>
+      }
+    >()
+  )
 
   const onMessage = useCallback(
     (message: WebSocketMessage) => {
@@ -97,9 +130,10 @@ export function WebSocketContextProvider({
       } else if (message.type === WEBSOCKET_EVENTS.USER_MESSAGE) {
         appendMessage(message.payload as any)
       } else if (message.type === WEBSOCKET_EVENTS.RECENT_CHATS) {
-        setRecentChats(payload as any)
+        const snapshot = payload as ChatSidebarSnapshot
+        queryClient.setQueryData(queryKeys.chatsSidebar, snapshot)
         if (chatId) {
-          const chat = payload?.items?.find((item: any) => item?.id === chatId)
+          const chat = findChatInSnapshot(snapshot, chatId)
           if (chat) {
             setSelectedChat(chat)
             if (chat.isGenerating) {
@@ -108,18 +142,85 @@ export function WebSocketContextProvider({
           }
         }
       } else if (message.type === WEBSOCKET_EVENTS.NEW_CHAT_START) {
-        setSelectedChat(payload as any)
-        prependRecentChat(payload as any)
+        const chat = message.payload as Chat
+        setSelectedChat(chat)
+        let needsSidebarRefetch = false
+        queryClient.setQueryData(
+          queryKeys.chatsSidebar,
+          (old: ChatSidebarSnapshot | undefined) => {
+            if (!old) {
+              needsSidebarRefetch = true
+              return old
+            }
+            const merged = prependChatToSidebarSnapshot(old, chat)
+            if (!merged) {
+              needsSidebarRefetch = true
+              return old
+            }
+            return merged
+          }
+        )
+        if (needsSidebarRefetch) {
+          void sendMessageRef.current({
+            type: WEBSOCKET_EVENTS.FETCH_RECENT_CHATS,
+            payload: { projectId: projectId ?? undefined },
+          })
+        }
         setIsGenerating(true)
         navigate({
-          to: message.payload?.projectId
-            ? `/p/${message.payload?.projectId}/c/${message.payload.id}`
-            : `/c/${message.payload.id}`,
+          to: chat.projectId
+            ? `/p/${chat.projectId}/c/${chat.id}`
+            : `/c/${chat.id}`,
         })
       } else if (message.type === WEBSOCKET_EVENTS.UPDATE_CHAT) {
-        updateChatData(payload)
-        if (payload?.id && payload.id === chatId) {
-          setIsGenerating(!!payload.isGenerating)
+        const updated = message.payload as Chat
+        queryClient.setQueryData(
+          queryKeys.chatsSidebar,
+          (old: ChatSidebarSnapshot | undefined) =>
+            old ? upsertChatInSidebarSnapshot(old, updated) : old
+        )
+        upsertChatInSidebarExtras(updated)
+        if (updated.id === chatId) {
+          setIsGenerating(!!updated.isGenerating)
+          setSelectedChat(updated)
+        }
+      } else if (message.type === WEBSOCKET_EVENTS.SIDEBAR_CHATS_MORE) {
+        const morePayload = message.payload as SidebarChatsMorePayload
+        queryClient.setQueryData(
+          queryKeys.chatsSidebar,
+          (old: ChatSidebarSnapshot | undefined) => {
+            if (!old) {
+              return old
+            }
+            const pid = morePayload.projectId
+            if (pid === null) {
+              return {
+                ...old,
+                noProjectChats: {
+                  ...old.noProjectChats,
+                  rowCount: morePayload.rowCount,
+                },
+              }
+            }
+            const bucket = old.chatsByProjectId[pid]
+            if (!bucket) {
+              return old
+            }
+            return {
+              ...old,
+              chatsByProjectId: {
+                ...old.chatsByProjectId,
+                [pid]: { ...bucket, rowCount: morePayload.rowCount },
+              },
+            }
+          }
+        )
+        const appendedCount = applySidebarChatsMoreResult(morePayload)
+        const pending = pendingSidebarMoreRef.current.get(morePayload.requestId)
+        if (pending) {
+          clearTimeout(pending.timeout)
+          pendingSidebarMoreRef.current.delete(morePayload.requestId)
+          pending.resolve({ appendedCount })
         }
       } else if (message.type === WEBSOCKET_EVENTS.PROJECT) {
         setSelectedProject(payload)
@@ -135,28 +236,52 @@ export function WebSocketContextProvider({
         appendMessage(payload as any)
       } else if (message.type === WEBSOCKET_EVENTS.TOAST_NOTIFICATION) {
         if (payload?.message) {
-          toast.info(payload.message)
+          toast.info(String(payload.message))
         }
       } else if (message.type === WEBSOCKET_EVENTS.CANCELLED) {
         toast.info('Generation cancelled')
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_LIKE_UPDATED) {
         if (payload.messageId) {
-          messageLikeUpdated(payload)
+          messageLikeUpdated(payload as any)
         }
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_EDITED) {
-        updateMessage(payload)
+        updateMessage(payload as any)
         toast.success('Message updated')
       } else if (message.type === WEBSOCKET_EVENTS.FORK_CHAT_CREATED) {
-        setSelectedChat(payload)
-        prependRecentChat(payload)
+        const forked = message.payload as Chat
+        setSelectedChat(forked)
+        let needsSidebarRefetch = false
+        queryClient.setQueryData(
+          queryKeys.chatsSidebar,
+          (old: ChatSidebarSnapshot | undefined) => {
+            if (!old) {
+              needsSidebarRefetch = true
+              return old
+            }
+            const merged = prependChatToSidebarSnapshot(old, forked)
+            if (!merged) {
+              needsSidebarRefetch = true
+              return old
+            }
+            return merged
+          }
+        )
+        if (needsSidebarRefetch) {
+          void sendMessageRef.current({
+            type: WEBSOCKET_EVENTS.FETCH_RECENT_CHATS,
+            payload: { projectId: projectId ?? undefined },
+          })
+        }
         navigate({
-          to: payload?.projectId
-            ? `/p/${payload.projectId}/c/${payload.id}`
-            : `/c/${payload.id}`,
+          to: forked.projectId
+            ? `/p/${forked.projectId}/c/${forked.id}`
+            : `/c/${forked.id}`,
         })
         toast.success('Chat forked successfully')
       } else if (message.type === WEBSOCKET_EVENTS.ERROR) {
-        toast.error(payload?.message ?? 'AI generation failed')
+        toast.error(
+          (payload?.message as string | undefined) ?? 'AI generation failed'
+        )
       } else if (message.type === WEBSOCKET_EVENTS.END) {
         setIsGenerating(false)
       }
@@ -164,18 +289,19 @@ export function WebSocketContextProvider({
     [
       appendMessage,
       appendSteam,
+      applySidebarChatsMoreResult,
       chatId,
       messageLikeUpdated,
+      projectId,
       updateMessage,
       navigate,
-      prependRecentChat,
+      queryClient,
       setChatMessages,
       setIsGenerating,
-      setRecentChats,
       setSelectedChat,
       setSelectedProject,
       setProjectFileListData,
-      updateChatData,
+      upsertChatInSidebarExtras,
     ]
   )
 
@@ -193,6 +319,45 @@ export function WebSocketContextProvider({
     },
     onClose: () => {},
   })
+
+  sendMessageRef.current = sendMessage
+
+  const fetchSidebarChatsMore = useCallback(
+    (input: Omit<FetchSidebarChatsMorePayload, 'requestId'>) => {
+      return new Promise<{ appendedCount: number }>((resolve, reject) => {
+        const requestId = crypto.randomUUID()
+        const timeout = setTimeout(() => {
+          pendingSidebarMoreRef.current.delete(requestId)
+          reject(new Error('Sidebar load more timed out'))
+        }, 30_000)
+        pendingSidebarMoreRef.current.set(requestId, {
+          resolve,
+          reject,
+          timeout,
+        })
+        const sent = sendMessage({
+          type: WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS_MORE,
+          payload: { ...input, requestId },
+        })
+        if (!sent) {
+          clearTimeout(timeout)
+          pendingSidebarMoreRef.current.delete(requestId)
+          reject(new Error('Not connected'))
+        }
+      })
+    },
+    [sendMessage]
+  )
+
+  useEffect(() => {
+    if (!isConnected) {
+      for (const [, pending] of pendingSidebarMoreRef.current) {
+        clearTimeout(pending.timeout)
+        pending.reject(new Error('Disconnected'))
+      }
+      pendingSidebarMoreRef.current.clear()
+    }
+  }, [isConnected])
 
   // Connect to WebSocket on mount
   useEffect(() => {
@@ -304,6 +469,7 @@ export function WebSocketContextProvider({
         likeMessage: handleLikeMessage,
         forkChat: handleForkChat,
         editMessage: handleEditMessage,
+        fetchSidebarChatsMore,
       }}
     >
       {children}

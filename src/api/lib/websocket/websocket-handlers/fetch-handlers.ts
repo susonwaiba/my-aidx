@@ -1,4 +1,7 @@
-import { getRecentChats } from '@/api/services/chat.services'
+import {
+  getSidebarChatsMore,
+  getSidebarSnapshot,
+} from '@/api/services/chat.services'
 import { getChatMessages } from '@/api/services/message.services'
 import {
   getProject,
@@ -10,6 +13,7 @@ import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type {
   FetchProjectPayload,
   FetchRecentChatsPayload,
+  FetchSidebarChatsMorePayload,
   FetchChatMessagesPayload,
 } from '../websocket-types'
 import { replayMessageForUserChat } from '../websocket-helpers'
@@ -62,6 +66,50 @@ export async function handleFetchProject(
   }
 }
 
+export async function handleFetchSidebarChatsMore(
+  deps: WebSocketHandlerDeps,
+  payload: FetchSidebarChatsMorePayload
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    return
+  }
+
+  const requestId =
+    typeof payload.requestId === 'string' ? payload.requestId : ''
+  if (!requestId) {
+    return
+  }
+
+  const skip = Number.isFinite(payload.skip) ? Math.max(0, payload.skip) : 0
+  const limit = Number.isFinite(payload.limit)
+    ? Math.max(1, payload.limit)
+    : 10
+  const projectId =
+    payload.projectId === null || payload.projectId === undefined
+      ? null
+      : typeof payload.projectId === 'string'
+        ? payload.projectId
+        : null
+
+  const { items, rowCount } = await getSidebarChatsMore(userId, {
+    projectId,
+    skip,
+    take: limit,
+  })
+
+  deps.send({
+    type: WEBSOCKET_EVENTS.SIDEBAR_CHATS_MORE,
+    payload: {
+      requestId,
+      projectId,
+      items,
+      rowCount,
+      skip,
+    },
+  })
+}
+
 export async function handleFetchRecentChats(
   deps: WebSocketHandlerDeps,
   payload: FetchRecentChatsPayload
@@ -70,15 +118,23 @@ export async function handleFetchRecentChats(
     await handleFetchProject(deps, { id: payload.projectId })
   }
 
-  const chats = await getRecentChats(payload)
+  const userId = deps.getUserId()
+  if (!userId) {
+    return
+  }
+
+  const snapshot = await getSidebarSnapshot(userId)
   deps.send({
     type: WEBSOCKET_EVENTS.RECENT_CHATS,
-    payload: chats,
+    payload: snapshot,
   })
 
-  const userId = deps.getUserId()
   if (payload.projectId) {
-    scheduleFileListSyncWithNotify(deps, payload.projectId, userId)
+    scheduleFileListSyncWithNotify(
+      deps,
+      payload.projectId,
+      userId ?? undefined
+    )
   }
 }
 
@@ -113,6 +169,10 @@ export async function handleFetchChatMessages(
   }
 
   if (payload.projectId) {
-    scheduleFileListSyncWithNotify(deps, payload.projectId, userId)
+    scheduleFileListSyncWithNotify(
+      deps,
+      payload.projectId,
+      userId ?? undefined
+    )
   }
 }

@@ -15,7 +15,7 @@ import type {
 export const queryKeys = {
   projects: ['projects'] as const,
   project: (id: string) => ['projects', id] as const,
-  chats: (projectId?: string) => ['chats', { projectId }] as const,
+  chatsSidebar: ['chats', 'sidebar'] as const,
   chat: (chatId: string) => ['chats', chatId] as const,
   prompts: ['prompts'] as const,
   profile: ['profile'] as const,
@@ -40,6 +40,7 @@ export const useCreateProject = () => {
       queryClient.setQueryData(queryKeys.projects, (oldData: any[] = []) => {
         return [newProject, ...oldData]
       })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
     },
     onError: (error) => {
       // Optionally revert optimistic update on error
@@ -64,6 +65,7 @@ export const useUpdateProject = () => {
           project.id === id ? updatedProject : project
         )
       })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
     },
   })
 }
@@ -82,20 +84,20 @@ export const useDeleteProject = () => {
 
       // Remove individual project cache
       queryClient.removeQueries({ queryKey: queryKeys.project(id) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
     },
   })
 }
 
 // Chats hooks
-export const useChats = (projectId?: string) => {
+/** Sidebar snapshot is populated by WebSocket `recent_chats` (`setQueryData`); no HTTP fetch. */
+export const useSidebarChats = () => {
   return useQuery({
-    queryKey: queryKeys.chats(projectId),
-    queryFn: () =>
-      requestGet({
-        path: '/chats',
-        params: projectId ? { projectId } : undefined,
-      }),
-    enabled: true, // Always fetch chats
+    queryKey: queryKeys.chatsSidebar,
+    queryFn: async (): Promise<never> => {
+      throw new Error('Sidebar chats are loaded via WebSocket only')
+    },
+    enabled: false,
   })
 }
 
@@ -233,8 +235,7 @@ export const useForkChat = () => {
         data: { chatId, messageId, projectId },
       }),
     onSuccess: (forkedChat) => {
-      // Invalidate chats to refresh the sidebar
-      queryClient.invalidateQueries({ queryKey: queryKeys.chats() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
       return forkedChat
     },
   })
@@ -247,8 +248,7 @@ export const useDeleteMessage = () => {
     mutationFn: (messageId: string) =>
       requestDelete({ path: `/messages?messageId=${messageId}` }),
     onSuccess: () => {
-      // Invalidate chats to refresh the sidebar
-      queryClient.invalidateQueries({ queryKey: queryKeys.chats() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
     },
   })
 }

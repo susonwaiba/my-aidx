@@ -1,7 +1,7 @@
 import { mergeMessageWithData, replaceMessageWithData } from '@/lib/chat-helper'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { Message, MessageTool } from '@generated/prisma'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useState } from 'react'
 
 const CHAT_SESSION_CONFIG_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_chat_session_config`
 
@@ -67,6 +67,9 @@ export interface ChatSessionContextValue {
   clearMessageForRegenerate: (messageId: string) => void
   messageLikeUpdated: (data: { messageId: string; likeValue?: number }) => void
   updateMessage: (data: ChatSessionMessage) => void
+
+  showForkSelector: boolean
+  toggleForkSelector: () => void
 }
 
 export const initialChatSessionContextValue: ChatSessionContextValue = {
@@ -87,6 +90,9 @@ export const initialChatSessionContextValue: ChatSessionContextValue = {
   clearMessageForRegenerate: (messageId: string) => {},
   messageLikeUpdated: (data: { messageId: string; likeValue?: number }) => {},
   updateMessage: (data: ChatSessionMessage) => {},
+
+  showForkSelector: false,
+  toggleForkSelector: () => {},
 }
 
 export const ChatSessionContext = createContext<ChatSessionContextValue>(
@@ -116,6 +122,11 @@ export function ChatSessionContextProvider({
   const [chatMessages, setChatMessages] = useState(
     initialChatSessionContextValue.chatMessages
   )
+  const [showForkSelector, setShowForkSelector] = useState(false)
+
+  const toggleForkSelector = useCallback(() => {
+    setShowForkSelector((open) => !open)
+  }, [])
 
   const handleSetChatMessages = (data: any) => {
     setChatMessages((prev) => {
@@ -266,6 +277,8 @@ export function ChatSessionContextProvider({
         clearMessageForRegenerate,
         messageLikeUpdated: handleMessageLikeUpdated,
         updateMessage: handleUpdateMessage,
+        showForkSelector,
+        toggleForkSelector,
       }}
     >
       {children}

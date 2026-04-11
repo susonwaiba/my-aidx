@@ -1,22 +1,31 @@
 import type { Chat, Project } from '@generated/prisma'
 import type { ProjectFileListPayload } from '@/lib/project-file-list'
-import { createContext, useCallback, useContext, useState } from 'react'
+import {
+  filterExtraPageAppend,
+  pruneExtrasForSnapshot,
+  replaceChatInSidebarExtras,
+  type ChatSidebarExtrasState,
+} from '@/lib/chat-sidebar-utils'
+import { queryKeys } from '@/lib/query-hooks'
+import type { SidebarChatsMorePayload } from '@/shared/websocket'
+import type { ChatSidebarSnapshot } from '@/types/chat-sidebar'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
 
 export interface ChatSidebarContextValue {
+  /** True until the first `recent_chats` payload fills the sidebar query cache (WebSocket). */
   isLoading: boolean
   selectedChat: Chat | undefined
   setSelectedChat: (data: Chat | undefined) => void
-  recentChats: {
-    items: any[]
-    rowCount: number
-  }
-  setRecentChats: (data: { items: any[]; rowCount: number }) => void
-
-  prependRecentChat: (message: any) => void
 
   selectedProject?: Partial<Project>
   setSelectedProject: (project: Partial<Project> | undefined) => void
-  updateChatData: (chat: Chat) => void
 
   /** Latest synced file index per project (LOCAL/CODE); for autocomplete, etc. */
   projectFileListByProjectId: Readonly<Record<string, ProjectFileListPayload>>
@@ -24,22 +33,28 @@ export interface ChatSidebarContextValue {
     projectId: string,
     fileList: ProjectFileListPayload
   ) => void
+
+  /** Chats loaded after the initial snapshot bucket (per project / no-project). */
+  sidebarExtras: ChatSidebarExtrasState
+  /**
+   * Merges a `sidebar_chats_more` page into extras. Returns how many new rows were appended.
+   */
+  applySidebarChatsMoreResult: (payload: SidebarChatsMorePayload) => number
+  /** Updates a chat row inside extras (e.g. `update_chat` for a paginated-only row). */
+  upsertChatInSidebarExtras: (chat: Chat) => void
 }
 
 export const initialChatSidebarContextValue: ChatSidebarContextValue = {
   isLoading: true,
   selectedChat: undefined,
-  setSelectedChat: (data: Chat | undefined) => {},
-  recentChats: { items: [], rowCount: 0 },
-  setRecentChats: (data: any) => {},
-
-  prependRecentChat: (message: any) => {},
-
+  setSelectedChat: () => {},
   selectedProject: undefined,
-  setSelectedProject: (project: Partial<Project> | undefined) => {},
-  updateChatData: (chat: Chat) => {},
+  setSelectedProject: () => {},
   projectFileListByProjectId: {},
   setProjectFileListData: () => {},
+  sidebarExtras: { byProjectId: {}, noProject: [] },
+  applySidebarChatsMoreResult: () => 0,
+  upsertChatInSidebarExtras: () => {},
 }
 
 export const ChatSidebarContext = createContext<ChatSidebarContextValue>(
@@ -52,15 +67,24 @@ export interface ChatSidebarContextProviderProps {
 export function ChatSidebarContextProvider({
   children,
 }: ChatSidebarContextProviderProps) {
-  const [isLoading, setIsLoading] = useState(
-    initialChatSidebarContextValue.isLoading
-  )
+  const queryClient = useQueryClient()
+  const { data: sidebarSnapshot } = useQuery({
+    queryKey: queryKeys.chatsSidebar,
+    enabled: false,
+  })
+  const isLoading = sidebarSnapshot === undefined
+
   const [selectedProject, setSelectedProjectState] = useState<
     Partial<Project> | undefined
   >()
   const [projectFileListByProjectId, setProjectFileListByProjectId] = useState<
     Record<string, ProjectFileListPayload>
   >({})
+
+  const [sidebarExtras, setSidebarExtras] = useState<ChatSidebarExtrasState>({
+    byProjectId: {},
+    noProject: [],
+  })
 
   const setProjectFileListData = useCallback(
     (projectId: string, fileList: ProjectFileListPayload) => {
@@ -72,7 +96,7 @@ export function ChatSidebarContextProvider({
         if (!prev || prev.id !== projectId) {
           return prev
         }
-        return { ...prev, fileList }
+        return { ...prev, fileList: fileList as unknown as typeof prev.fileList }
       })
     },
     []
@@ -80,45 +104,63 @@ export function ChatSidebarContextProvider({
   const [selectedChat, setSelectedChat] = useState(
     initialChatSidebarContextValue.selectedChat
   )
-  const [recentChats, setRecentChats] = useState(
-    initialChatSidebarContextValue.recentChats
+
+  useEffect(() => {
+    if (!sidebarSnapshot) {
+      return
+    }
+    setSidebarExtras((prev) =>
+      pruneExtrasForSnapshot(sidebarSnapshot as ChatSidebarSnapshot, prev)
+    )
+  }, [sidebarSnapshot])
+
+  const applySidebarChatsMoreResult = useCallback(
+    (payload: SidebarChatsMorePayload): number => {
+      const snapshot = queryClient.getQueryData(queryKeys.chatsSidebar) as
+        | ChatSidebarSnapshot
+        | undefined
+      if (!snapshot) {
+        return 0
+      }
+      const projectId = payload.projectId
+      let appendedCount = 0
+      setSidebarExtras((prev) => {
+        const currentExtras =
+          projectId === null
+            ? prev.noProject
+            : (prev.byProjectId[projectId] ?? [])
+        const batch = filterExtraPageAppend(
+          snapshot,
+          projectId,
+          currentExtras,
+          payload.items
+        )
+        appendedCount = batch.length
+        if (batch.length === 0) {
+          return prev
+        }
+        if (projectId === null) {
+          return {
+            ...prev,
+            noProject: [...prev.noProject, ...batch],
+          }
+        }
+        return {
+          ...prev,
+          byProjectId: {
+            ...prev.byProjectId,
+            [projectId]: [...(prev.byProjectId[projectId] ?? []), ...batch],
+          },
+        }
+      })
+      return appendedCount
+    },
+    [queryClient]
   )
 
-  const handleSetRecentChats = (val: any) => {
-    setRecentChats(val)
-    setIsLoading(false)
-  }
-
-  const prependRecentChat = (message: any) => {
-    setRecentChats((prev) => {
-      const newItems = [message, ...prev.items]
-      return {
-        items: newItems,
-        rowCount: prev.rowCount + 1,
-      }
-    })
-  }
-
-  const updateChatData = (chat: Chat) => {
-    setRecentChats((prev) => {
-      const newRecentChats = { ...prev }
-      const index = newRecentChats.items.findIndex((val) => val.id === chat.id)
-      if (index > -1) {
-        newRecentChats.items[index] = chat
-      }
-      return newRecentChats
-    })
-
-    // Keep the selected chat in sync so components that
-    // rely on it (like inputs and headers) see the
-    // latest per-chat state such as `isGenerating`.
-    setSelectedChat((prev) => {
-      if (prev && prev.id === chat.id) {
-        return chat
-      }
-      return prev
-    })
-  }
+  const upsertChatInSidebarExtras = useCallback((chat: Chat) => {
+    setSidebarExtras((prev) => replaceChatInSidebarExtras(prev, chat))
+  }, [])
 
   return (
     <ChatSidebarContext.Provider
@@ -126,14 +168,13 @@ export function ChatSidebarContextProvider({
         isLoading,
         selectedChat,
         setSelectedChat,
-        recentChats,
-        setRecentChats: handleSetRecentChats,
-        prependRecentChat,
         selectedProject,
         setSelectedProject: setSelectedProjectState,
-        updateChatData,
         projectFileListByProjectId,
         setProjectFileListData,
+        sidebarExtras,
+        applySidebarChatsMoreResult,
+        upsertChatInSidebarExtras,
       }}
     >
       {children}
@@ -166,7 +207,7 @@ export function useProjectFileList(
     return synced
   }
   if (selectedProject?.id === projectId && selectedProject.fileList != null) {
-    return selectedProject.fileList as ProjectFileListPayload
+    return selectedProject.fileList as unknown as ProjectFileListPayload
   }
   return undefined
 }

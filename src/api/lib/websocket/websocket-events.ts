@@ -5,6 +5,7 @@ export const WEBSOCKET_EVENTS = {
   // Client -> Server messages
   FETCH_PROJECT: 'fetch_project',
   FETCH_RECENT_CHATS: 'fetch_recent_chats',
+  FETCH_SIDEBAR_CHATS_MORE: 'fetch_sidebar_chats_more',
   FETCH_CHAT_MESSAGES: 'fetch_chat_messages',
   CHAT_MESSAGE: 'chat_message',
   CANCEL_GENERATION: 'cancel_generation',
@@ -21,6 +22,7 @@ export const WEBSOCKET_EVENTS = {
   PROJECT_FILE_LIST_UPDATED: 'project_file_list_updated',
   TOAST_NOTIFICATION: 'toast_notification',
   RECENT_CHATS: 'recent_chats',
+  SIDEBAR_CHATS_MORE: 'sidebar_chats_more',
   CHAT_MESSAGES: 'chat_messages',
   USER_MESSAGE: 'user_message',
   NEW_CHAT_START: 'new_chat_start',
@@ -48,6 +50,7 @@ export const WEBSOCKET_CLIENT_EVENTS = {
   [WEBSOCKET_EVENTS.PROJECT_FILE_LIST_UPDATED]: 'project_file_list_updated',
   [WEBSOCKET_EVENTS.TOAST_NOTIFICATION]: 'toast_notification',
   [WEBSOCKET_EVENTS.RECENT_CHATS]: 'recent_chats',
+  [WEBSOCKET_EVENTS.SIDEBAR_CHATS_MORE]: 'sidebar_chats_more',
   [WEBSOCKET_EVENTS.CHAT_MESSAGES]: 'chat_messages',
   [WEBSOCKET_EVENTS.USER_MESSAGE]: 'user_message',
   [WEBSOCKET_EVENTS.NEW_CHAT_START]: 'new_chat_start',
@@ -66,6 +69,7 @@ export const WEBSOCKET_CLIENT_EVENTS = {
 export const WEBSOCKET_SERVER_EVENTS = {
   [WEBSOCKET_EVENTS.FETCH_PROJECT]: 'fetch_project',
   [WEBSOCKET_EVENTS.FETCH_RECENT_CHATS]: 'fetch_recent_chats',
+  [WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS_MORE]: 'fetch_sidebar_chats_more',
   [WEBSOCKET_EVENTS.FETCH_CHAT_MESSAGES]: 'fetch_chat_messages',
   [WEBSOCKET_EVENTS.CHAT_MESSAGE]: 'chat_message',
   [WEBSOCKET_EVENTS.CANCEL_GENERATION]: 'cancel_generation',

@@ -5,6 +5,7 @@ import type {
   CancelMessage,
   FetchProjectPayload,
   FetchRecentChatsPayload,
+  FetchSidebarChatsMorePayload,
   FetchChatMessagesPayload,
   RegenerateMessagePayload,
   EditMessagePayload,
@@ -15,6 +16,7 @@ import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
 import {
   handleFetchProject,
   handleFetchRecentChats,
+  handleFetchSidebarChatsMore,
   handleFetchChatMessages,
 } from './fetch-handlers'
 import {
@@ -41,6 +43,13 @@ export async function dispatchWebSocketMessage(
       await handleFetchRecentChats(
         deps,
         data.payload as FetchRecentChatsPayload
+      )
+      return
+    }
+    case WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS_MORE: {
+      await handleFetchSidebarChatsMore(
+        deps,
+        data.payload as FetchSidebarChatsMorePayload
       )
       return
     }

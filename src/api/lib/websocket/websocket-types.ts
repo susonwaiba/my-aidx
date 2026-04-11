@@ -1,3 +1,4 @@
+import type { Chat } from '@generated/prisma'
 import type { ProjectFileListPayload } from '@/lib/project-file-list'
 
 export interface WebSocketMessage {
@@ -30,6 +31,22 @@ export interface FetchProjectPayload {
 
 export interface FetchRecentChatsPayload {
   projectId?: string
+}
+
+export interface FetchSidebarChatsMorePayload {
+  /** `null` = chats without a project */
+  projectId: string | null
+  skip: number
+  limit: number
+  requestId: string
+}
+
+export interface SidebarChatsMorePayload {
+  requestId: string
+  projectId: string | null
+  items: Chat[]
+  rowCount: number
+  skip: number
 }
 
 export interface FetchChatMessagesPayload {
