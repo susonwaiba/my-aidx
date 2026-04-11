@@ -2,6 +2,7 @@ import type { Chat } from '@generated/prisma'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
   ArchiveIcon,
+  DotIcon,
   DownloadIcon,
   EllipsisIcon,
   PencilIcon,
@@ -21,6 +22,7 @@ import {
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { formatShortestDate } from '@/lib/formatters'
 import { Spinner } from '@/components/ui/spinner'
+import { useState } from 'react'
 
 interface ChatSidebarItemProps {
   chat: Chat
@@ -37,6 +39,7 @@ export function ChatSidebarItem({
   setIsGenerating,
 }: ChatSidebarItemProps) {
   const location = useLocation()
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
 
   const isActive =
     location.pathname === `/c/${chat.id}` ||
@@ -47,10 +50,15 @@ export function ChatSidebarItem({
     <SidebarMenuItem>
       <SidebarMenuButton asChild>
         <div
-          className={`group/sidebar-chat-item gap-0 !p-0 ${isActive ? 'bg-accent' : ''}`}
+          className={`group/sidebar-chat-item !py-0 !pr-0 !gap-1 ${isActive || isMenuOpen ? 'bg-accent' : ''}`}
         >
+          {chat.isGenerating ? (
+            <Spinner className="size-4 text-muted-foreground" />
+          ) : (
+            <DotIcon className="size-4 text-muted-foreground" />
+          )}
           <Link
-            className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2"
+            className="grow line-clamp-1 text-ellipsis py-1"
             to={
               linkProjectId !== undefined
                 ? `/p/${linkProjectId}/c/${chat.id}`
@@ -64,78 +72,80 @@ export function ChatSidebarItem({
             {chat.title}
           </Link>
           <div className="pr-2">
-            {chat.isGenerating ? (
-              <Spinner />
-            ) : (
-              <>
-                <div>
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        className="border-none bg-transparent dark:bg-transparent cursor-pointer size-6 flex items-center outline-0"
-                        title="More"
-                      >
-                        {isActive ? (
-                          <>
-                            <div className="px-1">
-                              <EllipsisIcon className="size-4" />
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="flex items-center justify-center size-6 group-hover/sidebar-chat-item:hidden group-focus/sidebar-chat-item:hidden group-active/sidebar-chat-item:hidden">
-                              <span className="text-xs text-foreground/50">
-                                {formatShortestDate(chat.updatedAt)}
-                              </span>
-                            </div>
-                            <div className="hidden group-hover/sidebar-chat-item:block group-focus/sidebar-chat-item:block group-active/sidebar-chat-item:block px-1">
-                              <EllipsisIcon className="size-4" />
-                            </div>
-                          </>
-                        )}
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuPrimitive.Content
-                      className="w-40 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
-                      align="start"
-                      sideOffset={4}
-                      data-slot="dropdown-menu-content"
-                    >
-                      <DropdownMenuGroup>
-                        <DropdownMenuSub>
-                          <DropdownMenuSubTrigger>
-                            <DownloadIcon />
-                            Download
-                          </DropdownMenuSubTrigger>
-                          <DropdownMenuPortal>
-                            <DropdownMenuSubContent>
-                              <DropdownMenuItem>
-                                Export chat (.json)
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                Export text (.txt)
-                              </DropdownMenuItem>
-                            </DropdownMenuSubContent>
-                          </DropdownMenuPortal>
-                        </DropdownMenuSub>
-                        <DropdownMenuItem>
-                          <PencilIcon />
-                          <span>Edit</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <ArchiveIcon />
-                          <span>Archive</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem variant="destructive">
-                          <TrashIcon />
-                          <span>Delete</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuPrimitive.Content>
-                  </DropdownMenu>
-                </div>
-              </>
-            )}
+            <div>
+              <DropdownMenu
+                open={isMenuOpen}
+                onOpenChange={setIsMenuOpen}
+                modal={false}
+              >
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="border-none bg-transparent dark:bg-transparent cursor-pointer size-6 flex items-center outline-0"
+                    title="More"
+                  >
+                    {isActive ? (
+                      <>
+                        <div className="px-1">
+                          <EllipsisIcon className="size-4" />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div
+                          className={`flex items-center justify-center size-6 ${isMenuOpen ? 'hidden' : 'group-hover/sidebar-chat-item:hidden group-focus/sidebar-chat-item:hidden group-active/sidebar-chat-item:hidden'}`}
+                        >
+                          <span className="text-xs text-foreground/50">
+                            {formatShortestDate(chat.updatedAt)}
+                          </span>
+                        </div>
+                        <div
+                          className={`${isMenuOpen ? 'block' : 'hidden group-hover/sidebar-chat-item:block group-focus/sidebar-chat-item:block group-active/sidebar-chat-item:block'} px-1`}
+                        >
+                          <EllipsisIcon className="size-4" />
+                        </div>
+                      </>
+                    )}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuPrimitive.Content
+                  className="w-40 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+                  align="start"
+                  sideOffset={4}
+                  data-slot="dropdown-menu-content"
+                >
+                  <DropdownMenuGroup>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <DownloadIcon />
+                        Download
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuPortal>
+                        <DropdownMenuSubContent>
+                          <DropdownMenuItem>
+                            Export chat (.json)
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            Export text (.txt)
+                          </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem>
+                      <PencilIcon />
+                      <span>Edit</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                      <ArchiveIcon />
+                      <span>Archive</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive">
+                      <TrashIcon />
+                      <span>Delete</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuPrimitive.Content>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
       </SidebarMenuButton>

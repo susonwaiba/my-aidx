@@ -150,7 +150,7 @@ export function ChatSidebar() {
           className="pt-0 pb-2"
         >
           <SidebarGroupLabel className="flex items-center justify-between gap-1 w-full">
-            <div className="flex items-center gap-1 w-[80%]">
+            <div className="flex items-center gap-2 w-[80%]">
               <FolderIcon className="size-3.5 shrink-0 opacity-70" />
               <Link
                 to={`/p/${section.projectId}`}
