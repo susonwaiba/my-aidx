@@ -37,7 +37,7 @@ export function ProjectEditPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <h2 className="text-2xl font-bold">{selectedProject?.name}</h2>
-          <Button variant="ghost" title="New chat in project" asChild>
+          <Button variant="outline" title="New chat in project" asChild>
             <Link to={`/p/${selectedProject?.id}`}>
               <MessageCirclePlusIcon />
               New chat in project

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Edit, Trash2, Plus, Check } from 'lucide-react'
+import { Edit, Trash2, Plus, Check, MessageCirclePlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import {
   AlertDialog,
@@ -143,8 +143,11 @@ export function ProjectsList({
             ) : null}
             <div className="flex items-center gap-4 px-6">
               <div className="grow">
-                <Button asChild>
-                  <Link to={`/p/${project.id}`}>Switch</Link>
+                <Button variant="outline" asChild>
+                  <Link to={`/p/${project.id}`}>
+                    <MessageCirclePlusIcon />
+                    New chat
+                  </Link>
                 </Button>
               </div>
               <div
