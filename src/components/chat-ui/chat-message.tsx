@@ -130,7 +130,8 @@ export function ChatMessage({
         {message.role === 'assistant' &&
         (message.responseJson as any)?.additional_kwargs?.reasoning_content ? (
           <Reasoning
-            isStreaming={isLastMessage && isGenerating}
+            open={true}
+            // isStreaming={isLastMessage && isGenerating}
             className="md:px-10 pt-2 md:pt-0"
           >
             <ReasoningTrigger className="text-sm">
@@ -230,6 +231,7 @@ export function ChatMessage({
                 return (
                   <TerminalTool
                     key={tIndex}
+                    defaultOpen={true}
                     // defaultOpen={isLastMessage}
                     className="w-full max-w-md mb-4"
                     toolName={item?.name}
@@ -254,6 +256,7 @@ export function ChatMessage({
               return (
                 <Tool
                   key={tIndex}
+                  defaultOpen={true}
                   // defaultOpen={isLastMessage}
                   className="w-full max-w-md mb-4"
                   toolPart={{

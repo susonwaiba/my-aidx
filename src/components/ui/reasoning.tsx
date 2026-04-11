@@ -127,14 +127,27 @@ function ReasoningContent({
   const contentRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const { isOpen } = useReasoningContext()
+  const [isMeasuring, setIsMeasuring] = useState(false)
 
   useEffect(() => {
     if (!contentRef.current || !innerRef.current) return
 
     const observer = new ResizeObserver(() => {
-      if (contentRef.current && innerRef.current && isOpen) {
-        contentRef.current.style.maxHeight = `${innerRef.current.scrollHeight}px`
-      }
+      // Prevent rapid consecutive updates
+      if (isMeasuring) return
+      setIsMeasuring(true)
+
+      // Throttle the resize updates to avoid rapid state changes
+      setTimeout(() => {
+        if (contentRef.current && innerRef.current && isOpen) {
+          // Only update if there's a meaningful change
+          const newHeight = innerRef.current.scrollHeight
+          if (Math.abs(parseFloat(contentRef.current.style.maxHeight || '0') - newHeight) > 1) {
+            contentRef.current.style.maxHeight = `${newHeight}px`
+          }
+        }
+        setIsMeasuring(false)
+      }, 100) // 100ms debounce
     })
 
     observer.observe(innerRef.current)
