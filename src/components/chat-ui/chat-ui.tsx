@@ -16,7 +16,7 @@ import { ProjectType } from '@/lib/project-type'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Link } from '@tanstack/react-router'
-import { WrenchIcon } from 'lucide-react'
+import { WrenchIcon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 
 export function ChatUi() {
@@ -71,17 +71,30 @@ export function ChatUi() {
                       <div className="text-lg font-bold">
                         {selectedProject.name}
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0"
-                        title="Edit project"
-                        asChild
-                      >
-                        <Link to={`/p/${selectedProject.id}/edit`}>
-                          <WrenchIcon className="size-3.5" />
-                        </Link>
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          title="Edit project"
+                          asChild
+                        >
+                          <Link to={`/p/${selectedProject.id}/edit`}>
+                            <WrenchIcon className="size-3.5" />
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          title="Deselect project"
+                          asChild
+                        >
+                          <Link to={`/`}>
+                            <XIcon className="size-4" />
+                          </Link>
+                        </Button>
+                      </div>
                     </div>
                     <div className="text-sm">
                       Type:{' '}

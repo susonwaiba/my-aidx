@@ -149,12 +149,12 @@ export function ChatSidebar() {
           key={`project-${section.projectId}`}
           className="pt-0 pb-2"
         >
-          <SidebarGroupLabel className="flex items-center justify-between gap-1">
-            <div className="flex items-center gap-1">
+          <SidebarGroupLabel className="flex items-center justify-between gap-1 w-full">
+            <div className="flex items-center gap-1 w-[80%]">
               <FolderIcon className="size-3.5 shrink-0 opacity-70" />
               <Link
                 to={`/p/${section.projectId}`}
-                className="truncate hover:underline text-sm"
+                className="truncate hover:underline text-sm grow line-clamp-1 text-ellipsis"
                 title={meta?.name ?? 'Project'}
               >
                 {meta?.name ?? 'Project'}

@@ -50,7 +50,7 @@ export function ChatSidebarItem({
           className={`group/sidebar-chat-item gap-0 !p-0 ${isActive ? 'bg-accent' : ''}`}
         >
           <Link
-            className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2 text-xs"
+            className="grow line-clamp-1 text-ellipsis py-1 pl-3 pr-2"
             to={
               linkProjectId !== undefined
                 ? `/p/${linkProjectId}/c/${chat.id}`
