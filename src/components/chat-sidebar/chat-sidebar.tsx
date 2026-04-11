@@ -4,6 +4,7 @@ import {
   SearchIcon,
   MessageCirclePlusIcon,
   MessageCircleIcon,
+  WrenchIcon,
 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -148,15 +149,28 @@ export function ChatSidebar() {
           key={`project-${section.projectId}`}
           className="pt-0 pb-2"
         >
-          <SidebarGroupLabel className="flex items-center gap-1">
-            <FolderIcon className="size-3.5 shrink-0 opacity-70" />
-            <Link
-              to={`/p/${section.projectId}`}
-              className="truncate hover:underline text-sm"
-              title={meta?.name ?? 'Project'}
+          <SidebarGroupLabel className="flex items-center justify-between gap-1">
+            <div className="flex items-center gap-1">
+              <FolderIcon className="size-3.5 shrink-0 opacity-70" />
+              <Link
+                to={`/p/${section.projectId}`}
+                className="truncate hover:underline text-sm"
+                title={meta?.name ?? 'Project'}
+              >
+                {meta?.name ?? 'Project'}
+              </Link>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 w-6 p-0"
+              title="Edit project"
+              asChild
             >
-              {meta?.name ?? 'Project'}
-            </Link>
+              <Link to={`/p/${section.projectId}/edit`}>
+                <WrenchIcon className="size-3.5" />
+              </Link>
+            </Button>
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

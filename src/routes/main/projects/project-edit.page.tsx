@@ -6,6 +6,9 @@ import { useUpdateProject } from '@/lib/query-hooks'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
 import { ProjectType } from '@/lib/project-type'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Link } from '@tanstack/react-router'
+import { MessageCirclePlusIcon } from 'lucide-react'
 
 export function ProjectEditPage() {
   const { selectedProject, setSelectedProject } = useChatSidebarContext()
@@ -34,6 +37,12 @@ export function ProjectEditPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <h2 className="text-2xl font-bold">{selectedProject?.name}</h2>
+          <Button variant="ghost" title="New chat in project" asChild>
+            <Link to={`/p/${selectedProject?.id}`}>
+              <MessageCirclePlusIcon />
+              New chat in project
+            </Link>
+          </Button>
         </div>
 
         <div className="mb-6">

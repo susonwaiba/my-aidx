@@ -13,6 +13,11 @@ import { ScrollButton } from '@/components/ui/scroll-button'
 import { setReactInputValue } from '@/lib/vanilla-js-helper'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { ProjectType } from '@/lib/project-type'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Link } from '@tanstack/react-router'
+import { WrenchIcon } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 
 export function ChatUi() {
   const { isLoading, selectedChat, selectedProject } = useChatSidebarContext()
@@ -42,7 +47,11 @@ export function ChatUi() {
                   <ScrollButton className="shadow-sm h-8 w-8" size="xs" />
                 </div>
                 <div className="bg-background pb-4 px-2 md:px-10">
-                  {isLoading ? null : isCodeProject ? <CodeInput /> : <ChatInput />}
+                  {isLoading ? null : isCodeProject ? (
+                    <CodeInput />
+                  ) : (
+                    <ChatInput />
+                  )}
                 </div>
               </div>
             </div>
@@ -55,6 +64,40 @@ export function ChatUi() {
                   Start a conversation by typing a message below.
                 </div>
               </div>
+              {selectedProject ? (
+                <Card className="mb-6">
+                  <CardContent className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="text-lg font-bold">
+                        {selectedProject.name}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0"
+                        title="Edit project"
+                        asChild
+                      >
+                        <Link to={`/p/${selectedProject.id}/edit`}>
+                          <WrenchIcon className="size-3.5" />
+                        </Link>
+                      </Button>
+                    </div>
+                    <div className="text-sm">
+                      Type:{' '}
+                      <Badge variant="outline">{selectedProject.type}</Badge>
+                    </div>
+                    {selectedProject.projectPath ? (
+                      <div className="text-sm">
+                        Path:{' '}
+                        <Badge variant="outline">
+                          {selectedProject.projectPath}
+                        </Badge>
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              ) : null}
               <div>
                 <div className="text-lg font-bold mb-2">Quick prompts:-</div>
                 <ul className="list-disc pl-4">
