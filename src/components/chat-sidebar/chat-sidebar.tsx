@@ -363,7 +363,7 @@ export function ChatSidebar() {
 
   return (
     <Sidebar>
-      <SidebarContent className="gap-0 relative h-[100svh]">
+      <SidebarContent className="gap-0 relative h-[100svh] pb-8">
         <SidebarHeader className="sticky top-0 left-0 bg-sidebar z-10 w-full">
           <div className="flex items-center justify-between">
             <div className="py-2 px-2 font-bold">AI-DX</div>
