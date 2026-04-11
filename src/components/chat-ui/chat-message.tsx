@@ -130,7 +130,7 @@ export function ChatMessage({
         {message.role === 'assistant' &&
         (message.responseJson as any)?.additional_kwargs?.reasoning_content ? (
           <Reasoning
-            open={true}
+            isStreaming={true}
             // isStreaming={isLastMessage && isGenerating}
             className="md:px-10 pt-2 md:pt-0"
           >

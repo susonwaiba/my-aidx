@@ -26,20 +26,22 @@ export function App() {
               top: 64,
             }}
           />
-          <TanStackDevtools
-            plugins={[
-              {
-                name: 'TanStack Query',
-                render: <ReactQueryDevtoolsPanel />,
-                defaultOpen: true,
-              },
-              {
-                name: 'TanStack Router',
-                render: <TanStackRouterDevtoolsPanel router={router} />,
-                defaultOpen: false,
-              },
-            ]}
-          />
+          {process.env.NODE_ENV !== 'production' ? (
+            <TanStackDevtools
+              plugins={[
+                {
+                  name: 'TanStack Query',
+                  render: <ReactQueryDevtoolsPanel />,
+                  defaultOpen: true,
+                },
+                {
+                  name: 'TanStack Router',
+                  render: <TanStackRouterDevtoolsPanel router={router} />,
+                  defaultOpen: false,
+                },
+              ]}
+            />
+          ) : null}
         </QueryClientProvider>
       </TooltipProvider>
     </ThemeProvider>
