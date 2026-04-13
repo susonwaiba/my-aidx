@@ -10,7 +10,7 @@
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
     "dev": "bun --hot src/index.tsx",
-    "start": "NODE_ENV=production PORT=9300 bun src/index.tsx",
+    "start": "NODE_ENV=production PORT=3000 bun src/index.tsx",
     "build": "bun run build.ts",
     "lint": "eslint .",
     "lint:fix": "eslint --fix .",

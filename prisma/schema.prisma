@@ -52,25 +52,25 @@ model User {
 }
 
 model Project {
-  id              String            @id @default(uuid())
-  User            User              @relation(fields: [userId], references: [id])
-  userId          String
-  type            ProjectType       @default(DEFAULT)
-  name            String
-  projectPath     String?
+  id                 String            @id @default(uuid())
+  User               User              @relation(fields: [userId], references: [id])
+  userId             String
+  type               ProjectType       @default(DEFAULT)
+  name               String
+  projectPath        String?
   /// JSON: synced file paths under `projectPath` for LOCAL/CODE projects (see `ProjectFileListPayload`).
-  fileList        Json?
+  fileList           Json?
   /// When true (LOCAL projects), load `AGENTS.md` from `projectPath` into the model system prompt.
-  enableFileAgentsMd Boolean         @default(false)
-  description     String?
-  systemPrompt    String?
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @default(now()) @updatedAt
-  deletedAt       DateTime?
-  Chat            Chat[]
-  Message         Message[]
-  CoderWorkspace  CoderWorkspace[]
-  DockerContainer DockerContainer[]
+  enableFileAgentsMd Boolean           @default(false)
+  description        String?
+  systemPrompt       String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @default(now()) @updatedAt
+  deletedAt          DateTime?
+  Chat               Chat[]
+  Message            Message[]
+  CoderWorkspace     CoderWorkspace[]
+  DockerContainer    DockerContainer[]
 }
 
 model Chat {

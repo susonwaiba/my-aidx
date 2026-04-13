@@ -343,7 +343,7 @@ export const createCompletion = async (
     tools,
     middleware: [
       fallbackToolCallMiddleware,
-      getToolTruncationMiddleware(8),
+      getToolTruncationMiddleware(100),
       toolErrorsMiddleware,
     ],
     signal: props.abortSignal,
