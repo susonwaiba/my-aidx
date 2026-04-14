@@ -413,6 +413,20 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
   },
+  'nvidia-minimax-m2_7': {
+    id: 'nvidia-minimax-m2_7',
+    code: 'minimaxai/minimax-m2.7',
+    name: 'Minimax m2.7',
+    description: 'Nvidia free',
+    provider: LLMProvider.NVIDIA,
+    features: {
+      tools: true,
+      // vision: true,
+      modes: true,
+    },
+    modes: BASIC_LLM_MODES,
+    tools: BASIC_LLM_TOOLS,
+  },
   'nvidia-glm4_7': {
     id: 'nvidia-glm4_7',
     code: 'z-ai/glm4.7',
