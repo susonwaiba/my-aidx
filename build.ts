@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { buildServer } from "build-lib-server";
 import { build, type BuildConfig } from "bun";
 import plugin from "bun-plugin-tailwind";
 import { existsSync } from "fs";
@@ -125,7 +126,7 @@ console.log("\n🚀 Starting build process...\n");
 
 // Parse CLI arguments with our magical parser
 const cliConfig = parseArgs();
-const outdir = cliConfig.outdir || path.join(process.cwd(), "dist");
+const outdir = cliConfig.outdir || path.join(process.cwd(), "dist/frontend");
 
 if (existsSync(outdir)) {
   console.log(`🗑️ Cleaning previous build at ${outdir}`);
@@ -146,7 +147,7 @@ const result = await build({
   outdir,
   plugins: [plugin],
   minify: true,
-  target: "browser",
+  target: 'browser',
   sourcemap: "linked",
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
@@ -167,3 +168,5 @@ console.table(outputTable);
 const buildTime = (end - start).toFixed(2);
 
 console.log(`\n✅ Build completed in ${buildTime}ms\n`);
+
+await buildServer();
