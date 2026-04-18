@@ -5,8 +5,12 @@ import {
   BaseMessage,
 } from 'langchain'
 
-export const getToolTruncationMiddleware = (maxToolResults: number = 10) =>
-  createMiddleware({
+export const getToolTruncationMiddleware = (maxToolResults: number = 10) => {
+  const validatedMax = typeof maxToolResults === 'number' && maxToolResults >= 0 
+    ? Math.min(maxToolResults, 1000) 
+    : 10
+  
+  return createMiddleware({
     name: 'ToolSummaryTruncation',
     wrapModelCall: async (params, handler) => {
       const messages: BaseMessage[] = params.messages || []
@@ -16,8 +20,8 @@ export const getToolTruncationMiddleware = (maxToolResults: number = 10) =>
         (m): m is ToolMessage => m._getType() === 'tool'
       )
 
-      if (toolMessages.length > maxToolResults) {
-        const overflowCount = toolMessages.length - maxToolResults
+      if (toolMessages.length > validatedMax) {
+        const overflowCount = toolMessages.length - validatedMax
         const idsToSummarize = toolMessages
           .slice(0, overflowCount)
           .map((m) => m.tool_call_id)
@@ -30,7 +34,7 @@ export const getToolTruncationMiddleware = (maxToolResults: number = 10) =>
             const aiMsg = m as AIMessage
             // Check if this AI message contains a tool call we are summarizing
             const relevantCalls = aiMsg.tool_calls?.filter((tc) =>
-              idsToSummarize.includes(tc.id!)
+              tc.id !== undefined && idsToSummarize.includes(tc.id)
             )
 
             if (relevantCalls && relevantCalls.length > 0) {
@@ -51,9 +55,10 @@ export const getToolTruncationMiddleware = (maxToolResults: number = 10) =>
           return true
         })
 
-        params.messages = cleanedMessages
+        return await handler({ ...params, messages: cleanedMessages })
       }
 
       return await handler(params)
     },
   })
+}

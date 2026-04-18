@@ -130,8 +130,7 @@ export function extractToolCallsFromContent(
         toolCalls.push({ name: functionName, arguments: args })
       } catch (error) {
         console.warn(
-          `Failed to parse tool call arguments for ${functionName}:`,
-          error
+          `[FallbackToolCall] Failed to parse tool call arguments for ${functionName} in content starting with: ${fullXml.slice(0, 100)}... Error: ${error instanceof Error ? error.message : String(error)}`
         )
       }
     }
@@ -143,11 +142,15 @@ export function extractToolCallsFromContent(
 /**
  * Returns tool calls in the OpenAI structured format from XML-style content.
  */
-export function getFallbackToolCalls(content: string | unknown) {
+export function getFallbackToolCalls(content: unknown): { id: string; name: string; arguments: Record<string, unknown> }[] {
+  if (typeof content !== 'string') {
+    return []
+  }
+  
   const extractedToolCalls = extractToolCallsFromContent(content)
 
   return extractedToolCalls.map((tc, index) => ({
-    id: `fallback-${Date.now()}-${index}`,
+    id: `fallback-${Date.now()}-${Math.random().toString(36).slice(2)}-${index}`,
     name: tc.name,
     arguments: tc.arguments,
   }))

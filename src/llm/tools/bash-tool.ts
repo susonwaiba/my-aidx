@@ -77,15 +77,19 @@ export const getBashTool = ({
 
     This tool runs commands with \`bash -c\` and cwd set to the project root.
 
+    Required inputs:
+    - \`command\`: The bash command to run
+    - \`description\`: A brief explanation of what the command does and why it's needed
+
     Usage:
-    - Provide \`command\` with the bash command to run (relative to the project directory)
+    - Provide both \`command\` and \`description\` for every invocation
     - Supports pipelines, conditionals, and compound commands (\`&&\`, \`;\`)
     - Success is exit code 0; non-zero exit codes return status "error" with output preserved
 
     Examples:
-    - \`command="ls -la"\` — list files
-    - \`command="git status"\` — git state
-    - \`command="npm run build"\` — run scripts
+    - \`command="ls -la", description="List all files in the project directory"\`
+    - \`command="git status", description="Check current git state"\`
+    - \`command="npm run build", description="Run production build"\`
 
     Safety:
     - Commands run in the project directory only
@@ -95,6 +99,11 @@ export const getBashTool = ({
           .string()
           .describe(
             'The bash command to run. May include pipes, redirections, and multiple commands chained with && or ;'
+          ),
+        description: z
+          .string()
+          .describe(
+            'A brief description of what this command does and why it is needed. Helps the AI agent understand the purpose of executing this command.'
           ),
       }),
     }

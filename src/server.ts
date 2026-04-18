@@ -6,12 +6,9 @@ import { WebSocketManager } from '@/server/websocket/websocket-manager'
 import { env } from '@/env'
 import { WebsocketData } from '@/types/websocket'
 
-console.log('server.ts -> process.argv ->', process.argv)
-
 export const createServer = (
   frontendRoutes: Record<string, any> | undefined = undefined
 ): Bun.Server<WebsocketData> => {
-  console.log('frontendRoutes-->', frontendRoutes)
   const server: Bun.Server<WebsocketData> = serve({
     routes: {
       ...(frontendRoutes ?? {}),

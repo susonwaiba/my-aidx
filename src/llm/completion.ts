@@ -12,7 +12,6 @@ import { BuiltInState, createAgent, UserInput } from 'langchain'
 import { getWebBrowserTool } from '@/llm/tools/web-browser-tool'
 import { getReadTool } from '@/llm/tools/read-tool'
 import { getWriteTool } from '@/llm/tools/write-tool'
-import { getEditTool } from '@/llm/tools/edit-tool'
 import { getBashTool } from '@/llm/tools/bash-tool'
 import { getGlobTool } from '@/llm/tools/glob-tool'
 import { getGrepTool } from '@/llm/tools/grep-tool'
@@ -306,7 +305,6 @@ export const createCompletion = async (
           getGrepTool({ projectPath }),
           getReadTool({ projectPath }),
           getWriteTool({ projectPath }),
-          getEditTool({ projectPath }),
         ]
       : []
 
