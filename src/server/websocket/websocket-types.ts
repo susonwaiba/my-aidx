@@ -29,7 +29,7 @@ export interface FetchProjectPayload {
   id: string
 }
 
-export interface FetchRecentChatsPayload {
+export interface FetchSidebarChatsPayload {
   projectId?: string
 }
 

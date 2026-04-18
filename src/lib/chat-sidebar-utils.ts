@@ -1,26 +1,21 @@
 import type { Chat } from '@generated/prisma'
-import type { ChatSidebarSnapshot } from '@/types/chat-sidebar'
+import type { SidebarData } from '@/types/chat-sidebar'
 import type { SidebarSectionOrder } from '@/types/chat-sidebar'
 
-/** Paginated chats loaded after the snapshot bucket (per project / no-project). */
 export type ChatSidebarExtrasState = {
   byProjectId: Record<string, Chat[]>
   noProject: Chat[]
 }
 
-/**
- * Snapshot rows win over extras with the same id (fresh server fields, single list row).
- * Extras are also deduped by id so pagination cannot repeat the same chat.
- */
-export function mergeSnapshotWithExtras(
-  snapshotItems: Chat[],
+export function mergeSidebarDataWithExtras(
+  sidebarItems: Chat[],
   extraItems: Chat[]
 ): Chat[] {
   if (extraItems.length === 0) {
-    return snapshotItems.slice()
+    return sidebarItems.slice()
   }
-  const snapshotIds = new Set(snapshotItems.map((c) => c.id))
-  const extrasOnly = extraItems.filter((c) => !snapshotIds.has(c.id))
+  const sidebarIds = new Set(sidebarItems.map((c) => c.id))
+  const extrasOnly = extraItems.filter((c) => !sidebarIds.has(c.id))
   const seenExtra = new Set<string>()
   const dedupedExtras: Chat[] = []
   for (const c of extrasOnly) {
@@ -30,25 +25,21 @@ export function mergeSnapshotWithExtras(
     seenExtra.add(c.id)
     dedupedExtras.push(c)
   }
-  return [...snapshotItems, ...dedupedExtras]
+  return [...sidebarItems, ...dedupedExtras]
 }
 
-/**
- * Rows from GET /chats load-more that are not already in the RECENT_CHATS snapshot bucket or extras.
- * Uses latest snapshot so a new chat pushed over the socket is not appended again from pagination.
- */
 export function filterExtraPageAppend(
-  snapshot: ChatSidebarSnapshot,
+  sidebarData: SidebarData,
   projectId: string | null,
   currentExtras: Chat[],
   pageItems: Chat[]
 ): Chat[] {
   const seen = new Set<string>()
-  const snapshotBucket =
+  const sidebarBucket =
     projectId === null
-      ? snapshot.noProjectChats.items
-      : snapshot.chatsByProjectId[projectId]?.items ?? []
-  for (const c of snapshotBucket) {
+      ? sidebarData.noProjectChats.items
+      : sidebarData.chatsByProjectId[projectId]?.items ?? []
+  for (const c of sidebarBucket) {
     seen.add(c.id)
   }
   for (const c of currentExtras) {
@@ -65,20 +56,17 @@ export function filterExtraPageAppend(
   return out
 }
 
-/**
- * Drop extras that duplicate snapshot bucket rows so pagination offsets stay valid after refetch.
- */
-export function pruneExtrasForSnapshot(
-  snapshot: ChatSidebarSnapshot,
+export function pruneExtrasForSidebarData(
+  sidebarData: SidebarData,
   extras: ChatSidebarExtrasState
 ): ChatSidebarExtrasState {
-  const projectIds = new Set(snapshot.projects.map((p) => p.id))
+  const projectIds = new Set(sidebarData.projects.map((p) => p.id))
   const byProjectId: Record<string, Chat[]> = {}
   for (const [projectId, list] of Object.entries(extras.byProjectId)) {
     if (!projectIds.has(projectId)) {
       continue
     }
-    const bucket = snapshot.chatsByProjectId[projectId]
+    const bucket = sidebarData.chatsByProjectId[projectId]
     if (!bucket) {
       continue
     }
@@ -88,26 +76,46 @@ export function pruneExtrasForSnapshot(
       byProjectId[projectId] = filtered
     }
   }
-  const noSnapIds = new Set(snapshot.noProjectChats.items.map((c) => c.id))
+  const noSnapIds = new Set(sidebarData.noProjectChats.items.map((c) => c.id))
   const noProject = extras.noProject.filter((c) => !noSnapIds.has(c.id))
   return { byProjectId, noProject }
 }
 
-export function findChatInSnapshot(
-  snapshot: ChatSidebarSnapshot,
+export function findChatInSidebarData(
+  sidebarData: SidebarData,
   chatId: string
 ): Chat | undefined {
-  for (const { items } of Object.values(snapshot.chatsByProjectId)) {
+  for (const { items } of Object.values(sidebarData.chatsByProjectId)) {
     const found = items.find((c) => c.id === chatId)
     if (found) {
       return found
     }
   }
-  return snapshot.noProjectChats.items.find((c) => c.id === chatId)
+  return sidebarData.noProjectChats.items.find((c) => c.id === chatId)
 }
 
 function chatUpdatedAtMs(chat: Chat): number {
   return new Date(chat.updatedAt).getTime()
+}
+
+function cloneSidebarDataForMutation(data: SidebarData): SidebarData {
+  const chatsByProjectId: SidebarData['chatsByProjectId'] = {}
+  for (const [pid, bucket] of Object.entries(data.chatsByProjectId)) {
+    chatsByProjectId[pid] = {
+      items: [...bucket.items],
+      rowCount: bucket.rowCount,
+    }
+  }
+  return {
+    ...data,
+    projects: [...data.projects],
+    sectionOrder: data.sectionOrder.map((s) => ({ ...s })),
+    chatsByProjectId,
+    noProjectChats: {
+      items: [...data.noProjectChats.items],
+      rowCount: data.noProjectChats.rowCount,
+    },
+  }
 }
 
 function sortSectionOrderByActivity(
@@ -137,37 +145,11 @@ function bumpSectionActivity(
   })
 }
 
-function cloneSnapshotForMutation(
-  snapshot: ChatSidebarSnapshot
-): ChatSidebarSnapshot {
-  const chatsByProjectId: ChatSidebarSnapshot['chatsByProjectId'] = {}
-  for (const [pid, bucket] of Object.entries(snapshot.chatsByProjectId)) {
-    chatsByProjectId[pid] = {
-      items: [...bucket.items],
-      rowCount: bucket.rowCount,
-    }
-  }
-  return {
-    ...snapshot,
-    projects: [...snapshot.projects],
-    sectionOrder: snapshot.sectionOrder.map((s) => ({ ...s })),
-    chatsByProjectId,
-    noProjectChats: {
-      items: [...snapshot.noProjectChats.items],
-      rowCount: snapshot.noProjectChats.rowCount,
-    },
-  }
-}
-
-/**
- * Prepends a newly created chat to the correct snapshot bucket (front of list).
- * Returns `null` if the project bucket is missing (caller should refetch the full sidebar).
- */
-export function prependChatToSidebarSnapshot(
-  snapshot: ChatSidebarSnapshot,
+export function prependChatToSidebarData(
+  data: SidebarData,
   chat: Chat
-): ChatSidebarSnapshot | null {
-  const next = cloneSnapshotForMutation(snapshot)
+): SidebarData | null {
+  const next = cloneSidebarDataForMutation(data)
   const limit = next.fetchLimit
   const chatProjectId = chat.projectId
 
@@ -201,14 +183,11 @@ export function prependChatToSidebarSnapshot(
   return next
 }
 
-/**
- * Updates an existing chat row inside snapshot buckets (e.g. title / isGenerating).
- */
-export function upsertChatInSidebarSnapshot(
-  snapshot: ChatSidebarSnapshot,
+export function upsertChatInSidebarData(
+  data: SidebarData,
   chat: Chat
-): ChatSidebarSnapshot {
-  const next = cloneSnapshotForMutation(snapshot)
+): SidebarData {
+  const next = cloneSidebarDataForMutation(data)
   let changed = false
 
   for (const pid of Object.keys(next.chatsByProjectId)) {
@@ -242,7 +221,6 @@ export function upsertChatInSidebarSnapshot(
   return next
 }
 
-/** Replace a chat row inside paginated “extras” lists by id. */
 export function replaceChatInSidebarExtras(
   extras: ChatSidebarExtrasState,
   chat: Chat

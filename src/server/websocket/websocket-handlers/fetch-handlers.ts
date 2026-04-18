@@ -12,7 +12,7 @@ import { ProjectType } from '@/lib/project-type'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type {
   FetchProjectPayload,
-  FetchRecentChatsPayload,
+  FetchSidebarChatsPayload,
   FetchSidebarChatsMorePayload,
   FetchChatMessagesPayload,
 } from '../websocket-types'
@@ -110,9 +110,9 @@ export async function handleFetchSidebarChatsMore(
   })
 }
 
-export async function handleFetchRecentChats(
+export async function handleFetchSidebarChats(
   deps: WebSocketHandlerDeps,
-  payload: FetchRecentChatsPayload
+  payload: FetchSidebarChatsPayload
 ): Promise<void> {
   if (payload.projectId) {
     await handleFetchProject(deps, { id: payload.projectId })
@@ -123,10 +123,10 @@ export async function handleFetchRecentChats(
     return
   }
 
-  const snapshot = await getSidebarSnapshot(userId)
+  const sidebarData = await getSidebarSnapshot(userId)
   deps.send({
-    type: WEBSOCKET_EVENTS.RECENT_CHATS,
-    payload: snapshot,
+    type: WEBSOCKET_EVENTS.SIDEBAR_CHATS,
+    payload: sidebarData,
   })
 
   if (payload.projectId) {

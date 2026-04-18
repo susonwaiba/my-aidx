@@ -3,7 +3,7 @@ import { readProjectAgentsMdSnippet } from '@/api/lib/load-project-agents-md'
 import {
   systemPromptCodingAgent,
   systemPromptHelpfulAssistant,
-} from '@/api/lib/llm/prompts/system-prompts'
+} from '@/llm/prompts/system-prompts'
 import { ProjectType } from '@/lib/project-type'
 import { runChatCompletion } from '@/llm/chat-completion'
 import { Chat, Message } from '@generated/prisma'

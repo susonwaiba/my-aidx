@@ -2,7 +2,7 @@ import { serve } from 'bun'
 import { apiRoutes } from '@/api/apiRoutes'
 import { proxyBrowser } from '@/proxy/browser'
 import { handleServerErrorResponse } from '@/lib/errors'
-import { WebSocketManager } from '@/api/lib/websocket/websocket-manager'
+import { WebSocketManager } from '@/server/websocket/websocket-manager'
 import { env } from '@/env'
 import { WebsocketData } from '@/types/websocket'
 

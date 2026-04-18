@@ -20,7 +20,30 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
   tseslint.configs.recommended,
-  pluginReact.configs.flat.recommended,
+  {
+    files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
+    plugins: { react: pluginReact },
+    languageOptions: {
+      parserOptions: {
+        ecmaFeatures: {
+          jsx: true,
+        },
+      },
+    },
+    settings: {
+      react: {
+        version: 'detect',
+      },
+    },
+    rules: {
+      'react/display-name': 'off',
+      'react/react-in-jsx-scope': 'off',
+      'react/jsx-uses-react': 'off',
+      'react/jsx-uses-vars': 'off',
+      'react/jsx-props-no-spreading': 'off',
+      'react/no-unescaped-entities': 'off',
+    },
+  },
   {
     files: ['**/*.json'],
     plugins: { json },
@@ -40,13 +63,16 @@ export default defineConfig([
     extends: ['css/recommended'],
   },
   {
-    files: ['**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
-    rules: {
-      'react/react-in-jsx-scope': ['off'],
-      'react/jsx-uses-react': ['off'],
-      'react/jsx-props-no-spreading': ['off'],
-      'react/no-unescaped-entities': ['off'],
-      '@typescript-eslint/no-explicit-any': ['warn'],
-    },
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/src-tauri/**',
+      '**/.next/**',
+      '**/.agents/**',
+      '**/.claude/**',
+      'generated/**',
+      'build*.ts',
+      '*.md',
+    ],
   },
 ])

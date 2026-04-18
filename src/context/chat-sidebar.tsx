@@ -2,14 +2,12 @@ import type { Chat, Project } from '@generated/prisma'
 import type { ProjectFileListPayload } from '@/lib/project-file-list'
 import {
   filterExtraPageAppend,
-  pruneExtrasForSnapshot,
+  pruneExtrasForSidebarData,
   replaceChatInSidebarExtras,
   type ChatSidebarExtrasState,
 } from '@/lib/chat-sidebar-utils'
-import { queryKeys } from '@/lib/query-hooks'
 import type { SidebarChatsMorePayload } from '@/shared/websocket'
-import type { ChatSidebarSnapshot } from '@/types/chat-sidebar'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { SidebarData } from '@/types/chat-sidebar'
 import {
   createContext,
   useCallback,
@@ -19,33 +17,30 @@ import {
 } from 'react'
 
 export interface ChatSidebarContextValue {
-  /** True until the first `recent_chats` payload fills the sidebar query cache (WebSocket). */
   isLoading: boolean
+  sidebarData: SidebarData | undefined
+  setSidebarData: (data: SidebarData | undefined) => void
   selectedChat: Chat | undefined
   setSelectedChat: (data: Chat | undefined) => void
 
   selectedProject?: Partial<Project>
   setSelectedProject: (project: Partial<Project> | undefined) => void
 
-  /** Latest synced file index per project (LOCAL/CODE); for autocomplete, etc. */
   projectFileListByProjectId: Readonly<Record<string, ProjectFileListPayload>>
   setProjectFileListData: (
     projectId: string,
     fileList: ProjectFileListPayload
   ) => void
 
-  /** Chats loaded after the initial snapshot bucket (per project / no-project). */
   sidebarExtras: ChatSidebarExtrasState
-  /**
-   * Merges a `sidebar_chats_more` page into extras. Returns how many new rows were appended.
-   */
   applySidebarChatsMoreResult: (payload: SidebarChatsMorePayload) => number
-  /** Updates a chat row inside extras (e.g. `update_chat` for a paginated-only row). */
   upsertChatInSidebarExtras: (chat: Chat) => void
 }
 
 export const initialChatSidebarContextValue: ChatSidebarContextValue = {
   isLoading: true,
+  sidebarData: undefined,
+  setSidebarData: () => {},
   selectedChat: undefined,
   setSelectedChat: () => {},
   selectedProject: undefined,
@@ -67,12 +62,10 @@ export interface ChatSidebarContextProviderProps {
 export function ChatSidebarContextProvider({
   children,
 }: ChatSidebarContextProviderProps) {
-  const queryClient = useQueryClient()
-  const { data: sidebarSnapshot } = useQuery({
-    queryKey: queryKeys.chatsSidebar,
-    enabled: false,
-  })
-  const isLoading = sidebarSnapshot === undefined
+  const [sidebarData, setSidebarData] = useState<SidebarData | undefined>(
+    undefined
+  )
+  const isLoading = sidebarData === undefined
 
   const [selectedProject, setSelectedProjectState] = useState<
     Partial<Project> | undefined
@@ -106,20 +99,15 @@ export function ChatSidebarContextProvider({
   )
 
   useEffect(() => {
-    if (!sidebarSnapshot) {
+    if (!sidebarData) {
       return
     }
-    setSidebarExtras((prev) =>
-      pruneExtrasForSnapshot(sidebarSnapshot as ChatSidebarSnapshot, prev)
-    )
-  }, [sidebarSnapshot])
+    setSidebarExtras((prev) => pruneExtrasForSidebarData(sidebarData, prev))
+  }, [sidebarData])
 
   const applySidebarChatsMoreResult = useCallback(
     (payload: SidebarChatsMorePayload): number => {
-      const snapshot = queryClient.getQueryData(queryKeys.chatsSidebar) as
-        | ChatSidebarSnapshot
-        | undefined
-      if (!snapshot) {
+      if (!sidebarData) {
         return 0
       }
       const projectId = payload.projectId
@@ -130,7 +118,7 @@ export function ChatSidebarContextProvider({
             ? prev.noProject
             : (prev.byProjectId[projectId] ?? [])
         const batch = filterExtraPageAppend(
-          snapshot,
+          sidebarData,
           projectId,
           currentExtras,
           payload.items
@@ -155,7 +143,7 @@ export function ChatSidebarContextProvider({
       })
       return appendedCount
     },
-    [queryClient]
+    [sidebarData]
   )
 
   const upsertChatInSidebarExtras = useCallback((chat: Chat) => {
@@ -166,6 +154,8 @@ export function ChatSidebarContextProvider({
     <ChatSidebarContext.Provider
       value={{
         isLoading,
+        sidebarData,
+        setSidebarData,
         selectedChat,
         setSelectedChat,
         selectedProject,
@@ -192,9 +182,6 @@ export function useChatSidebarContext() {
   return context
 }
 
-/**
- * Resolved file list for autocomplete: prefers WebSocket-synced payload, then `selectedProject.fileList` from API.
- */
 export function useProjectFileList(
   projectId: string | undefined
 ): ProjectFileListPayload | undefined {

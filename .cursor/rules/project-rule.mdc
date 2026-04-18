@@ -1,0 +1,76 @@
+---
+description: AI-DX chat and streaming patterns
+alwaysApply: false
+---
+
+# AI-DX Project Rules
+
+## Architecture
+
+- **Runtime**: Bun
+- **Frontend**: React + TypeScript + Tailwind CSS v4
+- **Chat transport**: WebSocket only (`/ws`)
+- **HTTP**: Session auth only (login, logout, profile, refresh-token)
+
+## WebSocket (`/ws`)
+
+**Flow**: Connect → Send `chat_message` → Receive streaming events
+
+### Client → Server events
+- `chat_message`: `{message, model, chatId?, projectId?, config?}`
+- `cancel_generation`: `{chatId}`
+- `regenerate_message`: `{chatId, messageId, model, config?}`
+
+### Server → Client events
+- `message_stream_start` - AI message created
+- `message_stream` - Content chunks
+- `message_stream_end` - Complete
+- `tool_message` - Tool execution result
+- `error` - Error notification
+
+**Key files**:
+- Handlers: `src/server/websocket/websocket-handlers/`
+- Client: `src/hooks/use-web-socket.ts`, `src/context/web-socket.tsx`
+- Events: `src/server/websocket/websocket-events.ts`
+
+## Code Harness
+
+For code projects, uses external agents (Claude Code, Codex, OpenCode) instead of direct API calls.
+
+**File**: `src/llm/code-harness.ts`
+
+## LLM Integration (`src/llm/`)
+
+Use these, NOT `src/api/lib/llm/`:
+
+- `completion.ts` - Direct API streaming (non-harness)
+- `chat-completion.ts` - Chat completion with callbacks
+- `code-harness.ts` - External agent execution
+- `tools/` - Built-in tools (bash, read, write, edit, glob, grep)
+- `models/` - Provider-specific model configs
+
+## API Routes (session only)
+
+- `POST /api/login`
+- `POST /api/logout`
+- `GET/PUT /api/profile`
+- `POST /api/refresh-token`
+
+**No chat routes via HTTP** - use WebSocket.
+
+## Cancellation
+
+Send `cancel_generation` with `chatId`. Server aborts active `AbortController` for that chat.
+
+```typescript
+sendMessage({
+  type: WEBSOCKET_EVENTS.CANCEL_GENERATION,
+  payload: { chatId },
+})
+```
+
+## Database
+
+- Key models: User, Chat, Message, Project
+- Always include `userId` on resources
+- Soft delete with `deletedAt`

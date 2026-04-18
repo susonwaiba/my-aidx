@@ -89,31 +89,6 @@ export const useDeleteProject = () => {
   })
 }
 
-// Chats hooks
-/** Sidebar snapshot is populated by WebSocket `recent_chats` (`setQueryData`); no HTTP fetch. */
-export const useSidebarChats = () => {
-  return useQuery({
-    queryKey: queryKeys.chatsSidebar,
-    queryFn: async (): Promise<never> => {
-      throw new Error('Sidebar chats are loaded via WebSocket only')
-    },
-    enabled: false,
-  })
-}
-
-export const useChatMessages = (chatId: string) => {
-  return useQuery({
-    queryKey: queryKeys.chat(chatId),
-    queryFn: () =>
-      requestGet({
-        path: '/chats',
-        params: { chatId },
-      }),
-    enabled: !!chatId,
-  })
-}
-
-// Prompts hooks
 export const usePrompts = () => {
   return useQuery({
     queryKey: queryKeys.prompts,
@@ -185,6 +160,14 @@ export const useUpdateSettings = () => {
   })
 }
 
+export const useAvailableForks = (chatId: string) => {
+  return useQuery({
+    queryKey: ['forks', chatId],
+    queryFn: () => requestGet({ path: `/chats/${chatId}/forks` }),
+    enabled: !!chatId,
+  })
+}
+
 // Generic hooks for other API calls
 export const useGenericGet = (
   queryKey: readonly unknown[],
@@ -215,49 +198,3 @@ export const useGenericDelete = () => {
     mutationFn: ({ path }: RequestDeleteProps) => requestDelete({ path }),
   })
 }
-
-// Chat-specific mutations
-export const useForkChat = () => {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: ({
-      chatId,
-      messageId,
-      projectId,
-    }: {
-      chatId: string
-      messageId: string
-      projectId?: string
-    }) =>
-      requestPost({
-        path: '/chats/fork',
-        data: { chatId, messageId, projectId },
-      }),
-    onSuccess: (forkedChat) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
-      return forkedChat
-    },
-  })
-}
-
-export const useDeleteMessage = () => {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (messageId: string) =>
-      requestDelete({ path: `/messages?messageId=${messageId}` }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.chatsSidebar })
-    },
-  })
-}
-
-export const useAvailableForks = (chatId: string) => {
-  return useQuery({
-    queryKey: ['forks', chatId],
-    queryFn: () => requestGet({ path: `/chats/${chatId}/forks` }),
-    enabled: !!chatId,
-  })
-}
-

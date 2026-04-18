@@ -3,7 +3,7 @@ export {
   WEBSOCKET_CLIENT_EVENTS,
   WEBSOCKET_SERVER_EVENTS,
   type WebSocketClientEvent,
-} from '@/api/lib/websocket/websocket-events'
+} from '@/server/websocket/websocket-events'
 
 export type {
   WebSocketMessage,
@@ -11,7 +11,7 @@ export type {
   ChatMessage,
   CancelMessage,
   FetchProjectPayload,
-  FetchRecentChatsPayload,
+  FetchSidebarChatsPayload,
   FetchSidebarChatsMorePayload,
   SidebarChatsMorePayload,
   FetchChatMessagesPayload,
@@ -25,4 +25,4 @@ export type {
   MessageLikeUpdatedPayload,
   ToastNotificationPayload,
   ProjectFileListUpdatedPayload,
-} from '@/api/lib/websocket/websocket-types'
+} from '@/server/websocket/websocket-types'

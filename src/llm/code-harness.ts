@@ -1,7 +1,7 @@
 import { db } from '@/api/lib/db'
-import { WEBSOCKET_EVENTS } from '@/api/lib/websocket/websocket-events'
+import { WEBSOCKET_EVENTS } from '@/server/websocket/websocket-events'
 import { CodeHarness } from '@/context/chat-session'
-import type { WebSocketMessage } from '@/api/lib/websocket/websocket-types'
+import type { WebSocketMessage } from '@/server/websocket/websocket-types'
 import { resolveHarnessMessageModel } from '@/lib/harness-message-model'
 import { Message } from '@generated/prisma'
 import { ProjectInfo } from '@/llm/completion'
@@ -9,7 +9,9 @@ import type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
 import { executeHarnessCommand } from '@/llm/tools/harness-terminal'
 import { BaseMessage, BaseMessageLike } from '@langchain/core/messages'
 
-function llmHiLikeToResponseJson(seg: LlmHiLikeResponse): Record<string, unknown> {
+function llmHiLikeToResponseJson(
+  seg: LlmHiLikeResponse
+): Record<string, unknown> {
   return {
     id: seg.id,
     name: seg.name,
@@ -86,7 +88,10 @@ export async function runCodeHarnessCompletion({
   console.log('[CODE HARNESS] User message:', userMessage)
   console.log('[CODE HARNESS] Project path:', projectPath)
   console.log('[CODE HARNESS] Resume session ID:', resumeSessionId)
-  console.log('[CODE HARNESS] Fork session (Claude --fork-session):', forkSession)
+  console.log(
+    '[CODE HARNESS] Fork session (Claude --fork-session):',
+    forkSession
+  )
 
   let streamedAssistant = ''
   let streamedReasoning = ''
@@ -250,9 +255,10 @@ export async function runCodeHarnessCompletion({
     },
   })
 
-  const responseJsonForStore: Record<string, unknown> = harnessResult.llmResponse
-    ? llmHiLikeToResponseJson(harnessResult.llmResponse)
-    : ({ content: harnessResult.content } as Record<string, unknown>)
+  const responseJsonForStore: Record<string, unknown> =
+    harnessResult.llmResponse
+      ? llmHiLikeToResponseJson(harnessResult.llmResponse)
+      : ({ content: harnessResult.content } as Record<string, unknown>)
 
   const finalContentForDb =
     streamedAssistant.trim().length > 0

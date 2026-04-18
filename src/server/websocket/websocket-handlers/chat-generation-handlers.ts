@@ -1,5 +1,5 @@
 import { db } from '@/api/lib/db'
-import { calculateTokenUsage } from '@/api/lib/llm/token-helper'
+import { calculateTokenUsage } from '@/llm/token-helper'
 import { coerceCodeHarnessId } from '@/lib/code-harness-session'
 import { ProjectType } from '@/lib/project-type'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
@@ -151,12 +151,7 @@ export async function handleRegenerateMessage(
   }
 
   try {
-    const {
-      model = LLM_DEFAULT_MODEL,
-      chatId,
-      messageId,
-      config,
-    } = payload
+    const { model = LLM_DEFAULT_MODEL, chatId, messageId, config } = payload
 
     if (!isRegisteredLlmModel(model)) {
       sendUnknownModel(deps)

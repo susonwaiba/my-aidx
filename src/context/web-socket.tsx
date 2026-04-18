@@ -6,12 +6,11 @@ import {
   type ChatMessage,
 } from '@/hooks/use-web-socket'
 import {
-  findChatInSnapshot,
-  prependChatToSidebarSnapshot,
-  upsertChatInSidebarSnapshot,
+  findChatInSidebarData,
+  prependChatToSidebarData,
+  upsertChatInSidebarData,
 } from '@/lib/chat-sidebar-utils'
-import { queryKeys } from '@/lib/query-hooks'
-import type { ChatSidebarSnapshot } from '@/types/chat-sidebar'
+import type { SidebarData } from '@/types/chat-sidebar'
 import {
   WEBSOCKET_EVENTS,
   type FetchSidebarChatsMorePayload,
@@ -19,7 +18,6 @@ import {
   type SidebarChatsMorePayload,
 } from '@/shared/websocket'
 import type { Chat } from '@generated/prisma'
-import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   createContext,
@@ -38,7 +36,7 @@ export interface WebSocketContextValue {
     chatId: string
     messageId: string
     model?: string
-    config?: Record<string, any>
+    config?: Record<string, unknown>
   }) => void
   likeMessage: (payload: {
     chatId: string
@@ -64,7 +62,7 @@ export const initialWebSocketContextValue: WebSocketContextValue = {
     chatId: string
     messageId: string
     model?: string
-    config?: Record<string, any>
+    config?: Record<string, unknown>
   }) => {},
   likeMessage: (payload: {
     chatId: string
@@ -88,11 +86,12 @@ export function WebSocketContextProvider({
 }: WebSocketContextProviderProps) {
   const { id: chatId, pid: projectId } = useParams({ strict: false })
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const {
     setSelectedProject,
     setSelectedChat,
     setProjectFileListData,
+    setSidebarData,
+    sidebarData,
     applySidebarChatsMoreResult,
     upsertChatInSidebarExtras,
   } = useChatSidebarContext()
@@ -122,18 +121,18 @@ export function WebSocketContextProvider({
     (message: WebSocketMessage) => {
       const payload = message.payload as Record<string, unknown>
       if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM) {
-        appendSteam(message.payload as any)
+        appendSteam(message.payload as unknown)
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM_START) {
-        appendMessage(message.payload as any)
+        appendMessage(message.payload as unknown)
       } else if (message.type === WEBSOCKET_EVENTS.CHAT_MESSAGES) {
-        setChatMessages(payload as any)
+        setChatMessages(payload as unknown)
       } else if (message.type === WEBSOCKET_EVENTS.USER_MESSAGE) {
-        appendMessage(message.payload as any)
-      } else if (message.type === WEBSOCKET_EVENTS.RECENT_CHATS) {
-        const snapshot = payload as ChatSidebarSnapshot
-        queryClient.setQueryData(queryKeys.chatsSidebar, snapshot)
+        appendMessage(message.payload as unknown)
+      } else if (message.type === WEBSOCKET_EVENTS.SIDEBAR_CHATS) {
+        const data = payload as SidebarData
+        setSidebarData(data)
         if (chatId) {
-          const chat = findChatInSnapshot(snapshot, chatId)
+          const chat = findChatInSidebarData(data, chatId)
           if (chat) {
             setSelectedChat(chat)
             if (chat.isGenerating) {
@@ -145,24 +144,19 @@ export function WebSocketContextProvider({
         const chat = message.payload as Chat
         setSelectedChat(chat)
         let needsSidebarRefetch = false
-        queryClient.setQueryData(
-          queryKeys.chatsSidebar,
-          (old: ChatSidebarSnapshot | undefined) => {
-            if (!old) {
-              needsSidebarRefetch = true
-              return old
-            }
-            const merged = prependChatToSidebarSnapshot(old, chat)
-            if (!merged) {
-              needsSidebarRefetch = true
-              return old
-            }
-            return merged
+        if (sidebarData) {
+          const merged = prependChatToSidebarData(sidebarData, chat)
+          if (!merged) {
+            needsSidebarRefetch = true
+          } else {
+            setSidebarData(merged)
           }
-        )
+        } else {
+          needsSidebarRefetch = true
+        }
         if (needsSidebarRefetch) {
           void sendMessageRef.current({
-            type: WEBSOCKET_EVENTS.FETCH_RECENT_CHATS,
+            type: WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS,
             payload: { projectId: projectId ?? undefined },
           })
         }
@@ -174,11 +168,9 @@ export function WebSocketContextProvider({
         })
       } else if (message.type === WEBSOCKET_EVENTS.UPDATE_CHAT) {
         const updated = message.payload as Chat
-        queryClient.setQueryData(
-          queryKeys.chatsSidebar,
-          (old: ChatSidebarSnapshot | undefined) =>
-            old ? upsertChatInSidebarSnapshot(old, updated) : old
-        )
+        if (sidebarData) {
+          setSidebarData(upsertChatInSidebarData(sidebarData, updated))
+        }
         upsertChatInSidebarExtras(updated)
         if (updated.id === chatId) {
           setIsGenerating(!!updated.isGenerating)
@@ -186,35 +178,29 @@ export function WebSocketContextProvider({
         }
       } else if (message.type === WEBSOCKET_EVENTS.SIDEBAR_CHATS_MORE) {
         const morePayload = message.payload as SidebarChatsMorePayload
-        queryClient.setQueryData(
-          queryKeys.chatsSidebar,
-          (old: ChatSidebarSnapshot | undefined) => {
-            if (!old) {
-              return old
-            }
-            const pid = morePayload.projectId
-            if (pid === null) {
-              return {
-                ...old,
-                noProjectChats: {
-                  ...old.noProjectChats,
-                  rowCount: morePayload.rowCount,
-                },
-              }
-            }
-            const bucket = old.chatsByProjectId[pid]
-            if (!bucket) {
-              return old
-            }
-            return {
-              ...old,
-              chatsByProjectId: {
-                ...old.chatsByProjectId,
-                [pid]: { ...bucket, rowCount: morePayload.rowCount },
+        if (sidebarData) {
+          const pid = morePayload.projectId
+          if (pid === null) {
+            setSidebarData({
+              ...sidebarData,
+              noProjectChats: {
+                ...sidebarData.noProjectChats,
+                rowCount: morePayload.rowCount,
               },
+            })
+          } else {
+            const bucket = sidebarData.chatsByProjectId[pid]
+            if (bucket) {
+              setSidebarData({
+                ...sidebarData,
+                chatsByProjectId: {
+                  ...sidebarData.chatsByProjectId,
+                  [pid]: { ...bucket, rowCount: morePayload.rowCount },
+                },
+              })
             }
           }
-        )
+        }
         const appendedCount = applySidebarChatsMoreResult(morePayload)
         const pending = pendingSidebarMoreRef.current.get(morePayload.requestId)
         if (pending) {
@@ -230,10 +216,10 @@ export function WebSocketContextProvider({
         setProjectFileListData(updatedProjectId, fileList)
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_STREAM_END) {
         if (payload?.chatId && payload.chatId === chatId) {
-          appendMessage(payload as any)
+          appendMessage(payload as unknown)
         }
       } else if (message.type === WEBSOCKET_EVENTS.TOOL_MESSAGE) {
-        appendMessage(payload as any)
+        appendMessage(message.payload as unknown)
       } else if (message.type === WEBSOCKET_EVENTS.TOAST_NOTIFICATION) {
         if (payload?.message) {
           toast.info(String(payload.message))
@@ -242,33 +228,28 @@ export function WebSocketContextProvider({
         toast.info('Generation cancelled')
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_LIKE_UPDATED) {
         if (payload.messageId) {
-          messageLikeUpdated(payload as any)
+          messageLikeUpdated(payload as unknown)
         }
       } else if (message.type === WEBSOCKET_EVENTS.MESSAGE_EDITED) {
-        updateMessage(payload as any)
+        updateMessage(payload as unknown)
         toast.success('Message updated')
       } else if (message.type === WEBSOCKET_EVENTS.FORK_CHAT_CREATED) {
         const forked = message.payload as Chat
         setSelectedChat(forked)
         let needsSidebarRefetch = false
-        queryClient.setQueryData(
-          queryKeys.chatsSidebar,
-          (old: ChatSidebarSnapshot | undefined) => {
-            if (!old) {
-              needsSidebarRefetch = true
-              return old
-            }
-            const merged = prependChatToSidebarSnapshot(old, forked)
-            if (!merged) {
-              needsSidebarRefetch = true
-              return old
-            }
-            return merged
+        if (sidebarData) {
+          const merged = prependChatToSidebarData(sidebarData, forked)
+          if (!merged) {
+            needsSidebarRefetch = true
+          } else {
+            setSidebarData(merged)
           }
-        )
+        } else {
+          needsSidebarRefetch = true
+        }
         if (needsSidebarRefetch) {
           void sendMessageRef.current({
-            type: WEBSOCKET_EVENTS.FETCH_RECENT_CHATS,
+            type: WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS,
             payload: { projectId: projectId ?? undefined },
           })
         }
@@ -295,12 +276,13 @@ export function WebSocketContextProvider({
       projectId,
       updateMessage,
       navigate,
-      queryClient,
       setChatMessages,
       setIsGenerating,
       setSelectedChat,
       setSelectedProject,
       setProjectFileListData,
+      setSidebarData,
+      sidebarData,
       upsertChatInSidebarExtras,
     ]
   )
@@ -359,7 +341,6 @@ export function WebSocketContextProvider({
     }
   }, [isConnected])
 
-  // Connect to WebSocket on mount
   useEffect(() => {
     connect()
     return () => {
@@ -376,7 +357,7 @@ export function WebSocketContextProvider({
   useEffect(() => {
     if (isConnected) {
       sendMessage({
-        type: 'fetch_recent_chats',
+        type: WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS,
         payload: {
           projectId,
         },
@@ -387,7 +368,7 @@ export function WebSocketContextProvider({
   useEffect(() => {
     if (isConnected && chatId) {
       sendMessage({
-        type: 'fetch_chat_messages',
+        type: WEBSOCKET_EVENTS.FETCH_CHAT_MESSAGES,
         payload: {
           chatId,
           projectId,
@@ -401,15 +382,6 @@ export function WebSocketContextProvider({
       })
       setIsGenerating(false)
     }
-    // if (document) {
-    //   const wrapper = document.getElementById('app-main-chat-input-wrapper')
-    //   if (wrapper) {
-    //     const textarea = wrapper?.querySelector('textarea')
-    //     if (textarea) {
-    //       textarea.focus()
-    //     }
-    //   }
-    // }
   }, [isConnected, chatId, projectId])
 
   const handleRegenerateMessage = (payload: {
@@ -419,7 +391,7 @@ export function WebSocketContextProvider({
   }) => {
     clearMessageForRegenerate(payload.messageId)
     sendMessage({
-      type: 'regenerate_message',
+      type: WEBSOCKET_EVENTS.REGENERATE_MESSAGE,
       payload: payload,
     })
   }
@@ -430,7 +402,7 @@ export function WebSocketContextProvider({
     content: string
   }) => {
     const sent = sendMessage({
-      type: 'edit_message',
+      type: WEBSOCKET_EVENTS.EDIT_MESSAGE,
       payload,
     })
     if (!sent) {
@@ -443,7 +415,7 @@ export function WebSocketContextProvider({
 
   const handleForkChat = (payload: { chatId: string; messageId: string }) => {
     sendMessage({
-      type: 'fork_chat',
+      type: WEBSOCKET_EVENTS.FORK_CHAT,
       payload,
     })
   }
@@ -454,8 +426,8 @@ export function WebSocketContextProvider({
     value: number
   }) => {
     sendMessage({
-      type: 'like_message',
-      payload: payload,
+      type: WEBSOCKET_EVENTS.LIKE_MESSAGE,
+      payload,
     })
   }
 

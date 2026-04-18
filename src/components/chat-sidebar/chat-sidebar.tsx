@@ -7,7 +7,6 @@ import {
   WrenchIcon,
 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { flushSync } from 'react-dom'
 
 import {
   Sidebar,
@@ -28,20 +27,16 @@ import { Spinner } from '@/components/ui/spinner'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { useChatSessionContext } from '@/context/chat-session'
 import { useWebSocketContext } from '@/context/web-socket'
-import { mergeSnapshotWithExtras } from '@/lib/chat-sidebar-utils'
-import { useSidebarChats } from '@/lib/query-hooks'
-import {
-  SIDEBAR_LOAD_MORE_PAGE_SIZE,
-  type ChatSidebarSnapshot,
-} from '@/types/chat-sidebar'
+import { mergeSidebarDataWithExtras } from '@/lib/chat-sidebar-utils'
+import { SIDEBAR_LOAD_MORE_PAGE_SIZE as pageSize } from '@/types/chat-sidebar'
 import { ChatSidebarItem } from './chat-sidebar-item'
 
 const NO_PROJECT_KEY = '__no_project__'
 
 export function ChatSidebar() {
-  const { data } = useSidebarChats()
   const {
     isLoading,
+    sidebarData,
     selectedProject,
     setSelectedChat,
     sidebarExtras: extras,
@@ -58,72 +53,25 @@ export function ChatSidebar() {
     null
   )
 
-  const snapshot = data as ChatSidebarSnapshot | undefined
-  const uiPageSize = snapshot?.uiPageSize ?? 3
+  const handleLoadMore = useCallback(
+    async (sectionKey: string, merged: Chat[], rowCount: number, projectId: string | null) => {
+      const nextReveal = (revealBySection[sectionKey] ?? pageSize) + pageSize
+      setRevealBySection((prev) => ({ ...prev, [sectionKey]: nextReveal }))
 
-  const loadMoreFromWs = useCallback(
-    async (
-      projectId: string | null,
-      sectionKey: string,
-      args: { skip: number; revealBase: number }
-    ) => {
-      const loadingKey = projectId ?? NO_PROJECT_KEY
-      setLoadMoreLoadingKey(loadingKey)
-      try {
-        const { appendedCount } = await fetchSidebarChatsMore({
-          projectId,
-          skip: args.skip,
-          limit: SIDEBAR_LOAD_MORE_PAGE_SIZE,
-        })
-        if (appendedCount > 0) {
-          setRevealBySection((prev) => ({
-            ...prev,
-            [sectionKey]: args.revealBase + appendedCount,
-          }))
-        }
-      } finally {
+      if (nextReveal >= merged.length && merged.length < rowCount) {
+        setLoadMoreLoadingKey((k) => k ?? projectId ?? NO_PROJECT_KEY)
+        await fetchSidebarChatsMore({ projectId, skip: merged.length, limit: pageSize })
         setLoadMoreLoadingKey(null)
       }
     },
-    [fetchSidebarChatsMore]
-  )
-
-  const handleLoadMore = useCallback(
-    (
-      sectionKey: string,
-      merged: Chat[],
-      rowCount: number,
-      projectId: string | null
-    ) => {
-      let revealAfter = uiPageSize
-      flushSync(() => {
-        setRevealBySection((prev) => {
-          const currentReveal = prev[sectionKey] ?? uiPageSize
-          if (merged.length > currentReveal) {
-            const next = Math.min(currentReveal + uiPageSize, merged.length)
-            revealAfter = next
-            return { ...prev, [sectionKey]: next }
-          }
-          revealAfter = currentReveal
-          return prev
-        })
-      })
-      if (merged.length < rowCount && revealAfter >= merged.length) {
-        const revealBase = merged.length
-        void loadMoreFromWs(projectId, sectionKey, {
-          skip: merged.length,
-          revealBase,
-        })
-      }
-    },
-    [loadMoreFromWs, uiPageSize]
+    [fetchSidebarChatsMore, revealBySection, pageSize]
   )
 
   const projectById = useMemo(() => {
     const map = new Map<string, { id: string; name: string }>()
-    snapshot?.projects.forEach((p) => map.set(p.id, p))
+    sidebarData?.projects.forEach((p) => map.set(p.id, p))
     return map
-  }, [snapshot?.projects])
+  }, [sidebarData?.projects])
 
   const renderSection = (
     section: ChatSidebarSnapshot['sectionOrder'][number]
@@ -131,13 +79,13 @@ export function ChatSidebar() {
     if (section.kind === 'project') {
       const sectionKey = section.projectId
       const meta = projectById.get(section.projectId)
-      const bucket = snapshot?.chatsByProjectId[section.projectId]
-      const merged = mergeSnapshotWithExtras(
+      const bucket = sidebarData?.chatsByProjectId[section.projectId]
+      const merged = mergeSidebarDataWithExtras(
         bucket?.items ?? [],
         extras.byProjectId[section.projectId] ?? []
       )
       const rowCount = bucket?.rowCount ?? 0
-      const targetReveal = revealBySection[sectionKey] ?? uiPageSize
+      const targetReveal = revealBySection[sectionKey] ?? pageSize
       const shown = merged.slice(0, Math.min(targetReveal, merged.length))
       const showLoadMoreButton =
         merged.length > 0 &&
@@ -256,13 +204,13 @@ export function ChatSidebar() {
     }
 
     const sectionKey = NO_PROJECT_KEY
-    const bucket = snapshot?.noProjectChats
-    const merged = mergeSnapshotWithExtras(
+    const bucket = sidebarData?.noProjectChats
+    const merged = mergeSidebarDataWithExtras(
       bucket?.items ?? [],
       extras.noProject
     )
     const rowCount = bucket?.rowCount ?? 0
-    const targetReveal = revealBySection[sectionKey] ?? uiPageSize
+    const targetReveal = revealBySection[sectionKey] ?? pageSize
     const shown = merged.slice(0, Math.min(targetReveal, merged.length))
     const showLoadMoreButton =
       merged.length > 0 &&
@@ -359,7 +307,7 @@ export function ChatSidebar() {
     )
   }
 
-  const showEmpty = !isLoading && snapshot && snapshot.totalChatCount === 0
+  const showEmpty = !isLoading && sidebarData && sidebarData.totalChatCount === 0
 
   return (
     <Sidebar>
@@ -445,8 +393,8 @@ export function ChatSidebar() {
               </div>
             </SidebarGroupContent>
           </SidebarGroup>
-        ) : snapshot ? (
-          snapshot.sectionOrder.map((section) => renderSection(section))
+        ) : sidebarData ? (
+          sidebarData.sectionOrder.map((section) => renderSection(section))
         ) : null}
       </SidebarContent>
     </Sidebar>

@@ -21,7 +21,9 @@ export const chatsForkRoute = {
       }
 
       // Find the message to fork from
-      const forkMessage = originalChat.Message.find(msg => msg.id === messageId)
+      const forkMessage = originalChat.Message.find(
+        (msg) => msg.id === messageId
+      )
       if (!forkMessage) {
         return new Response(JSON.stringify({ error: 'Message not found' }), {
           status: 404,
@@ -49,9 +51,13 @@ export const chatsForkRoute = {
       })
 
       // Copy messages up to the fork point
-      const messagesToCopy = originalChat.Message.filter(msg => {
-        const messageIndex = originalChat.Message.findIndex(m => m.id === msg.id)
-        const forkMessageIndex = originalChat.Message.findIndex(m => m.id === messageId)
+      const messagesToCopy = originalChat.Message.filter((msg) => {
+        const messageIndex = originalChat.Message.findIndex(
+          (m) => m.id === msg.id
+        )
+        const forkMessageIndex = originalChat.Message.findIndex(
+          (m) => m.id === messageId
+        )
         return messageIndex <= forkMessageIndex
       })
 
@@ -106,7 +112,7 @@ export const chatsForkRoute = {
 
       // Get all forks of this chat
       const forks = await db.chat.findMany({
-        where: { 
+        where: {
           parentChatId: chat.parentChatId,
           userId: currentUser.id,
         },
