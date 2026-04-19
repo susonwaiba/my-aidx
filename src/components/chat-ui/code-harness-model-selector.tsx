@@ -49,7 +49,7 @@ export default function CodeHarnessModelSelector({
           variant="ghost"
           disabled={isLoading}
           className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto gap-1.5 ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer max-w-[9rem] sm:max-w-[11rem]`}
-          onClick={() => setIsOpen((prev: boolean) => !prev)}
+          onClick={() => setIsOpen(!isOpen)}
           title={`Harness model (${CODE_HARNESS_OPTIONS[harness]?.name ?? harness})`}
         >
           <CpuIcon className="size-3.5 shrink-0 opacity-70" />

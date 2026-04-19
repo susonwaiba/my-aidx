@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { LLM_CONFIGS, LLMConfig } from '@/lib/llmConfig'
 import {
   Popover,
@@ -21,10 +21,12 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [modelSearchQuery, setModelSearchQuery] = useState('')
 
-  // Filter models based on search query
-  const filteredModels: LLMConfig[] = Object.values(LLM_CONFIGS).filter(
-    (config) =>
-      config.name.toLowerCase().includes(modelSearchQuery.toLowerCase())
+  const filteredModels: LLMConfig[] = useMemo(
+    () =>
+      Object.values(LLM_CONFIGS).filter((config) =>
+        config.name.toLowerCase().includes(modelSearchQuery.toLowerCase())
+      ),
+    [modelSearchQuery]
   )
 
   return (
@@ -34,13 +36,11 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
           variant="ghost"
           disabled={isLoading}
           className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
-          onClick={() => setIsOpen((prev: boolean) => !prev)}
+          onClick={() => setIsOpen(!isOpen)}
         >
           {chatSessionConfig.selectedModel
             ? LLM_CONFIGS[chatSessionConfig.selectedModel]?.name
-            : Object.keys(LLM_CONFIGS)[0]
-              ? (Object.keys(LLM_CONFIGS)[0] as any)?.name
-              : 'Unknown'}
+            : 'Unknown'}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-84 p-0 mr-2">

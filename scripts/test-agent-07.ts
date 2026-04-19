@@ -1,17 +1,16 @@
-import { createAgent, tool } from 'langchain'
-import { getOllamaModel } from '../src/llm/models/ollama'
 import z from 'zod'
+import { createAgent, tool } from 'langchain'
+import { getOllamaModel } from '@/llm/models/ollama'
 
 const getWeather = tool(
-  (input) => {
-    const result = `It's always sunny in ${input.city}!`
-    return result
+  async ({ city }) => {
+    return `The weather in ${city} is always sunny!`
   },
   {
     name: 'get_weather',
-    description: 'Get the weather for a given city',
+    description: 'Get weather for a given city.',
     schema: z.object({
-      city: z.string().describe('The city to get the weather for'),
+      city: z.string(),
     }),
   }
 )
@@ -23,25 +22,11 @@ const agent = createAgent({
   tools: [getWeather],
 })
 
-// console.log(
-//   await agent.invoke({
-//     messages: [{ role: 'user', content: "What's the weather in Tokyo?" }],
-//   })
-// )
-
-console.log('--> starting')
-
 for await (const chunk of await agent.stream(
-  { messages: [{ role: 'user', content: "What's the weather in Tokyo?" }] },
-  { streamMode: 'messages' }
+  { messages: [{ role: 'user', content: 'what is the weather in sf' }] },
+  { streamMode: 'updates' }
 )) {
   const [step, content] = Object.entries(chunk)[0]
-  process.stdout.write(content.content)
-
-  // console.log(`chunk: ${JSON.stringify(chunk, null, 2)}`)
-
-  // const [step, content] = Object.entries(chunk)[0]
-  // console.log(`step: ${step}`)
-  // console.log(`content: ${JSON.stringify(content, null, 2)}`)
+  console.log(`step: ${step}`)
+  console.log(`content: ${JSON.stringify(content, null, 2)}`)
 }
-console.log('--> ended')

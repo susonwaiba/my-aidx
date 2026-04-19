@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Popover,
   PopoverContent,
@@ -6,7 +6,7 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { CheckIcon } from 'lucide-react'
-import { useChatSessionContext, CodeHarness } from '@/context/chat-session'
+import { useChatSessionContext } from '@/context/chat-session'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
@@ -33,12 +33,6 @@ export default function CodeHarnessSelector({
   )
   const selectedOption = CODE_HARNESS_OPTIONS[selectedHarness]
 
-  useEffect(() => {
-    if (isHarnessLocked) {
-      setIsOpen(false)
-    }
-  }, [isHarnessLocked])
-
   return (
     <Popover
       open={isOpen}
@@ -62,7 +56,7 @@ export default function CodeHarnessSelector({
           }
           onClick={() => {
             if (!isHarnessLocked) {
-              setIsOpen((prev: boolean) => !prev)
+              setIsOpen(!isOpen)
             }
           }}
         >

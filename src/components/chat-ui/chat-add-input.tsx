@@ -1,3 +1,4 @@
+import type { ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { ClockPlusIcon, GlobeIcon, PaperclipIcon, PlusIcon } from 'lucide-react'
 import {
@@ -10,12 +11,12 @@ import {
 
 interface ChatAddInputProps {
   isLoading?: boolean
-  handleFileChange?: any
+  onFileChange?: (e: ChangeEvent<HTMLInputElement>) => void
 }
 
 export default function ChatAddInput({
   isLoading,
-  handleFileChange,
+  onFileChange,
 }: ChatAddInputProps) {
   return (
     <DropdownMenu>
@@ -23,18 +24,18 @@ export default function ChatAddInput({
         <Button
           variant="ghost"
           disabled={isLoading}
-          className={`text-foreground/50 hover:text-foreground rounded-full h-9 w-9 cursor-pointer`}
+          className="text-foreground/50 hover:text-foreground rounded-full h-9 w-9 cursor-pointer"
         >
           <PlusIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-54">
         <DropdownMenuGroup>
-          <DropdownMenuItem className="py-2">
+          <DropdownMenuItem className="py-2" disabled>
             <ClockPlusIcon className="size-4" />
             Reference chats
           </DropdownMenuItem>
-          <DropdownMenuItem className="py-2">
+          <DropdownMenuItem className="py-2" disabled>
             <GlobeIcon className="size-4" />
             Attach webpage
           </DropdownMenuItem>
@@ -43,7 +44,7 @@ export default function ChatAddInput({
               <input
                 type="file"
                 multiple
-                onChange={handleFileChange}
+                onChange={onFileChange}
                 className="hidden"
                 id="file-upload"
               />

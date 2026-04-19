@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { LLM_CONFIGS, LLM_DEFAULT_MODEL, LLMConfigTool } from '@/lib/llmConfig'
 import {
   Popover,
@@ -36,12 +36,14 @@ export default function ChatSessionConfig({
   const modelId = chatSessionConfig.selectedModel || LLM_DEFAULT_MODEL
   const modelTools = LLM_CONFIGS[modelId]?.tools ?? {}
 
-  // Filter tools based on search query
-  const filteredTools: LLMConfigTool[] = Object.values(modelTools).filter(
-    (tool) => tool.name.toLowerCase().includes(toolSearchQuery.toLowerCase())
+  const filteredTools: LLMConfigTool[] = useMemo(
+    () =>
+      Object.values(modelTools).filter((tool) =>
+        tool.name.toLowerCase().includes(toolSearchQuery.toLowerCase())
+      ),
+    [modelTools, toolSearchQuery]
   )
 
-  // Get enabled tools from session config
   const enabledTools = chatSessionConfig.allowedTools || []
 
   if (Object.keys(modelTools).length === 0) {
@@ -56,7 +58,7 @@ export default function ChatSessionConfig({
             variant="ghost"
             disabled={isLoading}
             className={`text-foreground/50 hover:text-foreground px-2.5 rounded-full ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
-            onClick={() => setIsOpen((prev: boolean) => !prev)}
+            onClick={() => setIsOpen(!isOpen)}
           >
             <div className="flex items-center gap-2">
               <div className="py-2">

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,14 +15,14 @@ import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import ChatAddInput from '@/components/chat-ui/chat-add-input'
 import { ProjectType } from '@/lib/project-type'
+import { useFileAttachment } from '@/hooks/use-file-attachment'
 
 export function ChatInput() {
   const { sendChatMessage, cancelGeneration } = useWebSocketContext()
   const { selectedProject, selectedChat } = useChatSidebarContext()
   const { isGenerating, chatSessionConfig } = useChatSessionContext()
   const [input, setInput] = useState('')
-  const [files, setFiles] = useState<File[]>([])
-  const uploadInputRef = useRef<HTMLInputElement>(null)
+  const { files, handleFileChange, handleRemoveFile, clearFiles } = useFileAttachment()
 
   const handleSubmit = () => {
     if (input.trim() || files.length > 0) {
@@ -34,27 +34,13 @@ export function ChatInput() {
         config: chatSessionConfig,
       })
       setInput('')
-      setFiles([])
+      clearFiles()
     }
   }
 
   const handleCancelGeneration = () => {
     if (selectedChat?.id) {
       cancelGeneration(selectedChat.id)
-    }
-  }
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files) {
-      const newFiles = Array.from(event.target.files)
-      setFiles((prev) => [...prev, ...newFiles])
-    }
-  }
-
-  const handleRemoveFile = (index: number) => {
-    setFiles((prev) => prev.filter((_, i) => i !== index))
-    if (uploadInputRef?.current) {
-      uploadInputRef.current.value = ''
     }
   }
 
@@ -100,7 +86,7 @@ export function ChatInput() {
         <div className="flex items-center gap-2">
           <ChatAddInput
             isLoading={isGenerating}
-            handleFileChange={handleFileChange}
+            onFileChange={handleFileChange}
           />
           {isGenerating ? (
             <PromptInputAction tooltip={'Stop generation'}>

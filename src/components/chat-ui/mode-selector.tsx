@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Popover,
   PopoverContent,
@@ -7,7 +7,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { CheckIcon } from 'lucide-react'
 import { useChatSessionContext, ChatMode } from '@/context/chat-session'
-import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { MODE_OPTIONS } from '@/components/chat-ui/mode-options'
 
 interface ModeSelectorProps {
@@ -17,51 +16,26 @@ interface ModeSelectorProps {
 export default function ModeSelector({
   isLoading,
 }: ModeSelectorProps) {
-  const { selectedChat } = useChatSidebarContext()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
 
   // For now, mode is not locked - this can be added later if needed
-  const isModeLocked = false
   const selectedMode = chatSessionConfig.mode || ChatMode.NORMAL
 
-  // Optional: add mode-specific helpers here later
-  const isResearchMode = selectedMode === ChatMode.RESEARCH
-  const isAskMode = selectedMode === ChatMode.ASK
   const selectedOption = MODE_OPTIONS[selectedMode]
-
-  useEffect(() => {
-    if (isModeLocked) {
-      setIsOpen(false)
-    }
-  }, [isModeLocked])
 
   return (
     <Popover
       open={isOpen}
-      onOpenChange={(open: boolean) => {
-        if (isModeLocked) {
-          return
-        }
-        setIsOpen(open)
-      }}
+      onOpenChange={setIsOpen}
       modal={true}
     >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          disabled={isLoading || isModeLocked}
-          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto gap-2 ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} ${isModeLocked ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'}`}
-          title={
-            isModeLocked
-              ? 'Mode is fixed for this chat'
-              : undefined
-          }
-          onClick={() => {
-            if (!isModeLocked) {
-              setIsOpen((prev: boolean) => !prev)
-            }
-          }}
+          disabled={isLoading}
+          className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto gap-2 ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
+          onClick={() => setIsOpen(!isOpen)}
         >
           <span>{selectedOption?.name || 'Select Mode'}</span>
         </Button>
