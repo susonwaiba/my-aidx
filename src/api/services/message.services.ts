@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 
 export async function getChatMessages({
   chatId,
@@ -12,7 +12,7 @@ export async function getChatMessages({
     projectId: projectId ?? null,
     deletedAt: null,
   }
-  const items = await db.message.findMany({
+  const items = await prisma.message.findMany({
     where,
     include: {
       MessageTool: true,
@@ -21,7 +21,7 @@ export async function getChatMessages({
       createdAt: 'asc',
     },
   })
-  const rowCount = await db.message.count({
+  const rowCount = await prisma.message.count({
     where,
   })
   return {

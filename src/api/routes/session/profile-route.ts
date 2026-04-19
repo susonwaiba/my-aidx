@@ -1,5 +1,5 @@
 import { BunRequest } from 'bun'
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { profileFormSchema } from '@/lib/zod/profile-schema'
 import { getCurrentUser } from '@/api/lib/auth'
 
@@ -12,7 +12,7 @@ export const profileRoute = {
     const currentUser = await getCurrentUser(req)
     const body = await req.json()
     const validatedBody = profileFormSchema.parse(body)
-    const user = await db.user.update({
+    const user = await prisma.user.update({
       where: { id: currentUser.id },
       data: validatedBody,
     })

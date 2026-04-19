@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { Prisma } from '@generated/prisma'
 import bcrypt from 'bcryptjs'
 
@@ -20,7 +20,7 @@ async function seedUsers() {
     },
   ]
   for (const user of userList) {
-    const alreadyExists = await db.user.findFirst({
+    const alreadyExists = await prisma.user.findFirst({
       where: {
         email: user.email,
       },
@@ -29,7 +29,7 @@ async function seedUsers() {
       console.log(`Error: user ${user.email} already exists, skipping...`)
       continue
     }
-    const created = await db.user.create({
+    const created = await prisma.user.create({
       data: user,
     })
     console.log(`Info: created user ${created.email}`)

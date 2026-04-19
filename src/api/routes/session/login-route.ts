@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { loginFormSchema, LoginFormSchema } from '@/lib/zod/auth-schema'
 import { BunRequest } from 'bun'
 import bcrypt from 'bcryptjs'
@@ -11,7 +11,7 @@ export const loginRoute = {
     const payload = await req.json()
     const data: LoginFormSchema = loginFormSchema.parse(payload)
 
-    const user = await db.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: {
         email: data.email,
       },

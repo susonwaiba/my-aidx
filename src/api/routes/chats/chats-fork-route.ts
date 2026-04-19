@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { getCurrentUser } from '@/api/lib/auth'
 
 export const chatsForkRoute = {
@@ -8,7 +8,7 @@ export const chatsForkRoute = {
       const { chatId, messageId, projectId } = await req.json()
 
       // Verify the original chat exists and belongs to the user
-      const originalChat = await db.chat.findUnique({
+      const originalChat = await prisma.chat.findUnique({
         where: { id: chatId, userId: currentUser.id },
         include: { Message: true },
       })
@@ -38,7 +38,7 @@ export const chatsForkRoute = {
           : null
 
       // Create a new chat as a fork
-      const forkedChat = await db.chat.create({
+      const forkedChat = await prisma.chat.create({
         data: {
           userId: currentUser.id,
           title: `${originalChat.title} (Fork)`,
@@ -63,7 +63,7 @@ export const chatsForkRoute = {
 
       // Copy messages to the new chat
       for (const message of messagesToCopy) {
-        await db.message.create({
+        await prisma.message.create({
           data: {
             userId: currentUser.id,
             projectId: forkedChat.projectId,
@@ -99,7 +99,7 @@ export const chatsForkRoute = {
       const currentUser = await getCurrentUser(req)
 
       // Verify the chat exists and belongs to the user
-      const chat = await db.chat.findUnique({
+      const chat = await prisma.chat.findUnique({
         where: { id: chatId, userId: currentUser.id },
       })
 
@@ -111,7 +111,7 @@ export const chatsForkRoute = {
       }
 
       // Get all forks of this chat
-      const forks = await db.chat.findMany({
+      const forks = await prisma.chat.findMany({
         where: {
           parentChatId: chat.parentChatId,
           userId: currentUser.id,

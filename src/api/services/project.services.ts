@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import type { ProjectFileListPayload } from '@/lib/project-file-list'
 import {
   scanProjectDirectory,
@@ -10,7 +10,7 @@ export async function getProject({ id }: { id: string }) {
     id,
     deletedAt: null,
   }
-  const item = await db.project.findFirst({
+  const item = await prisma.project.findFirst({
     where,
   })
   return item
@@ -30,7 +30,7 @@ async function runProjectFileListSyncForUser({
     fileList: ProjectFileListPayload
   }) => void
 }): Promise<void> {
-  const project = await db.project.findFirst({
+  const project = await prisma.project.findFirst({
     where: { id: projectId, userId, deletedAt: null },
     select: { id: true, type: true, projectPath: true },
   })
@@ -43,7 +43,7 @@ async function runProjectFileListSyncForUser({
   }
 
   const fileList = await scanProjectDirectory(project.projectPath)
-  await db.project.update({
+  await prisma.project.update({
     where: { id: project.id },
     data: { fileList },
   })

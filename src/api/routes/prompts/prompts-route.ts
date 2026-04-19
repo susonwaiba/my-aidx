@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { getCurrentUser } from '@/api/lib/auth'
 import { promptFormSchema } from '@/lib/zod/prompt-schema'
 
@@ -10,7 +10,7 @@ export const promptsRoute = {
       const promptId = searchParams.get('promptId')
 
       if (promptId) {
-        const prompt = await db.prompt.findUnique({
+        const prompt = await prisma.prompt.findUnique({
           where: { id: promptId, userId: currentUser.id },
         })
         if (!prompt) {
@@ -26,7 +26,7 @@ export const promptsRoute = {
       }
 
       // Return all prompts for the user
-      const prompts = await db.prompt.findMany({
+      const prompts = await prisma.prompt.findMany({
         where: { userId: currentUser.id },
         orderBy: {
           createdAt: 'desc',
@@ -51,7 +51,7 @@ export const promptsRoute = {
       const body = await req.json()
       const validatedBody = promptFormSchema.parse(body)
 
-      const prompt = await db.prompt.create({
+      const prompt = await prisma.prompt.create({
         data: {
           userId: currentUser.id,
           title: validatedBody.title,
@@ -79,7 +79,7 @@ export const promptsRoute = {
       const { id, ...data } = body
       const validatedData = promptFormSchema.parse(data)
 
-      const prompt = await db.prompt.findUnique({
+      const prompt = await prisma.prompt.findUnique({
         where: { id, userId: currentUser.id },
       })
 
@@ -90,7 +90,7 @@ export const promptsRoute = {
         })
       }
 
-      const updatedPrompt = await db.prompt.update({
+      const updatedPrompt = await prisma.prompt.update({
         where: { id },
         data: validatedData,
       })
@@ -121,7 +121,7 @@ export const promptsRoute = {
         })
       }
 
-      const prompt = await db.prompt.findUnique({
+      const prompt = await prisma.prompt.findUnique({
         where: { id: promptId, userId: currentUser.id },
       })
 
@@ -132,7 +132,7 @@ export const promptsRoute = {
         })
       }
 
-      await db.prompt.delete({
+      await prisma.prompt.delete({
         where: { id: promptId },
       })
 

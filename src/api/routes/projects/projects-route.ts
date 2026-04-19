@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { getCurrentUser } from '@/api/lib/auth'
 import { projectFormSchema } from '@/lib/zod/project-schema'
 
@@ -10,7 +10,7 @@ export const projectsRoute = {
       const projectId = searchParams.get('projectId')
 
       if (projectId) {
-        const project = await db.project.findUnique({
+        const project = await prisma.project.findUnique({
           where: { id: projectId, userId: currentUser.id },
         })
         if (!project) {
@@ -26,7 +26,7 @@ export const projectsRoute = {
       }
 
       // Return all projects for the user
-      const projects = await db.project.findMany({
+      const projects = await prisma.project.findMany({
         where: {
           userId: currentUser.id,
           deletedAt: null,
@@ -54,7 +54,7 @@ export const projectsRoute = {
       const body = await req.json()
       const validatedBody = projectFormSchema.parse(body)
 
-      const project = await db.project.create({
+      const project = await prisma.project.create({
         data: {
           ...validatedBody,
           userId: currentUser.id,
@@ -93,7 +93,7 @@ export const projectsRoute = {
       const body = await req.json()
       const validatedBody = projectFormSchema.parse(body)
 
-      const project = await db.project.findUnique({
+      const project = await prisma.project.findUnique({
         where: { id: projectId, userId: currentUser.id },
       })
 
@@ -104,7 +104,7 @@ export const projectsRoute = {
         })
       }
 
-      const updatedProject = await db.project.update({
+      const updatedProject = await prisma.project.update({
         where: { id: projectId },
         data: validatedBody,
       })
@@ -138,7 +138,7 @@ export const projectsRoute = {
         )
       }
 
-      const project = await db.project.findUnique({
+      const project = await prisma.project.findUnique({
         where: { id: projectId, userId: currentUser.id },
       })
 
@@ -150,7 +150,7 @@ export const projectsRoute = {
       }
 
       // Soft delete by setting deletedAt
-      await db.project.update({
+      await prisma.project.update({
         where: { id: projectId },
         data: { deletedAt: new Date() },
       })
@@ -171,4 +171,3 @@ export const projectsRoute = {
     }
   },
 }
-

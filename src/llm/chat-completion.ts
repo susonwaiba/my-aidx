@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { mapDbMessagesForLlm } from '@/llm/message-helper'
 import { createCompletion, ProjectInfo } from '@/llm/completion'
 import { Message } from '@generated/prisma'
@@ -62,7 +62,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
   let projectInfo: ProjectInfo | undefined
 
   if (projectId) {
-    const project = await db.project.findUnique({
+    const project = await prisma.project.findUnique({
       where: { id: projectId },
       select: { systemPrompt: true, type: true, projectPath: true },
     })
@@ -72,7 +72,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
     }
   }
 
-  const messages = await db.message.findMany({
+  const messages = await prisma.message.findMany({
     where: {
       chatId,
       deletedAt: null,
@@ -91,7 +91,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
   })
   const formattedMessages = mapDbMessagesForLlm(messages)
 
-  emptyAiMessage = await db.message.create({
+  emptyAiMessage = await prisma.message.create({
     data: {
       userId,
       projectId,
@@ -135,7 +135,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
       project: projectInfo,
       onMessage: async (val) => {
         if (val.id && emptyAiMessage?.responseJson !== null) {
-          emptyAiMessage = await db.message.create({
+          emptyAiMessage = await prisma.message.create({
             data: {
               userId,
               projectId,
@@ -182,7 +182,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
         callbacks.onStreamEnd(endChunk)
 
         if (emptyAiMessage) {
-          emptyAiMessage = await db.message.update({
+          emptyAiMessage = await prisma.message.update({
             where: { id: emptyAiMessage.id },
             data: {
               content: val.content.toString(),
@@ -210,7 +210,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
           }
 
           if (messageId && toolCallId && emptyAiMessage) {
-            const newMessageTool = await db.messageTool.create({
+            const newMessageTool = await prisma.messageTool.create({
               data: {
                 chatId,
                 messageId,

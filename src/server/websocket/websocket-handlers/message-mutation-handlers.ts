@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type {
   EditMessagePayload,
@@ -21,7 +21,7 @@ export async function handleEditMessage(
   try {
     const { chatId, messageId, content } = payload
 
-    const message = await db.message.findFirst({
+    const message = await prisma.message.findFirst({
       where: { id: messageId, chatId, userId, deletedAt: null },
       include: { MessageTool: true },
     })
@@ -44,7 +44,7 @@ export async function handleEditMessage(
       updateData.responseJson = responseJson
     }
 
-    const updatedMessage = await db.message.update({
+    const updatedMessage = await prisma.message.update({
       where: { id: messageId },
       data: updateData,
       include: { MessageTool: true },
@@ -76,7 +76,7 @@ export async function handleForkChat(
   try {
     const { chatId, messageId } = payload
 
-    const sourceChat = await db.chat.findUnique({
+    const sourceChat = await prisma.chat.findUnique({
       where: { id: chatId, userId },
     })
 
@@ -88,7 +88,7 @@ export async function handleForkChat(
       return
     }
 
-    const targetMessage = await db.message.findFirst({
+    const targetMessage = await prisma.message.findFirst({
       where: { id: messageId, chatId, deletedAt: null },
     })
 
@@ -100,7 +100,7 @@ export async function handleForkChat(
       return
     }
 
-    const messagesToCopy = await db.message.findMany({
+    const messagesToCopy = await prisma.message.findMany({
       where: {
         chatId,
         deletedAt: null,
@@ -116,7 +116,7 @@ export async function handleForkChat(
         ? sourceChat.harnessSessionId
         : null
 
-    const forkedChat = await db.chat.create({
+    const forkedChat = await prisma.chat.create({
       data: {
         userId,
         title: `Fork: ${sourceChat.title}`,
@@ -130,7 +130,7 @@ export async function handleForkChat(
     })
 
     for (const msg of messagesToCopy) {
-      const newMessage = await db.message.create({
+      const newMessage = await prisma.message.create({
         data: {
           userId: msg.userId,
           projectId: msg.projectId,
@@ -150,7 +150,7 @@ export async function handleForkChat(
 
       if (msg.MessageTool?.length) {
         for (const tool of msg.MessageTool) {
-          await db.messageTool.create({
+          await prisma.messageTool.create({
             data: {
               chatId: forkedChat.id,
               messageId: newMessage.id,
@@ -187,7 +187,7 @@ export async function handleLikeMessage(
 
   const { chatId, messageId, value } = payload
 
-  const message = await db.message.findFirst({
+  const message = await prisma.message.findFirst({
     where: {
       id: messageId,
       chatId,
@@ -204,7 +204,7 @@ export async function handleLikeMessage(
     return
   }
 
-  await db.message.update({
+  await prisma.message.update({
     where: {
       id: messageId,
       chatId,

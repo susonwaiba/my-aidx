@@ -13,5 +13,12 @@
       "@/*": ["./src/*"],
       "@generated/*": ["./generated/*"]
     }
-  }
+  },
+  "exclude": [
+    "dist",
+    "prisma",
+    "src-tauri",
+    "docker*",
+    "node_modules"
+  ]
 }

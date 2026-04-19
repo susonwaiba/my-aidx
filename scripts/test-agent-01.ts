@@ -1,5 +1,5 @@
 import { createAgent, tool } from 'langchain'
-import { getOllamaModel } from '@/llm/ollama'
+import { getOllamaModel } from '../src/llm/models/ollama'
 import z from 'zod'
 
 const getWeather = tool((input) => `It's always sunny in ${input.city}!`, {

@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { calculateTokenUsage } from '@/llm/token-helper'
 import { coerceCodeHarnessId } from '@/lib/code-harness-session'
 import { ProjectType } from '@/lib/project-type'
@@ -30,7 +30,7 @@ async function resolveCodeHarnessForNewChat(
   if (!projectId) {
     return undefined
   }
-  const project = await db.project.findFirst({
+  const project = await prisma.project.findFirst({
     where: { id: projectId, userId },
     select: { type: true },
   })
@@ -65,7 +65,7 @@ export async function handleChatMessage(
     }
 
     let chat: Chat | null = chatId
-      ? await db.chat.findUnique({
+      ? await prisma.chat.findUnique({
           where: { id: chatId, userId },
         })
       : null
@@ -85,7 +85,7 @@ export async function handleChatMessage(
         projectId,
         config
       )
-      chat = await db.chat.create({
+      chat = await prisma.chat.create({
         data: {
           userId,
           title: title,
@@ -102,7 +102,7 @@ export async function handleChatMessage(
         payload: chat,
       })
     } else {
-      chat = await db.chat.update({
+      chat = await prisma.chat.update({
         where: { id: chat.id },
         data: { isGenerating: true },
       })
@@ -113,7 +113,7 @@ export async function handleChatMessage(
     }
 
     const userTokenUsage = calculateTokenUsage(message)
-    const userMessage = await db.message.create({
+    const userMessage = await prisma.message.create({
       data: {
         userId: chat.userId,
         projectId: chat.projectId,
@@ -159,7 +159,7 @@ export async function handleRegenerateMessage(
     }
 
     let chat: Chat | null = chatId
-      ? await db.chat.findUnique({
+      ? await prisma.chat.findUnique({
           where: { id: chatId, userId },
         })
       : null
@@ -172,7 +172,7 @@ export async function handleRegenerateMessage(
       return
     }
 
-    chat = await db.chat.update({
+    chat = await prisma.chat.update({
       where: { id: chat.id },
       data: { isGenerating: true },
     })
@@ -181,7 +181,7 @@ export async function handleRegenerateMessage(
       payload: chat,
     })
 
-    const targetMessage = await db.message.findFirst({
+    const targetMessage = await prisma.message.findFirst({
       where: {
         id: messageId,
         chatId,
@@ -196,7 +196,7 @@ export async function handleRegenerateMessage(
       return
     }
 
-    await db.message.updateMany({
+    await prisma.message.updateMany({
       where: {
         chatId: chat.id,
         createdAt: {

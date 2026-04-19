@@ -1,12 +1,10 @@
 import { createAgent, tool } from 'langchain'
-import { getOllamaModel } from '@/llm/ollama'
+import { getOllamaModel } from '../src/llm/models/ollama'
 import z from 'zod'
 
 const getWeather = tool(
   (input) => {
-    console.log('TOOL -> getWeather -> input ->', JSON.stringify(input))
     const result = `It's always sunny in ${input.city}!`
-    console.log('TOOL -> getWeather -> Result ->', result)
     return result
   },
   {
@@ -31,7 +29,7 @@ const agent = createAgent({
 //   })
 // )
 
-console.log('')
+console.log('--> starting')
 
 for await (const chunk of await agent.stream(
   { messages: [{ role: 'user', content: "What's the weather in Tokyo?" }] },
@@ -46,4 +44,4 @@ for await (const chunk of await agent.stream(
   // console.log(`step: ${step}`)
   // console.log(`content: ${JSON.stringify(content, null, 2)}`)
 }
-console.log('')
+console.log('--> ended')

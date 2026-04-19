@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { WEBSOCKET_EVENTS } from '@/server/websocket/websocket-events'
 import { CodeHarness } from '@/context/chat-session'
 import type { WebSocketMessage } from '@/server/websocket/websocket-types'
@@ -69,7 +69,7 @@ export async function runCodeHarnessCompletion({
   const codeHarness = (config?.codeHarness as CodeHarness) || CodeHarness.CLAUDE
   const projectPath = projectInfo?.projectPath
 
-  const existingChat = await db.chat.findUnique({
+  const existingChat = await prisma.chat.findUnique({
     where: { id: chatId },
     select: { harnessSessionId: true, harnessForkParentSessionId: true },
   })
@@ -164,7 +164,7 @@ export async function runCodeHarnessCompletion({
           config,
           model
         )
-        await db.message.update({
+        await prisma.message.update({
           where: { id: activeRef.message.id },
           data: {
             content: contentForDb,
@@ -183,7 +183,7 @@ export async function runCodeHarnessCompletion({
             model: segmentModel,
           },
         })
-        const nextMessage = await db.message.create({
+        const nextMessage = await prisma.message.create({
           data: {
             userId,
             projectId,
@@ -202,7 +202,7 @@ export async function runCodeHarnessCompletion({
       onToolResult: async ({ toolUseId, content, isError }) => {
         const status = isError ? 'error' : 'success'
         const responseJson = { content, status }
-        const existing = await db.messageTool.findFirst({
+        const existing = await prisma.messageTool.findFirst({
           where: {
             messageId: activeRef.message.id,
             toolCallId: toolUseId,
@@ -210,11 +210,11 @@ export async function runCodeHarnessCompletion({
           },
         })
         const row = existing
-          ? await db.messageTool.update({
+          ? await prisma.messageTool.update({
               where: { id: existing.id },
               data: { responseJson },
             })
-          : await db.messageTool.create({
+          : await prisma.messageTool.create({
               data: {
                 chatId,
                 messageId: activeRef.message.id,
@@ -246,7 +246,7 @@ export async function runCodeHarnessCompletion({
 
   const sessionForChat = harnessResult.sessionId ?? capturedSessionId
 
-  await db.chat.update({
+  await prisma.chat.update({
     where: { id: chatId },
     data: {
       codeHarness,
@@ -288,7 +288,7 @@ export async function runCodeHarnessCompletion({
   }
   callbacks.onStreamEnd(endChunk)
 
-  await db.message.update({
+  await prisma.message.update({
     where: { id: activeRef.message.id },
     data: {
       content: finalContentForDb,

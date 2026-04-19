@@ -1,7 +1,7 @@
 import { UnauthorizedError } from '@/lib/errors'
 import { BunRequest } from 'bun'
 import { env } from '@/env'
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import {
   generateAccessToken,
   TOKEN_EXPIRES_IN,
@@ -22,7 +22,7 @@ export const refreshTokenRoute = {
       }
 
       // Verify user still exists in database
-      const user = await db.user.findUnique({
+      const user = await prisma.user.findUnique({
         where: { id: currentUser.id },
       })
 

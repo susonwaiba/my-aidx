@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import type { Chat } from '@generated/prisma'
 import type { SidebarData } from '@/types/chat-sidebar'
 
@@ -22,7 +22,7 @@ export async function getSidebarSnapshot(
   const chatWhere = { userId, deletedAt: null }
 
   const [projectsWithChats, noProjectChats, totalChatCount, allChatCounts] = await Promise.all([
-    db.project.findMany({
+    prisma.project.findMany({
       where: { userId, deletedAt: null },
       include: {
         Chat: {
@@ -32,13 +32,13 @@ export async function getSidebarSnapshot(
         },
       },
     }),
-    db.chat.findMany({
+    prisma.chat.findMany({
       where: { ...chatWhere, projectId: null },
       orderBy: { updatedAt: 'desc' },
       take: chatsPerBucket,
     }),
-    db.chat.count({ where: chatWhere }),
-    db.chat.groupBy({
+    prisma.chat.count({ where: chatWhere }),
+    prisma.chat.groupBy({
       by: ['projectId'],
       where: chatWhere,
       _count: { _all: true },
@@ -109,13 +109,13 @@ export async function getSidebarChatsMore(
   const skip = Math.max(0, Math.floor(params.skip))
 
   const [items, rowCount] = await Promise.all([
-    db.chat.findMany({
+    prisma.chat.findMany({
       where,
       orderBy: { updatedAt: 'desc' },
       skip,
       take,
     }),
-    db.chat.count({ where }),
+    prisma.chat.count({ where }),
   ])
 
   return { items, rowCount }

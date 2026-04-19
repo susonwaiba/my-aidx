@@ -1,4 +1,4 @@
-import { db } from '@/api/lib/db'
+import { prisma } from '@/api/lib/prisma'
 import { readProjectAgentsMdSnippet } from '@/api/lib/load-project-agents-md'
 import {
   systemPromptCodingAgent,
@@ -40,7 +40,7 @@ export async function generateAIResponse(
     let systemPrompt = systemPromptHelpfulAssistant
 
     if (chat.projectId) {
-      const project = await db.project.findUnique({
+      const project = await prisma.project.findUnique({
         where: { id: chat.projectId },
         select: {
           systemPrompt: true,
@@ -140,7 +140,7 @@ export async function generateAIResponse(
     }
   } finally {
     clearUserGeneration(chat.userId, chat.id)
-    const updatedChat = await db.chat.update({
+    const updatedChat = await prisma.chat.update({
       where: { id: chat.id },
       data: { isGenerating: false },
     })
