@@ -42,6 +42,23 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
     )
   }, [props.toolPart])
 
+  const toolShortInput = useMemo(() => {
+    if ((props?.toolPart?.input as any)?.description) {
+      return (props?.toolPart?.input as any)?.description
+    }
+    if ((props?.toolPart?.input as any)?.command) {
+      return (props?.toolPart?.input as any)?.command
+    }
+    if ((props?.toolPart?.input as any)?.relativePath) {
+      return (props?.toolPart?.input as any)?.relativePath
+    } else if ((props?.toolPart?.input as any)?.filePath) {
+      return (props?.toolPart?.input as any)?.filePath
+    } else if ((props?.toolPart?.input as any)?.file_path) {
+      return (props?.toolPart?.input as any)?.file_path
+    }
+    return JSON.stringify(props?.toolPart?.input ?? {})
+  }, [props.toolPart, toolInput])
+
   const toolOutput = useMemo(() => {
     if (typeof props?.toolPart?.output === 'string') {
       if (
@@ -77,11 +94,9 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
           {props?.toolPart?.type}
         </span>
         <span>-</span>
-        <span className="text-xs line-clamp-1">
-          {JSON.stringify(props?.toolPart?.input ?? '{}')}
-        </span>
+        <span className="text-xs line-clamp-1">{toolShortInput}</span>
         <div
-          className="cursor-pointer"
+          className="cursor-pointer hover:bg-primary-foreground/50 p-0.5 rounded-lg"
           onClick={() => {
             setIsOpen(!isOpen)
           }}
@@ -94,7 +109,7 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
         </div>
       </div>
       {isOpen ? (
-        <div className="text-xs w-full border-1 border-primary-foreground rounded-lg p-4">
+        <div className="text-xs w-full border-1 border-primary-foreground/50 hover:border-primary-foreground rounded-lg p-3">
           <div className="relative mb-2">
             <div className="font-bold mb-1">Input:</div>
             <CopyToClipboard

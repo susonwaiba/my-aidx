@@ -110,7 +110,7 @@ export function ChatMessage({
   return (
     <Message
       key={`msg-${message.id}`}
-      className={`mb-4 group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+      className={`${hideAssistantProfile ? '' : 'mb-4'} group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
     >
       <div className={message.role === 'user' ? 'max-w-full' : 'w-full'}>
         {message.role === 'assistant' ? (
