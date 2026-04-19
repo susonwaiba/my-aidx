@@ -1,13 +1,8 @@
 import { Message, MessageAvatar } from '@/components/ui/message'
 import { Markdown } from '@/components/prompt-kit/markdown'
-import { Tool } from '@/components/prompt-kit/tool'
-import { TerminalTool } from './terminal-tool'
 import { Loader } from '@/components/ui/loader'
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningTrigger,
-} from '@/components/ui/reasoning'
+import { ChatMessageToolCalls } from './chat-message-tool-calls'
+import { Reasoning } from '@/components/chat-ui/message/reasoning'
 import { safeMarkdownString } from '@/lib/chat-helper'
 import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { formatDateTime } from '@/lib/formatters'
@@ -127,30 +122,19 @@ export function ChatMessage({
             </div>
           </div>
         )}
-        {message.role === 'assistant' &&
-        (message.responseJson as any)?.additional_kwargs?.reasoning_content ? (
-          <Reasoning
-            isStreaming={true}
-            // isStreaming={isLastMessage && isGenerating}
-            className="md:px-10 pt-2 md:pt-0"
-          >
-            <ReasoningTrigger className="text-sm">
-              <span className="text-muted-foreground">Show reasoning</span>
-            </ReasoningTrigger>
-            <ReasoningContent className="border-l-2 border-l-slate-200 px-2 dark:border-l-slate-700 whitespace-pre-line">
-              {safeMarkdownString(
-                (
-                  message.responseJson as {
-                    additional_kwargs?: { reasoning_content?: unknown }
-                  }
-                )?.additional_kwargs?.reasoning_content
-              )}
-            </ReasoningContent>
-          </Reasoning>
-        ) : null}
         <div
           className={`flex flex-col ${message.role === 'user' ? 'items-end' : ''} md:px-10`}
         >
+          {message.role === 'assistant' &&
+          (message.responseJson as any)?.additional_kwargs
+            ?.reasoning_content ? (
+            <Reasoning
+              content={
+                (message.responseJson as any)?.additional_kwargs
+                  ?.reasoning_content
+              }
+            />
+          ) : null}
           <div
             className={`prose prose-sm md:prose-base dark:prose-invert max-w-full ${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg' : ''}`}
           >
@@ -165,116 +149,11 @@ export function ChatMessage({
               message.content
             )}
           </div>
-          {(message?.responseJson as any)?.tool_calls?.map(
-            (item: any, tIndex: number) => {
-              const messageTool = message?.MessageTool?.find(
-                (val) => val.toolCallId === item.id
-              )
-              const stored = messageTool?.responseJson as
-                | { content?: unknown; status?: string }
-                | undefined
-              const responseContent = stored?.content
-              const isTerminal =
-                item?.name === 'Bash' || item?.name === 'execute_terminal'
-
-              /** DB row uses { content, status }; empty content is valid (e.g. Gemini tool_result output: ""). */
-              const topLevelStatus = stored?.status
-              const hasTopLevelResult =
-                topLevelStatus === 'success' || topLevelStatus === 'error'
-
-              if (isTerminal) {
-                let stdout: string | undefined
-                let stderr: string | undefined
-                let exitCode: number | undefined
-                let embeddedStatus: string | undefined
-
-                if (typeof responseContent === 'string') {
-                  try {
-                    const parsed = JSON.parse(responseContent)
-                    stdout = parsed.stdout
-                    stderr = parsed.stderr
-                    exitCode = parsed.exitCode
-                    embeddedStatus = parsed.status
-                  } catch {
-                    stdout = responseContent
-                  }
-                } else if (
-                  responseContent &&
-                  typeof responseContent === 'object'
-                ) {
-                  stdout = (responseContent as any).stdout
-                  stderr = (responseContent as any).stderr
-                  exitCode = (responseContent as any).exitCode
-                  embeddedStatus = (responseContent as any).status
-                }
-
-                const resolvedStatus = hasTopLevelResult
-                  ? topLevelStatus
-                  : embeddedStatus
-                const isComplete =
-                  resolvedStatus === 'success' || resolvedStatus === 'error'
-
-                let displayExitCode = exitCode
-                if (
-                  displayExitCode === undefined &&
-                  resolvedStatus === 'success'
-                ) {
-                  displayExitCode = 0
-                }
-                if (
-                  displayExitCode === undefined &&
-                  resolvedStatus === 'error'
-                ) {
-                  displayExitCode = 1
-                }
-
-                return (
-                  <TerminalTool
-                    key={tIndex}
-                    defaultOpen={true}
-                    // defaultOpen={isLastMessage}
-                    className="w-full max-w-md mb-4"
-                    toolName={item?.name}
-                    toolCallId={item.id}
-                    command={item?.args?.command ?? ''}
-                    state={
-                      isComplete
-                        ? resolvedStatus === 'success'
-                          ? 'output-available'
-                          : 'output-error'
-                        : 'input-streaming'
-                    }
-                    stdout={stdout}
-                    stderr={stderr}
-                    exitCode={displayExitCode}
-                  />
-                )
-              }
-
-              const isGenericComplete = hasTopLevelResult
-
-              return (
-                <Tool
-                  key={tIndex}
-                  defaultOpen={true}
-                  // defaultOpen={isLastMessage}
-                  className="w-full max-w-md mb-4"
-                  toolPart={{
-                    type: item?.name ?? '',
-                    state: isGenericComplete
-                      ? topLevelStatus === 'success'
-                        ? 'output-available'
-                        : 'output-error'
-                      : 'input-streaming',
-                    input: item?.args ?? {},
-                    toolCallId: item.id,
-                    output: responseContent as any,
-                  }}
-                />
-              )
-            }
-          )}
-
+          <ChatMessageToolCalls
+            toolCalls={(message?.responseJson as any)?.tool_calls ?? []}
+            messageTools={message?.MessageTool}
+            isLastMessage={isLastMessage}
+          />
           {(message.role === 'assistant' || message.role === 'tool') &&
           isLastMessage &&
           isGenerating ? (

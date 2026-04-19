@@ -6,15 +6,15 @@ export const toolErrorsMiddleware = createMiddleware({
     try {
       return await handler(request)
     } catch (error) {
-      const errorMessage = error instanceof Error 
-        ? error.message 
-        : String(error)
-      const truncatedMessage = errorMessage.length > 500 
-        ? errorMessage.slice(0, 500) + '...' 
-        : errorMessage
-      
+      const errorMessage =
+        error instanceof Error ? error.message : String(error)
+      const truncatedMessage =
+        errorMessage.length > 500
+          ? errorMessage.slice(0, 500) + '...'
+          : errorMessage
+
       return new ToolMessage({
-        content: `Tool error: Please check your input and try again. (${truncatedMessage})`,
+        content: `${truncatedMessage}`,
         tool_call_id: request.toolCall.id ?? 'unknown',
         status: 'error',
       })

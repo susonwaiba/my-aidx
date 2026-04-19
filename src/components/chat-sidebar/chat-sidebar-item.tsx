@@ -58,7 +58,7 @@ export function ChatSidebarItem({
             <DotIcon className="size-4 text-muted-foreground" />
           )}
           <Link
-            className="grow line-clamp-1 text-ellipsis py-1"
+            className="grow py-1"
             to={
               linkProjectId !== undefined
                 ? `/p/${linkProjectId}/c/${chat.id}`
@@ -69,7 +69,7 @@ export function ChatSidebarItem({
               setIsGenerating(!!chat.isGenerating)
             }}
           >
-            {chat.title}
+            <span className="text-xs line-clamp-1">{chat.title}</span>
           </Link>
           <div className="pr-2">
             <div>

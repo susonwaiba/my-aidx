@@ -54,13 +54,22 @@ export function ChatSidebar() {
   )
 
   const handleLoadMore = useCallback(
-    async (sectionKey: string, merged: Chat[], rowCount: number, projectId: string | null) => {
+    async (
+      sectionKey: string,
+      merged: Chat[],
+      rowCount: number,
+      projectId: string | null
+    ) => {
       const nextReveal = (revealBySection[sectionKey] ?? pageSize) + pageSize
       setRevealBySection((prev) => ({ ...prev, [sectionKey]: nextReveal }))
 
       if (nextReveal >= merged.length && merged.length < rowCount) {
         setLoadMoreLoadingKey((k) => k ?? projectId ?? NO_PROJECT_KEY)
-        await fetchSidebarChatsMore({ projectId, skip: merged.length, limit: pageSize })
+        await fetchSidebarChatsMore({
+          projectId,
+          skip: merged.length,
+          limit: pageSize,
+        })
         setLoadMoreLoadingKey(null)
       }
     },
@@ -102,7 +111,7 @@ export function ChatSidebar() {
               <FolderIcon className="size-3.5 shrink-0 opacity-70" />
               <Link
                 to={`/p/${section.projectId}`}
-                className="truncate hover:underline text-sm grow line-clamp-1 text-ellipsis"
+                className="truncate hover:underline text-sm grow line-clamp-1"
                 title={meta?.name ?? 'Project'}
               >
                 {meta?.name ?? 'Project'}
@@ -307,7 +316,8 @@ export function ChatSidebar() {
     )
   }
 
-  const showEmpty = !isLoading && sidebarData && sidebarData.totalChatCount === 0
+  const showEmpty =
+    !isLoading && sidebarData && sidebarData.totalChatCount === 0
 
   return (
     <Sidebar>
