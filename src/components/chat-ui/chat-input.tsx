@@ -8,7 +8,6 @@ import {
 } from '@/components/prompt-kit/prompt-input'
 import { AtFileAutocompleteTextarea } from '@/components/chat-ui/at-file-autocomplete-textarea'
 import ModelSelector from '@/components/chat-ui/model-selector'
-import ChatSessionConfig from '@/components/chat-ui/chat-session-config'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
@@ -16,13 +15,16 @@ import { useChatSidebarContext } from '@/context/chat-sidebar'
 import ChatAddInput from '@/components/chat-ui/chat-add-input'
 import { ProjectType } from '@/lib/project-type'
 import { useFileAttachment } from '@/hooks/use-file-attachment'
+import ModeSelector from '@/components/chat-ui/mode-selector'
+import { ThinkingSelector } from '@/components/chat-ui/thinking-selector'
 
 export function ChatInput() {
   const { sendChatMessage, cancelGeneration } = useWebSocketContext()
   const { selectedProject, selectedChat } = useChatSidebarContext()
   const { isGenerating, chatSessionConfig } = useChatSessionContext()
   const [input, setInput] = useState('')
-  const { files, handleFileChange, handleRemoveFile, clearFiles } = useFileAttachment()
+  const { files, handleFileChange, handleRemoveFile, clearFiles } =
+    useFileAttachment()
 
   const handleSubmit = () => {
     if (input.trim() || files.length > 0) {
@@ -80,14 +82,15 @@ export function ChatInput() {
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
         <div className="flex items-center gap-1">
-          <ModelSelector isLoading={isGenerating} />
-          <ChatSessionConfig isLoading={isGenerating} />
-        </div>
-        <div className="flex items-center gap-2">
           <ChatAddInput
             isLoading={isGenerating}
             onFileChange={handleFileChange}
           />
+          <ModeSelector isLoading={isGenerating} />
+          <ModelSelector isLoading={isGenerating} />
+          <ThinkingSelector />
+        </div>
+        <div className="flex items-center gap-2">
           {isGenerating ? (
             <PromptInputAction tooltip={'Stop generation'}>
               <Button

@@ -62,7 +62,12 @@ export async function generateAIResponse(
       ) {
         systemPrompt = project.systemPrompt
       } else if (project) {
-        systemPrompt = systemPromptCodingAgent
+        systemPrompt = project.projectPath
+          ? `${systemPromptCodingAgent}
+- Current working directory
+${project.projectPath}
+`
+          : systemPromptCodingAgent
       }
 
       if (

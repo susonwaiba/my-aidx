@@ -29,7 +29,7 @@ export default function ChatAddInput({
           <PlusIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-54">
+      <DropdownMenuContent className="w-54">
         <DropdownMenuGroup>
           <DropdownMenuItem className="py-2" disabled>
             <ClockPlusIcon className="size-4" />

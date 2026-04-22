@@ -105,6 +105,37 @@ export const BASIC_LLM_MODES: Record<string, LLMConfigMode> = {
   },
 }
 
+export const LLM_CHATGPT_THINKING_EFFORTS: { key: string; label: string }[] = [
+  {
+    key: '',
+    label: 'Default',
+  },
+  {
+    key: 'none',
+    label: 'None',
+  },
+  {
+    key: 'minimal',
+    label: 'Minimal',
+  },
+  {
+    key: 'low',
+    label: 'Low',
+  },
+  {
+    key: 'medium',
+    label: 'Medium',
+  },
+  {
+    key: 'high',
+    label: 'High',
+  },
+  {
+    key: 'xhigh',
+    label: 'Extra High',
+  },
+]
+
 export const LLM_CONFIGS: Record<string, LLMConfig> = {
   'qwen3.5:9b': {
     id: 'qwen3.5:9b',
@@ -226,32 +257,7 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     description: 'OpenAI',
     provider: LLMProvider.OPENAI,
     features: {
-      thinkingEffortOptions: [
-        {
-          key: 'none',
-          label: 'None',
-        },
-        {
-          key: 'minimal',
-          label: 'Minimal',
-        },
-        {
-          key: 'low',
-          label: 'Low',
-        },
-        {
-          key: 'medium',
-          label: 'Medium',
-        },
-        {
-          key: 'high',
-          label: 'High',
-        },
-        {
-          key: 'xhigh',
-          label: 'Extra High',
-        },
-      ],
+      thinkingEffortOptions: LLM_CHATGPT_THINKING_EFFORTS,
       tools: true,
       vision: true,
       modes: true,
@@ -266,32 +272,7 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     description: 'OpenAI',
     provider: LLMProvider.OPENAI,
     features: {
-      thinkingEffortOptions: [
-        {
-          key: 'none',
-          label: 'None',
-        },
-        {
-          key: 'minimal',
-          label: 'Minimal',
-        },
-        {
-          key: 'low',
-          label: 'Low',
-        },
-        {
-          key: 'medium',
-          label: 'Medium',
-        },
-        {
-          key: 'high',
-          label: 'High',
-        },
-        {
-          key: 'xhigh',
-          label: 'Extra High',
-        },
-      ],
+      thinkingEffortOptions: LLM_CHATGPT_THINKING_EFFORTS,
       tools: true,
       vision: true,
       modes: true,
@@ -306,32 +287,7 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     description: 'OpenAI',
     provider: LLMProvider.OPENAI,
     features: {
-      thinkingEffortOptions: [
-        {
-          key: 'none',
-          label: 'None',
-        },
-        {
-          key: 'minimal',
-          label: 'Minimal',
-        },
-        {
-          key: 'low',
-          label: 'Low',
-        },
-        {
-          key: 'medium',
-          label: 'Medium',
-        },
-        {
-          key: 'high',
-          label: 'High',
-        },
-        {
-          key: 'xhigh',
-          label: 'Extra High',
-        },
-      ],
+      thinkingEffortOptions: LLM_CHATGPT_THINKING_EFFORTS,
       tools: true,
       vision: true,
       modes: true,
@@ -346,32 +302,7 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     description: 'OpenAI',
     provider: LLMProvider.OPENAI,
     features: {
-      thinkingEffortOptions: [
-        {
-          key: 'none',
-          label: 'None',
-        },
-        {
-          key: 'minimal',
-          label: 'Minimal',
-        },
-        {
-          key: 'low',
-          label: 'Low',
-        },
-        {
-          key: 'medium',
-          label: 'Medium',
-        },
-        {
-          key: 'high',
-          label: 'High',
-        },
-        {
-          key: 'xhigh',
-          label: 'Extra High',
-        },
-      ],
+      thinkingEffortOptions: LLM_CHATGPT_THINKING_EFFORTS,
       tools: true,
       vision: true,
       modes: true,

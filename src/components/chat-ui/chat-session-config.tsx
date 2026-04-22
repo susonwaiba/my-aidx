@@ -7,19 +7,11 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { BrainIcon, CheckIcon, Settings2Icon, XIcon } from 'lucide-react'
+import { Settings2Icon, XIcon } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Badge } from '@/components/ui/badge'
 import { useChatSessionContext } from '@/context/chat-session'
 import { useIsMobile } from '@/hooks/use-mobile'
 import CodeHarnessSelector from '@/components/chat-ui/code-harness-selector'
-import ModeSelector from '@/components/chat-ui/mode-selector'
 
 interface ChatSessionConfigProps {
   isLoading?: boolean
@@ -169,85 +161,11 @@ export default function ChatSessionConfig({
               )}
               <div className="flex justify-center items-center">
                 <CodeHarnessSelector isLoading={isLoading} />
-                <ModeSelector isLoading={isLoading} />
               </div>
             </div>
           </div>
         </PopoverContent>
       </Popover>
-      {chatSessionConfig?.selectedModel ? (
-        <>
-          {LLM_CONFIGS[chatSessionConfig.selectedModel]?.features?.thinking ? (
-            <Badge
-              variant={chatSessionConfig?.think ? 'secondary' : 'outline'}
-              className={`py-3 pl-3 pr-4 flex items-center gap-1 ${chatSessionConfig?.think ? 'text-foreground/70' : 'text-foreground/50'} hover:text-foreground cursor-pointer border-border `}
-              onClick={() => {
-                setChatSessionConfig({
-                  ...chatSessionConfig,
-                  think: !chatSessionConfig?.think,
-                })
-              }}
-              title={
-                chatSessionConfig?.think
-                  ? 'Disable Thinking'
-                  : 'Enable Thinking'
-              }
-            >
-              <BrainIcon className="size-4" />
-              <span>Thinking</span>
-            </Badge>
-          ) : LLM_CONFIGS[chatSessionConfig?.selectedModel]?.features
-              ?.thinkingEffortOptions ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger className="outline-0 cursor-pointer">
-                <Badge
-                  variant={'outline'}
-                  className="py-1.5 pl-2 pr-3 flex items-center gap-1.5 text-foreground/50 hover:text-foreground"
-                >
-                  <BrainIcon className="size-4" />
-                  <span>
-                    {(() => {
-                      const item = LLM_CONFIGS[
-                        chatSessionConfig?.selectedModel
-                      ].features?.thinkingEffortOptions?.find(
-                        (val) => val.key === chatSessionConfig?.thinkingEffort
-                      )
-                      return item?.label
-                    })()}
-                  </span>
-                </Badge>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-40" align="start">
-                {LLM_CONFIGS[
-                  chatSessionConfig?.selectedModel
-                ].features?.thinkingEffortOptions?.map((val, index) => (
-                  <DropdownMenuItem
-                    key={index}
-                    className={
-                      val.key === chatSessionConfig?.thinkingEffort
-                        ? `bg-primary/20`
-                        : ``
-                    }
-                    onClick={() => {
-                      setChatSessionConfig({
-                        ...chatSessionConfig,
-                        thinkingEffort: val.key,
-                      })
-                    }}
-                  >
-                    <div className="size-3">
-                      {val.key === chatSessionConfig?.thinkingEffort ? (
-                        <CheckIcon className="size-3" />
-                      ) : null}
-                    </div>
-                    {val.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </>
-      ) : null}
     </div>
   )
 }
