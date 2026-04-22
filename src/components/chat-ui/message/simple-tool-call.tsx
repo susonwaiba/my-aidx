@@ -1,4 +1,5 @@
 import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronUp, MoveRightIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -95,8 +96,10 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
         </span>
         <span>-</span>
         <span className="text-xs line-clamp-1">{toolShortInput}</span>
-        <div
-          className="cursor-pointer hover:bg-primary-foreground/50 p-0.5 rounded-lg"
+        <Button
+          className="cursor-pointer rounded-lg"
+          variant="ghost"
+          size="icon-xs"
           onClick={() => {
             setIsOpen(!isOpen)
           }}
@@ -106,7 +109,7 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
           ) : (
             <ChevronDown className="size-5" />
           )}
-        </div>
+        </Button>
       </div>
       {isOpen ? (
         <div className="text-xs w-full border-1 border-primary-foreground/50 hover:border-primary-foreground rounded-lg p-3">

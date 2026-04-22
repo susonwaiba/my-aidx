@@ -31,7 +31,6 @@ interface ChatMessageProps {
   }
   isLastMessage: boolean
   isGenerating: boolean
-  hideAssistantProfile?: boolean
   isEditing: boolean
   onEdit: () => void
   onCancelEdit: () => void
@@ -41,7 +40,6 @@ export function ChatMessage({
   message,
   isLastMessage,
   isGenerating,
-  hideAssistantProfile,
   isEditing,
   onEdit,
   onCancelEdit,
@@ -59,10 +57,6 @@ export function ChatMessage({
   const harnessDisplayName = harnessOption?.name
 
   const renderAssistantProfile = () => {
-    if (hideAssistantProfile) {
-      return null
-    }
-
     return (
       <div className="flex items-center gap-2">
         <div>
@@ -110,7 +104,7 @@ export function ChatMessage({
   return (
     <Message
       key={`msg-${message.id}`}
-      className={`${hideAssistantProfile ? '' : 'mb-4'} group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+      className={`mb-4 group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
     >
       <div className={message.role === 'user' ? 'max-w-full' : 'w-full'}>
         {message.role === 'assistant' ? (

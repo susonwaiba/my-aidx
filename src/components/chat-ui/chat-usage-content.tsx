@@ -1,6 +1,7 @@
 import { MessageAction } from '@/components/prompt-kit/message'
 import { Button } from '@/components/ui/button'
 import { InfoIcon } from 'lucide-react'
+import { useState } from 'react'
 
 export interface ChatUsageContentProps {
   usage_metadata: any
@@ -9,6 +10,7 @@ export interface ChatUsageContentProps {
 }
 
 export function ChatUsageContent(props: ChatUsageContentProps) {
+  const [isOpen, setIsOpen] = useState<boolean>(false)
   const usage = props?.usage_metadata ?? {}
   const meta = props?.response_metadata ?? {}
 
@@ -51,6 +53,8 @@ export function ChatUsageContent(props: ChatUsageContentProps) {
     <MessageAction
       className="p-0 bg-muted text-muted-foreground"
       delayDuration={100}
+      open={isOpen}
+      onOpenChange={setIsOpen}
       tooltip={
         <div
           className="bg-muted rounded-md relative p-4 z-10 border-2 border-foreground"
@@ -104,7 +108,14 @@ export function ChatUsageContent(props: ChatUsageContentProps) {
         </div>
       }
     >
-      <Button variant="ghost" size="icon" className="rounded-full">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="rounded-full"
+        onClick={() => {
+          setIsOpen(!isOpen)
+        }}
+      >
         <InfoIcon />
       </Button>
     </MessageAction>

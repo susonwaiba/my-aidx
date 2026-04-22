@@ -34,7 +34,13 @@ export function ChatUi() {
 
   return (
     <div className="relative flex h-[100svh] flex-1 flex-col overflow-hidden">
-      <ChatContainerRoot className="h-full overflow-y-auto">
+      <ChatContainerRoot
+        className="h-full overflow-y-auto"
+        {...{
+          resize: 'smooth',
+          initial: 'smooth',
+        }}
+      >
         <ChatContainerContent className="min-h-full">
           <ChatHeader />
           <div

@@ -180,7 +180,7 @@ export default function ChatSessionConfig({
           {LLM_CONFIGS[chatSessionConfig.selectedModel]?.features?.thinking ? (
             <Badge
               variant={chatSessionConfig?.think ? 'secondary' : 'outline'}
-              className={`py-1.5 pl-3 pr-4 flex items-center gap-1 ${chatSessionConfig?.think ? 'text-foreground/70' : 'text-foreground/50'} hover:text-foreground cursor-pointer border-border `}
+              className={`py-3 pl-3 pr-4 flex items-center gap-1 ${chatSessionConfig?.think ? 'text-foreground/70' : 'text-foreground/50'} hover:text-foreground cursor-pointer border-border `}
               onClick={() => {
                 setChatSessionConfig({
                   ...chatSessionConfig,

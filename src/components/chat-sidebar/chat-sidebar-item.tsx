@@ -55,7 +55,7 @@ export function ChatSidebarItem({
           {chat.isGenerating ? (
             <Spinner className="size-4 text-muted-foreground" />
           ) : (
-            <DotIcon className="size-4 text-muted-foreground" />
+            <DotIcon className="size-4 text-muted-foreground stroke-4" />
           )}
           <Link
             className="grow py-1"

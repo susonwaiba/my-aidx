@@ -27,15 +27,15 @@ export function UserDropdown() {
           <UserCircleIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent className="w-46 max-w-full" align="end">
         <DropdownMenuLabel>
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2 pt-4">
             <UserCircleIcon className="size-8 text-gray-500 dark:text-gray-400" />
             <div className="flex flex-col">
-              <p className="text-lg font-bold text-center">
+              <p className="text-lg font-bold text-center line-clamp-1">
                 {`${currentUser?.firstName} ${currentUser?.lastName}`}
               </p>
-              <p>{currentUser?.email}</p>
+              <p className="line-clamp-1">{currentUser?.email}</p>
             </div>
           </div>
         </DropdownMenuLabel>
