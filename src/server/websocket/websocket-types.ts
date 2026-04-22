@@ -1,4 +1,4 @@
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 import type { ProjectFileListPayload } from '@/lib/project-file-list'
 
 export interface WebSocketMessage {

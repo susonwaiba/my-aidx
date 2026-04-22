@@ -6,7 +6,7 @@ import {
 } from '@/llm/prompts/system-prompts'
 import { ProjectType } from '@/lib/project-type'
 import { runChatCompletion } from '@/llm/chat-completion'
-import { Chat, Message } from '@generated/prisma'
+import { Chat, Message } from '@prisma/client'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type { WebSocketMessage } from '../websocket-types'
 import {

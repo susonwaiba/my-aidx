@@ -1,11 +1,10 @@
 import { prisma } from '@/api/lib/prisma'
 import { mapDbMessagesForLlm } from '@/llm/message-helper'
 import { createCompletion, ProjectInfo } from '@/llm/completion'
-import { Message } from '@generated/prisma'
+import { Message } from '@prisma/client'
 import { ProjectType } from '@/lib/project-type'
 import { WEBSOCKET_EVENTS } from '@/server/websocket/websocket-events'
 import type { WebSocketMessage } from '@/server/websocket/websocket-types'
-import { CodeHarness } from '@/context/chat-session'
 import { runCodeHarnessCompletion } from '@/llm/code-harness'
 
 export interface ChatCompletionCallbacks {

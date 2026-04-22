@@ -1,5 +1,5 @@
 import type { WebsocketData } from '@/types/websocket'
-import type { Message } from '@generated/prisma'
+import type { Message } from '@prisma/client'
 
 export interface WebSocketMessageChunk {
   type: string

@@ -17,7 +17,7 @@ import {
   type ProjectFileListUpdatedPayload,
   type SidebarChatsMorePayload,
 } from '@/shared/websocket'
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   createContext,
@@ -458,3 +458,4 @@ export function useWebSocketContext() {
   }
   return context
 }
+

@@ -1,5 +1,5 @@
 import { prisma } from '@/api/lib/prisma'
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 import type { SidebarData } from '@/types/chat-sidebar'
 
 export const SIDEBAR_CHATS_PER_BUCKET = 3
@@ -21,29 +21,30 @@ export async function getSidebarSnapshot(
 
   const chatWhere = { userId, deletedAt: null }
 
-  const [projectsWithChats, noProjectChats, totalChatCount, allChatCounts] = await Promise.all([
-    prisma.project.findMany({
-      where: { userId, deletedAt: null },
-      include: {
-        Chat: {
-          where: { deletedAt: null },
-          orderBy: { updatedAt: 'desc' },
-          take: chatsPerBucket,
+  const [projectsWithChats, noProjectChats, totalChatCount, allChatCounts] =
+    await Promise.all([
+      prisma.project.findMany({
+        where: { userId, deletedAt: null },
+        include: {
+          Chat: {
+            where: { deletedAt: null },
+            orderBy: { updatedAt: 'desc' },
+            take: chatsPerBucket,
+          },
         },
-      },
-    }),
-    prisma.chat.findMany({
-      where: { ...chatWhere, projectId: null },
-      orderBy: { updatedAt: 'desc' },
-      take: chatsPerBucket,
-    }),
-    prisma.chat.count({ where: chatWhere }),
-    prisma.chat.groupBy({
-      by: ['projectId'],
-      where: chatWhere,
-      _count: { _all: true },
-    }),
-  ])
+      }),
+      prisma.chat.findMany({
+        where: { ...chatWhere, projectId: null },
+        orderBy: { updatedAt: 'desc' },
+        take: chatsPerBucket,
+      }),
+      prisma.chat.count({ where: chatWhere }),
+      prisma.chat.groupBy({
+        by: ['projectId'],
+        where: chatWhere,
+        _count: { _all: true },
+      }),
+    ])
 
   const chatsByProjectId: SidebarData['chatsByProjectId'] = {}
   const projectSections: SidebarData['sectionOrder'] = []
@@ -98,9 +99,10 @@ export async function getSidebarChatsMore(
     take: number
   }
 ): Promise<{ items: Chat[]; rowCount: number }> {
-  const where = params.projectId === null
-    ? { userId, deletedAt: null, projectId: null }
-    : { userId, deletedAt: null, projectId: params.projectId }
+  const where =
+    params.projectId === null
+      ? { userId, deletedAt: null, projectId: null }
+      : { userId, deletedAt: null, projectId: params.projectId }
 
   const take = Math.min(
     SIDEBAR_MORE_MAX_TAKE,

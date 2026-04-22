@@ -1,4 +1,4 @@
-import type { Chat, Project } from '@generated/prisma'
+import type { Chat, Project } from '@prisma/client'
 
 export const SIDEBAR_LOAD_MORE_PAGE_SIZE = 10
 
@@ -15,3 +15,4 @@ export type SidebarData = {
   fetchLimit: number
   totalChatCount: number
 }
+

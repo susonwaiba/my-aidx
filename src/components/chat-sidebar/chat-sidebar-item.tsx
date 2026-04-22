@@ -1,4 +1,4 @@
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
   ArchiveIcon,

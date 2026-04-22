@@ -3,7 +3,7 @@ import { calculateTokenUsage } from '@/llm/token-helper'
 import { coerceCodeHarnessId } from '@/lib/code-harness-session'
 import { ProjectType } from '@/lib/project-type'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
-import { Chat } from '@generated/prisma'
+import { Chat } from '@prisma/client'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type {
   ChatMessage,

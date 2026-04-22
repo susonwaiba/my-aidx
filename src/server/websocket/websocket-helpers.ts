@@ -1,5 +1,5 @@
 import { mergeMessageWithData } from '@/lib/chat-helper'
-import type { Message, MessageTool } from '@generated/prisma'
+import type { Message, MessageTool } from '@prisma/client'
 import { WEBSOCKET_EVENTS } from './websocket-events'
 import type { WebSocketMessage } from './websocket-types'
 import {

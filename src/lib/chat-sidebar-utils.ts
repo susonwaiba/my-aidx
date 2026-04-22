@@ -1,4 +1,4 @@
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 import type { SidebarData } from '@/types/chat-sidebar'
 import type { SidebarSectionOrder } from '@/types/chat-sidebar'
 
@@ -38,7 +38,7 @@ export function filterExtraPageAppend(
   const sidebarBucket =
     projectId === null
       ? sidebarData.noProjectChats.items
-      : sidebarData.chatsByProjectId[projectId]?.items ?? []
+      : (sidebarData.chatsByProjectId[projectId]?.items ?? [])
   for (const c of sidebarBucket) {
     seen.add(c.id)
   }
@@ -234,3 +234,4 @@ export function replaceChatInSidebarExtras(
     noProject: extras.noProject.map((c) => (c.id === chat.id ? chat : c)),
   }
 }
+

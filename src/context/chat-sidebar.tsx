@@ -1,4 +1,4 @@
-import type { Chat, Project } from '@generated/prisma'
+import type { Chat, Project } from '@prisma/client'
 import type { ProjectFileListPayload } from '@/lib/project-file-list'
 import {
   filterExtraPageAppend,
@@ -89,7 +89,10 @@ export function ChatSidebarContextProvider({
         if (!prev || prev.id !== projectId) {
           return prev
         }
-        return { ...prev, fileList: fileList as unknown as typeof prev.fileList }
+        return {
+          ...prev,
+          fileList: fileList as unknown as typeof prev.fileList,
+        }
       })
     },
     []
@@ -185,7 +188,8 @@ export function useChatSidebarContext() {
 export function useProjectFileList(
   projectId: string | undefined
 ): ProjectFileListPayload | undefined {
-  const { projectFileListByProjectId, selectedProject } = useChatSidebarContext()
+  const { projectFileListByProjectId, selectedProject } =
+    useChatSidebarContext()
   if (!projectId) {
     return undefined
   }
@@ -198,3 +202,4 @@ export function useProjectFileList(
   }
   return undefined
 }
+

@@ -1,6 +1,6 @@
 import { mergeMessageWithData, replaceMessageWithData } from '@/lib/chat-helper'
 import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
-import { Message, MessageTool } from '@generated/prisma'
+import { Message, MessageTool } from '@prisma/client'
 import { createContext, useCallback, useContext, useState } from 'react'
 
 const CHAT_SESSION_CONFIG_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_chat_session_config`

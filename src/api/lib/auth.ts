@@ -1,6 +1,6 @@
 import { env } from '@/env'
 import { AuthUser } from '@/types/auth'
-import { User } from '@generated/prisma'
+import { User } from '@prisma/client'
 import jwt from 'jsonwebtoken'
 import { UnauthorizedError } from '@/lib/errors'
 

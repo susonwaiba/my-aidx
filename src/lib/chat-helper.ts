@@ -1,4 +1,4 @@
-import { Message, MessageTool } from '@generated/prisma'
+import { Message, MessageTool } from '@prisma/client'
 
 function asMergeString(value: unknown): string {
   if (value === null || value === undefined) {

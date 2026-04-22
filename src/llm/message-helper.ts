@@ -1,4 +1,4 @@
-import { Message, MessageTool } from '@generated/prisma'
+import { Message, MessageTool } from '@prisma/client'
 import {
   AIMessage,
   BaseMessage,

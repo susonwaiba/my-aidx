@@ -1,5 +1,5 @@
 import { prisma } from '@/api/lib/prisma'
-import { Prisma } from '@generated/prisma'
+import { Prisma } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 async function execute() {
@@ -46,4 +46,3 @@ execute()
     console.log('Error: final ->', error)
     process.exit(1)
   })
-

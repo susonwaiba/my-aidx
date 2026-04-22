@@ -14,7 +14,7 @@ vi.mock('@/api/lib/docker', () => ({
   setupDockerContainerForProject: vi.fn(),
 }))
 
-import type { Message } from '@generated/prisma'
+import type { Message } from '@prisma/client'
 import { handleFetchChatMessages } from './fetch-handlers'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type { WebSocketMessage } from '../websocket-types'

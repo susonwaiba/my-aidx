@@ -21,7 +21,6 @@ bun run seed        # Seed database
 | Alias          | Maps to         |
 | -------------- | --------------- |
 | `@/*`          | `./src/*`       |
-| `@generated/*` | `./generated/*` |
 
 ## Entry Points
 

@@ -1,4 +1,4 @@
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
 import type { SidebarData } from '@/types/chat-sidebar'
 import {
@@ -12,11 +12,7 @@ function c(id: string): Chat {
   return { id } as Chat
 }
 
-function chatRow(
-  id: string,
-  projectId: string | null,
-  updatedAt: Date
-): Chat {
+function chatRow(id: string, projectId: string | null, updatedAt: Date): Chat {
   return { id, projectId, updatedAt } as Chat
 }
 
@@ -35,7 +31,10 @@ function sidebarData(overrides: Partial<SidebarData>): SidebarData {
 
 describe('mergeSidebarDataWithExtras', () => {
   it('dedupes extras that also appear in the sidebar data (sidebar wins)', () => {
-    const merged = mergeSidebarDataWithExtras([c('a'), c('b')], [c('b'), c('c')])
+    const merged = mergeSidebarDataWithExtras(
+      [c('a'), c('b')],
+      [c('b'), c('c')]
+    )
     expect(merged.map((x) => x.id)).toEqual(['a', 'b', 'c'])
   })
 
@@ -47,7 +46,10 @@ describe('mergeSidebarDataWithExtras', () => {
   })
 
   it('dedupes repeated ids within extras', () => {
-    const merged = mergeSidebarDataWithExtras([c('a')], [c('b'), c('b'), c('c')])
+    const merged = mergeSidebarDataWithExtras(
+      [c('a')],
+      [c('b'), c('b'), c('c')]
+    )
     expect(merged.map((x) => x.id)).toEqual(['a', 'b', 'c'])
   })
 })
@@ -165,3 +167,4 @@ describe('prependChatToSidebarData', () => {
     expect(prependChatToSidebarData(data, next)).toBeNull()
   })
 })
+

@@ -1,5 +1,5 @@
 import { CodeHarness } from '@/context/chat-session'
-import type { Chat } from '@generated/prisma'
+import type { Chat } from '@prisma/client'
 
 const CODE_HARNESS_IDS = new Set<string>(Object.values(CodeHarness))
 

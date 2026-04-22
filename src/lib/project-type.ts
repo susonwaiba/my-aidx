@@ -1,6 +1,6 @@
 /**
  * Mirrors `ProjectType` in prisma/schema.prisma. Use this in client/shared code —
- * do not import `@generated/prisma` in bundles that run in the browser.
+ * do not import `@prisma/client` in bundles that run in the browser.
  */
 export const ProjectType = {
   DEFAULT: 'DEFAULT',
