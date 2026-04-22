@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils'
-import { ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { cn } from "@/lib/utils"
+import { ThumbsDown, ThumbsUp, X } from "lucide-react"
 
 type FeedbackBarProps = {
   className?: string
@@ -21,7 +21,7 @@ export function FeedbackBar({
   return (
     <div
       className={cn(
-        'bg-background border-border inline-flex rounded-[12px] border text-sm',
+        "bg-background border-border inline-flex rounded-[12px] border text-sm",
         className
       )}
     >

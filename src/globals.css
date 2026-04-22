@@ -125,3 +125,49 @@
     @apply bg-background text-foreground;
   }
 }
+
+.chat-message.prose {
+  h1 {
+    @apply mt-5 mb-4;
+  }
+
+  h2 {
+    @apply mt-4 mb-3;
+  }
+
+  h3 {
+    @apply mt-4 mb-3;
+  }
+
+  h4 {
+    @apply mt-2 mb-2;
+  }
+
+  h5 {
+    @apply mt-1 mb-1;
+  }
+
+  h6 {
+    @apply mt-1 mb-1;
+  }
+
+  p {
+    @apply mt-0 mb-1;
+  }
+
+  ul {
+    @apply mt-0 mb-1;
+
+    li {
+      @apply mt-0 mb-0;
+    }
+  }
+
+  ol {
+    @apply mt-0 mb-1;
+
+    li {
+      @apply mt-0 mb-0;
+    }
+  }
+}

@@ -6,7 +6,7 @@ import {
   ThumbsDownIcon,
   ThumbsUpIcon,
 } from 'lucide-react'
-import { MessageAction, MessageActions } from '@/components/ui/message'
+import { MessageAction, MessageActions } from '@/components/prompt-kit/message'
 import { ChatUsageContent } from '@/components/chat-ui/chat-usage-content'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'

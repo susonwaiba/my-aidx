@@ -1,17 +1,10 @@
-import { cn } from '@/lib/utils'
-import { marked } from 'marked'
-import { memo, useId, useMemo, useState } from 'react'
-import ReactMarkdown, { Components } from 'react-markdown'
-import remarkBreaks from 'remark-breaks'
-import remarkGfm from 'remark-gfm'
-import {
-  CodeBlock,
-  CodeBlockCode,
-  CodeBlockGroup,
-} from '@/components/prompt-kit/code-block'
-import { Button } from '@/components/ui/button'
-import { CheckIcon, CopyIcon } from 'lucide-react'
-import { copyToClipboard } from '@/lib/browser-helper'
+import { cn } from "@/lib/utils"
+import { marked } from "marked"
+import { memo, useId, useMemo } from "react"
+import ReactMarkdown, { Components } from "react-markdown"
+import remarkBreaks from "remark-breaks"
+import remarkGfm from "remark-gfm"
+import { CodeBlock, CodeBlockCode } from "./code-block"
 
 export type MarkdownProps = {
   children: string
@@ -26,27 +19,13 @@ function parseMarkdownIntoBlocks(markdown: string): string[] {
 }
 
 function extractLanguage(className?: string): string {
-  if (!className) return 'plaintext'
+  if (!className) return "plaintext"
   const match = className.match(/language-(\w+)/)
-  return match ? match[1] : 'plaintext'
+  return match ? match[1] : "plaintext"
 }
 
 const INITIAL_COMPONENTS: Partial<Components> = {
   code: function CodeComponent({ className, children, ...props }) {
-    const [copied, setCopied] = useState(false)
-
-    const handleCopy = async (text: string) => {
-      try {
-        const isCopied = await copyToClipboard(text)
-        if (isCopied) {
-          setCopied(true)
-          setTimeout(() => setCopied(false), 2000)
-        }
-      } catch (err: any) {
-        console.log('Error while copy:', err)
-      }
-    }
-
     const isInline =
       !props.node?.position?.start.line ||
       props.node?.position?.start.line === props.node?.position?.end.line
@@ -55,7 +34,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       return (
         <span
           className={cn(
-            'bg-primary-foreground rounded-sm px-1 font-mono text-sm',
+            "bg-primary-foreground rounded-sm px-1 font-mono text-sm",
             className
           )}
           {...props}
@@ -68,21 +47,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     const language = extractLanguage(className)
 
     return (
-      <CodeBlock className={cn('relative', className)}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 absolute top-0 right-0"
-          onClick={() => {
-            handleCopy(children as string)
-          }}
-        >
-          {copied ? (
-            <CheckIcon className="h-4 w-4 text-green-500" />
-          ) : (
-            <CopyIcon className="h-4 w-4" />
-          )}
-        </Button>
+      <CodeBlock className={className}>
         <CodeBlockCode code={children as string} language={language} />
       </CodeBlock>
     )
@@ -114,7 +79,7 @@ const MemoizedMarkdownBlock = memo(
   }
 )
 
-MemoizedMarkdownBlock.displayName = 'MemoizedMarkdownBlock'
+MemoizedMarkdownBlock.displayName = "MemoizedMarkdownBlock"
 
 function MarkdownComponent({
   children,
@@ -126,24 +91,20 @@ function MarkdownComponent({
   const blockId = id ?? generatedId
   const blocks = useMemo(() => parseMarkdownIntoBlocks(children), [children])
 
-  try {
-    return (
-      <div className={className}>
-        {blocks.map((block, index) => (
-          <MemoizedMarkdownBlock
-            key={`${blockId}-block-${index}`}
-            content={block}
-            components={components}
-          />
-        ))}
-      </div>
-    )
-  } catch {
-    return null
-  }
+  return (
+    <div className={className}>
+      {blocks.map((block, index) => (
+        <MemoizedMarkdownBlock
+          key={`${blockId}-block-${index}`}
+          content={block}
+          components={components}
+        />
+      ))}
+    </div>
+  )
 }
 
 const Markdown = memo(MarkdownComponent)
-Markdown.displayName = 'Markdown'
+Markdown.displayName = "Markdown"
 
 export { Markdown }

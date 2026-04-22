@@ -1,22 +1,22 @@
-'use client'
+"use client"
 
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { cn } from '@/lib/utils'
-import { ChevronDown, Circle } from 'lucide-react'
-import React from 'react'
+} from "@/components/ui/collapsible"
+import { cn } from "@/lib/utils"
+import { ChevronDown, Circle } from "lucide-react"
+import React from "react"
 
-export type ChainOfThoughtItemProps = React.ComponentProps<'div'>
+export type ChainOfThoughtItemProps = React.ComponentProps<"div">
 
 export const ChainOfThoughtItem = ({
   children,
   className,
   ...props
 }: ChainOfThoughtItemProps) => (
-  <div className={cn('text-muted-foreground text-sm', className)} {...props}>
+  <div className={cn("text-muted-foreground text-sm", className)} {...props}>
     {children}
   </div>
 )
@@ -37,7 +37,7 @@ export const ChainOfThoughtTrigger = ({
 }: ChainOfThoughtTriggerProps) => (
   <CollapsibleTrigger
     className={cn(
-      'group text-muted-foreground hover:text-foreground flex cursor-pointer items-center justify-start gap-1 text-left text-sm transition-colors',
+      "group text-muted-foreground hover:text-foreground flex cursor-pointer items-center justify-start gap-1 text-left text-sm transition-colors",
       className
     )}
     {...props}
@@ -47,8 +47,8 @@ export const ChainOfThoughtTrigger = ({
         <span className="relative inline-flex size-4 items-center justify-center">
           <span
             className={cn(
-              'transition-opacity',
-              swapIconOnHover && 'group-hover:opacity-0'
+              "transition-opacity",
+              swapIconOnHover && "group-hover:opacity-0"
             )}
           >
             {leftIcon}
@@ -82,7 +82,7 @@ export const ChainOfThoughtContent = ({
   return (
     <CollapsibleContent
       className={cn(
-        'text-popover-foreground data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden',
+        "text-popover-foreground data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden",
         className
       )}
       {...props}
@@ -105,7 +105,7 @@ export function ChainOfThought({ children, className }: ChainOfThoughtProps) {
   const childrenArray = React.Children.toArray(children)
 
   return (
-    <div className={cn('space-y-0', className)}>
+    <div className={cn("space-y-0", className)}>
       {childrenArray.map((child, index) => (
         <React.Fragment key={index}>
           {React.isValidElement(child) &&
@@ -135,7 +135,7 @@ export const ChainOfThoughtStep = ({
 }: ChainOfThoughtStepProps & React.ComponentProps<typeof Collapsible>) => {
   return (
     <Collapsible
-      className={cn('group', className)}
+      className={cn("group", className)}
       data-last={isLast}
       {...props}
     >

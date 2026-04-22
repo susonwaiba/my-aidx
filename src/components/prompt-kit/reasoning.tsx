@@ -1,15 +1,13 @@
-'use client'
-
-import { cn } from '@/lib/utils'
-import { ChevronDownIcon } from 'lucide-react'
+import { cn } from "@/lib/utils"
+import { ChevronDownIcon } from "lucide-react"
 import React, {
   createContext,
   useContext,
   useEffect,
   useRef,
   useState,
-} from 'react'
-import { Markdown } from '@/components/prompt-kit/markdown'
+} from "react"
+import { Markdown } from "./markdown"
 
 type ReasoningContextType = {
   isOpen: boolean
@@ -24,7 +22,7 @@ function useReasoningContext() {
   const context = useContext(ReasoningContext)
   if (!context) {
     throw new Error(
-      'useReasoningContext must be used within a Reasoning provider'
+      "useReasoningContext must be used within a Reasoning provider"
     )
   }
   return context
@@ -95,15 +93,15 @@ function ReasoningTrigger({
 
   return (
     <button
-      className={cn('flex cursor-pointer items-center gap-2', className)}
+      className={cn("flex cursor-pointer items-center gap-2", className)}
       onClick={() => onOpenChange(!isOpen)}
       {...props}
     >
-      <span>{children}</span>
+      <span className="text-primary">{children}</span>
       <div
         className={cn(
-          'transform transition-transform',
-          isOpen ? 'rotate-180' : ''
+          "transform transition-transform",
+          isOpen ? "rotate-180" : ""
         )}
       >
         <ChevronDownIcon className="size-4" />
@@ -129,27 +127,14 @@ function ReasoningContent({
   const contentRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const { isOpen } = useReasoningContext()
-  const [isMeasuring, setIsMeasuring] = useState(false)
 
   useEffect(() => {
     if (!contentRef.current || !innerRef.current) return
 
     const observer = new ResizeObserver(() => {
-      // Prevent rapid consecutive updates
-      if (isMeasuring) return
-      setIsMeasuring(true)
-
-      // Throttle the resize updates to avoid rapid state changes
-      setTimeout(() => {
-        if (contentRef.current && innerRef.current && isOpen) {
-          // Only update if there's a meaningful change
-          const newHeight = innerRef.current.scrollHeight
-          if (Math.abs(parseFloat(contentRef.current.style.maxHeight || '0') - newHeight) > 1) {
-            contentRef.current.style.maxHeight = `${newHeight}px`
-          }
-        }
-        setIsMeasuring(false)
-      }, 100) // 100ms debounce
+      if (contentRef.current && innerRef.current && isOpen) {
+        contentRef.current.style.maxHeight = `${innerRef.current.scrollHeight}px`
+      }
     })
 
     observer.observe(innerRef.current)
@@ -171,18 +156,18 @@ function ReasoningContent({
     <div
       ref={contentRef}
       className={cn(
-        'overflow-hidden transition-[max-height] duration-150 ease-out',
+        "overflow-hidden transition-[max-height] duration-150 ease-out",
         className
       )}
       style={{
-        maxHeight: isOpen ? contentRef.current?.scrollHeight : '0px',
+        maxHeight: isOpen ? contentRef.current?.scrollHeight : "0px",
       }}
       {...props}
     >
       <div
         ref={innerRef}
         className={cn(
-          'text-muted-foreground prose prose-sm dark:prose-invert max-w-full',
+          "text-muted-foreground prose prose-sm dark:prose-invert",
           contentClassName
         )}
       >

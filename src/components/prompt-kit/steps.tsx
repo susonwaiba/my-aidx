@@ -1,21 +1,21 @@
-'use client'
+"use client"
 
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { cn } from '@/lib/utils'
-import { ChevronDown } from 'lucide-react'
+} from "@/components/ui/collapsible"
+import { cn } from "@/lib/utils"
+import { ChevronDown } from "lucide-react"
 
-export type StepsItemProps = React.ComponentProps<'div'>
+export type StepsItemProps = React.ComponentProps<"div">
 
 export const StepsItem = ({
   children,
   className,
   ...props
 }: StepsItemProps) => (
-  <div className={cn('text-muted-foreground text-sm', className)} {...props}>
+  <div className={cn("text-muted-foreground text-sm", className)} {...props}>
     {children}
   </div>
 )
@@ -36,7 +36,7 @@ export const StepsTrigger = ({
 }: StepsTriggerProps) => (
   <CollapsibleTrigger
     className={cn(
-      'group text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-start gap-1 text-sm transition-colors',
+      "group text-muted-foreground hover:text-foreground flex w-full cursor-pointer items-center justify-start gap-1 text-sm transition-colors",
       className
     )}
     {...props}
@@ -46,8 +46,8 @@ export const StepsTrigger = ({
         <span className="relative inline-flex size-4 items-center justify-center">
           <span
             className={cn(
-              'transition-opacity',
-              swapIconOnHover && 'group-hover:opacity-0'
+              "transition-opacity",
+              swapIconOnHover && "group-hover:opacity-0"
             )}
           >
             {leftIcon}
@@ -80,7 +80,7 @@ export const StepsContent = ({
   return (
     <CollapsibleContent
       className={cn(
-        'text-popover-foreground data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden',
+        "text-popover-foreground data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden",
         className
       )}
       {...props}
@@ -97,7 +97,7 @@ export type StepsBarProps = React.HTMLAttributes<HTMLDivElement>
 
 export const StepsBar = ({ className, ...props }: StepsBarProps) => (
   <div
-    className={cn('bg-muted h-full w-[2px]', className)}
+    className={cn("bg-muted h-full w-[2px]", className)}
     aria-hidden
     {...props}
   />

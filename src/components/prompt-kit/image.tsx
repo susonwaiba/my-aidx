@@ -1,7 +1,5 @@
-'use client'
-
-import { cn } from '@/lib/utils'
-import { useEffect, useState, type ImgHTMLAttributes } from 'react'
+import { cn } from "@/lib/utils"
+import { useEffect, useState, type ImgHTMLAttributes } from "react"
 
 export type GeneratedImageLike = {
   base64?: string
@@ -10,14 +8,14 @@ export type GeneratedImageLike = {
 }
 
 export type ImageProps = GeneratedImageLike &
-  Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
+  Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
     alt: string
   }
 
 function getImageSrc({
   base64,
   mediaType,
-}: Pick<GeneratedImageLike, 'base64' | 'mediaType'>) {
+}: Pick<GeneratedImageLike, "base64" | "mediaType">) {
   if (base64 && mediaType) {
     return `data:${mediaType};base64,${base64}`
   }
@@ -27,7 +25,7 @@ function getImageSrc({
 export const Image = ({
   base64,
   uint8Array,
-  mediaType = 'image/png',
+  mediaType = "image/png",
   className,
   alt,
   ...props
@@ -56,7 +54,7 @@ export const Image = ({
         aria-label={alt}
         role="img"
         className={cn(
-          'h-auto max-w-full animate-pulse overflow-hidden rounded-md bg-gray-100 dark:bg-neutral-800',
+          "h-auto max-w-full animate-pulse overflow-hidden rounded-md bg-gray-100 dark:bg-neutral-800",
           className
         )}
         {...props}
@@ -68,7 +66,7 @@ export const Image = ({
     <img
       src={src}
       alt={alt}
-      className={cn('h-auto max-w-full overflow-hidden rounded-md', className)}
+      className={cn("h-auto max-w-full overflow-hidden rounded-md", className)}
       role="img"
       {...props}
     />

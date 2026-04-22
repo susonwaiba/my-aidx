@@ -6,10 +6,10 @@ import {
   ChatContainerContent,
   ChatContainerRoot,
   ChatContainerScrollAnchor,
-} from '@/components/ui/chat-container'
+} from '@/components/prompt-kit/chat-container'
 import { ChatHeader } from '@/components/chat-layout/chat-header'
 import { formatChatDate } from '@/lib/formatters'
-import { ScrollButton } from '@/components/ui/scroll-button'
+import { ScrollButton } from '@/components/prompt-kit/scroll-button'
 import { setReactInputValue } from '@/lib/vanilla-js-helper'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { ProjectType } from '@/lib/project-type'

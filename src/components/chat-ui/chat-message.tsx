@@ -1,6 +1,6 @@
-import { Message, MessageAvatar } from '@/components/ui/message'
+import { Message, MessageAvatar } from '@/components/prompt-kit/message'
 import { Markdown } from '@/components/prompt-kit/markdown'
-import { Loader } from '@/components/ui/loader'
+import { Loader } from '@/components/prompt-kit/loader'
 import { ChatMessageToolCalls } from './chat-message-tool-calls'
 import { Reasoning } from '@/components/chat-ui/message/reasoning'
 import { safeMarkdownString } from '@/lib/chat-helper'
@@ -130,10 +130,10 @@ export function ChatMessage({
             />
           ) : null}
           <div
-            className={`prose prose-sm md:prose-base dark:prose-invert max-w-full ${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg' : ''}`}
+            className={`${message.role === 'user' ? 'whitespace-pre-line inline bg-muted px-3 py-1 rounded-lg' : ''}`}
           >
             {message.role === 'assistant' ? (
-              <Markdown>
+              <Markdown className="chat-message prose dark:prose-invert max-w-full">
                 {safeMarkdownString(
                   (message?.responseJson as { content?: unknown } | undefined)
                     ?.content
