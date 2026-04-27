@@ -10,7 +10,7 @@ export function Reasoning(props: ReasoningProps) {
   }
   return (
     <>
-      <div>Thinking:</div>
+      <div className="text-xs font-bold text-zinc-500">Thinking:</div>
       <div className="border-l-2 border-l-slate-200 px-2 dark:border-l-slate-700">
         <Markdown className="chat-message prose prose-sm dark:prose-invert max-w-full">
           {safeMarkdownString(props.content)}

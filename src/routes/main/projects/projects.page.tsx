@@ -63,18 +63,20 @@ export function ProjectsPage() {
 
   return (
     <div className="px-4">
-      <ChatHeader />
-      <ProjectsList
-        projects={projects}
-        onCreate={handleCreateProject}
-        onEdit={handleEditProject}
-        onDelete={handleDeleteProject}
-        isPending={
-          createProjectMutation.isPending ||
-          updateProjectMutation.isPending ||
-          deleteProjectMutation.isPending
-        }
-      />
+      <ChatHeader title="Projects" />
+      <div className="px-4">
+        <ProjectsList
+          projects={projects}
+          onCreate={handleCreateProject}
+          onEdit={handleEditProject}
+          onDelete={handleDeleteProject}
+          isPending={
+            createProjectMutation.isPending ||
+            updateProjectMutation.isPending ||
+            deleteProjectMutation.isPending
+          }
+        />
+      </div>
     </div>
   )
 }

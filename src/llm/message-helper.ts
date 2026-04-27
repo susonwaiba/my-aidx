@@ -19,12 +19,7 @@ function cleanTerminalOutput(output: string): string {
 function cleanToolResponse(
   responseJson: Record<string, unknown>
 ): Record<string, unknown> {
-  const name = responseJson.name as string | undefined
-
-  if (
-    (name === 'Bash' || name === 'execute_terminal') &&
-    typeof responseJson.content === 'string'
-  ) {
+  if (typeof responseJson.content === 'string') {
     try {
       const parsed = JSON.parse(responseJson.content)
       if (parsed.stdout || parsed.stderr) {
@@ -33,6 +28,9 @@ function cleanToolResponse(
           content: JSON.stringify({
             stdout: cleanTerminalOutput(parsed.stdout || ''),
             stderr: cleanTerminalOutput(parsed.stderr || ''),
+            status: parsed.status,
+            exitCode: parsed.exitCode,
+            error: parsed.error,
           }),
         }
       }
