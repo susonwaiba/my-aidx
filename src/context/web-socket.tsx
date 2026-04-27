@@ -5,12 +5,7 @@ import {
   type WebSocketMessage,
   type ChatMessage,
 } from '@/hooks/use-web-socket'
-import {
-  findChatInSidebarData,
-  prependChatToSidebarData,
-  upsertChatInSidebarData,
-} from '@/lib/chat-sidebar-utils'
-import type { SidebarData } from '@/types/chat-sidebar'
+import { findChatInSidebarData } from '@/lib/chat-sidebar-utils'
 import {
   WEBSOCKET_EVENTS,
   type FetchSidebarChatsMorePayload,
@@ -49,6 +44,7 @@ export interface WebSocketContextValue {
     messageId: string
     content: string
   }) => boolean
+  editChatTitle: (payload: { chatId: string; title: string }) => boolean
   fetchSidebarChatsMore: (
     input: Omit<FetchSidebarChatsMorePayload, 'requestId'>
   ) => Promise<{ appendedCount: number }>
@@ -56,21 +52,22 @@ export interface WebSocketContextValue {
 
 export const initialWebSocketContextValue: WebSocketContextValue = {
   isLoading: false,
-  sendChatMessage: (payload: ChatMessage) => {},
-  cancelGeneration: (chatId: string) => {},
-  regenerateMessage: (payload: {
+  sendChatMessage: (_payload: ChatMessage) => {},
+  cancelGeneration: (_chatId: string) => {},
+  regenerateMessage: (_payload: {
     chatId: string
     messageId: string
     model?: string
     config?: Record<string, unknown>
   }) => {},
-  likeMessage: (payload: {
+  likeMessage: (_payload: {
     chatId: string
     messageId: string
     value: number
   }) => {},
-  forkChat: (payload: { chatId: string; messageId: string }) => {},
+  forkChat: (_payload: { chatId: string; messageId: string }) => {},
   editMessage: () => false,
+  editChatTitle: () => false,
   fetchSidebarChatsMore: async () => ({ appendedCount: 0 }),
 }
 
@@ -91,9 +88,11 @@ export function WebSocketContextProvider({
     setSelectedChat,
     setProjectFileListData,
     setSidebarData,
-    sidebarData,
     applySidebarChatsMoreResult,
-    upsertChatInSidebarExtras,
+    updateChat,
+    updateChatTitle,
+    prependChat,
+    updateSidebarRowCount,
   } = useChatSidebarContext()
   const {
     setChatMessages,
@@ -143,23 +142,7 @@ export function WebSocketContextProvider({
       } else if (message.type === WEBSOCKET_EVENTS.NEW_CHAT_START) {
         const chat = message.payload as Chat
         setSelectedChat(chat)
-        let needsSidebarRefetch = false
-        if (sidebarData) {
-          const merged = prependChatToSidebarData(sidebarData, chat)
-          if (!merged) {
-            needsSidebarRefetch = true
-          } else {
-            setSidebarData(merged)
-          }
-        } else {
-          needsSidebarRefetch = true
-        }
-        if (needsSidebarRefetch) {
-          void sendMessageRef.current({
-            type: WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS,
-            payload: { projectId: projectId ?? undefined },
-          })
-        }
+        prependChat(chat)
         setIsGenerating(true)
         navigate({
           to: chat.projectId
@@ -168,39 +151,14 @@ export function WebSocketContextProvider({
         })
       } else if (message.type === WEBSOCKET_EVENTS.UPDATE_CHAT) {
         const updated = message.payload as Chat
-        if (sidebarData) {
-          setSidebarData(upsertChatInSidebarData(sidebarData, updated))
-        }
-        upsertChatInSidebarExtras(updated)
+        updateChat(updated)
         if (updated.id === chatId) {
           setIsGenerating(!!updated.isGenerating)
           setSelectedChat(updated)
         }
       } else if (message.type === WEBSOCKET_EVENTS.SIDEBAR_CHATS_MORE) {
         const morePayload = message.payload as SidebarChatsMorePayload
-        if (sidebarData) {
-          const pid = morePayload.projectId
-          if (pid === null) {
-            setSidebarData({
-              ...sidebarData,
-              noProjectChats: {
-                ...sidebarData.noProjectChats,
-                rowCount: morePayload.rowCount,
-              },
-            })
-          } else {
-            const bucket = sidebarData.chatsByProjectId[pid]
-            if (bucket) {
-              setSidebarData({
-                ...sidebarData,
-                chatsByProjectId: {
-                  ...sidebarData.chatsByProjectId,
-                  [pid]: { ...bucket, rowCount: morePayload.rowCount },
-                },
-              })
-            }
-          }
-        }
+        updateSidebarRowCount(morePayload.projectId, morePayload.rowCount)
         const appendedCount = applySidebarChatsMoreResult(morePayload)
         const pending = pendingSidebarMoreRef.current.get(morePayload.requestId)
         if (pending) {
@@ -236,29 +194,17 @@ export function WebSocketContextProvider({
       } else if (message.type === WEBSOCKET_EVENTS.FORK_CHAT_CREATED) {
         const forked = message.payload as Chat
         setSelectedChat(forked)
-        let needsSidebarRefetch = false
-        if (sidebarData) {
-          const merged = prependChatToSidebarData(sidebarData, forked)
-          if (!merged) {
-            needsSidebarRefetch = true
-          } else {
-            setSidebarData(merged)
-          }
-        } else {
-          needsSidebarRefetch = true
-        }
-        if (needsSidebarRefetch) {
-          void sendMessageRef.current({
-            type: WEBSOCKET_EVENTS.FETCH_SIDEBAR_CHATS,
-            payload: { projectId: projectId ?? undefined },
-          })
-        }
+        prependChat(forked)
         navigate({
           to: forked.projectId
             ? `/p/${forked.projectId}/c/${forked.id}`
             : `/c/${forked.id}`,
         })
         toast.success('Chat forked successfully')
+      } else if (message.type === WEBSOCKET_EVENTS.CHAT_TITLE_UPDATED) {
+        const { chatId: updatedChatId, title } = payload as { chatId: string; title: string }
+        updateChatTitle(updatedChatId, title)
+        toast.success('Chat title updated')
       } else if (message.type === WEBSOCKET_EVENTS.ERROR) {
         toast.error(
           (payload?.message as string | undefined) ?? 'AI generation failed'
@@ -282,8 +228,10 @@ export function WebSocketContextProvider({
       setSelectedProject,
       setProjectFileListData,
       setSidebarData,
-      sidebarData,
-      upsertChatInSidebarExtras,
+      updateChat,
+      updateChatTitle,
+      prependChat,
+      updateSidebarRowCount,
     ]
   )
 
@@ -431,6 +379,19 @@ export function WebSocketContextProvider({
     })
   }
 
+  const handleEditChatTitle = (payload: { chatId: string; title: string }) => {
+    const sent = sendMessage({
+      type: WEBSOCKET_EVENTS.EDIT_CHAT_TITLE,
+      payload,
+    })
+    if (!sent) {
+      toast.error(
+        'Not connected to chat. Wait for the connection, then try again.'
+      )
+    }
+    return sent
+  }
+
   return (
     <WebSocketContext.Provider
       value={{
@@ -441,6 +402,7 @@ export function WebSocketContextProvider({
         likeMessage: handleLikeMessage,
         forkChat: handleForkChat,
         editMessage: handleEditMessage,
+        editChatTitle: handleEditChatTitle,
         fetchSidebarChatsMore,
       }}
     >

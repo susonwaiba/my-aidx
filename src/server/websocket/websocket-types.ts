@@ -78,6 +78,16 @@ export interface LikeMessagePayload {
   value: number
 }
 
+export interface EditChatTitlePayload {
+  chatId: string
+  title: string
+}
+
+export interface ChatTitleUpdatedPayload {
+  chatId: string
+  title: string
+}
+
 export interface ErrorPayload {
   message: string
 }

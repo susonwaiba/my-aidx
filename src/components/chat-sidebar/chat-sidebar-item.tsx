@@ -19,9 +19,19 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { formatShortestDate } from '@/lib/formatters'
 import { Spinner } from '@/components/ui/spinner'
+import { useWebSocketContext } from '@/context/web-socket'
 import { useState } from 'react'
 
 interface ChatSidebarItemProps {
@@ -40,11 +50,21 @@ export function ChatSidebarItem({
 }: ChatSidebarItemProps) {
   const location = useLocation()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const [editTitle, setEditTitle] = useState(chat.title)
+  const { editChatTitle } = useWebSocketContext()
 
   const isActive =
     location.pathname === `/c/${chat.id}` ||
     (linkProjectId !== undefined &&
       location.pathname === `/p/${linkProjectId}/c/${chat.id}`)
+
+  const handleEditSubmit = () => {
+    if (editTitle.trim() && editTitle !== chat.title) {
+      editChatTitle({ chatId: chat.id, title: editTitle.trim() })
+    }
+    setIsEditDialogOpen(false)
+  }
 
   return (
     <SidebarMenuItem>
@@ -130,7 +150,14 @@ export function ChatSidebarItem({
                         </DropdownMenuSubContent>
                       </DropdownMenuPortal>
                     </DropdownMenuSub>
-                    <DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setEditTitle(chat.title)
+                        setIsEditDialogOpen(true)
+                        setIsMenuOpen(false)
+                      }}
+                    >
                       <PencilIcon />
                       <span>Edit</span>
                     </DropdownMenuItem>
@@ -149,6 +176,34 @@ export function ChatSidebarItem({
           </div>
         </div>
       </SidebarMenuButton>
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Edit chat title</DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <Input
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleEditSubmit()
+                }
+              }}
+              placeholder="Chat title"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="submit"
+              onClick={handleEditSubmit}
+              disabled={!editTitle.trim() || editTitle === chat.title}
+            >
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SidebarMenuItem>
   )
 }

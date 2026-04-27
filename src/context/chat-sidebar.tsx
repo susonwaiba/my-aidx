@@ -4,6 +4,9 @@ import {
   filterExtraPageAppend,
   pruneExtrasForSidebarData,
   replaceChatInSidebarExtras,
+  prependChatToSidebarData,
+  upsertChatInSidebarData,
+  findChatInSidebarData,
   type ChatSidebarExtrasState,
 } from '@/lib/chat-sidebar-utils'
 import type { SidebarChatsMorePayload } from '@/shared/websocket'
@@ -35,6 +38,10 @@ export interface ChatSidebarContextValue {
   sidebarExtras: ChatSidebarExtrasState
   applySidebarChatsMoreResult: (payload: SidebarChatsMorePayload) => number
   upsertChatInSidebarExtras: (chat: Chat) => void
+  updateChat: (chat: Chat) => void
+  updateChatTitle: (chatId: string, title: string) => void
+  prependChat: (chat: Chat) => void
+  updateSidebarRowCount: (projectId: string | null, rowCount: number) => void
 }
 
 export const initialChatSidebarContextValue: ChatSidebarContextValue = {
@@ -50,6 +57,10 @@ export const initialChatSidebarContextValue: ChatSidebarContextValue = {
   sidebarExtras: { byProjectId: {}, noProject: [] },
   applySidebarChatsMoreResult: () => 0,
   upsertChatInSidebarExtras: () => {},
+  updateChat: () => {},
+  updateChatTitle: () => {},
+  prependChat: () => {},
+  updateSidebarRowCount: () => {},
 }
 
 export const ChatSidebarContext = createContext<ChatSidebarContextValue>(
@@ -153,6 +164,60 @@ export function ChatSidebarContextProvider({
     setSidebarExtras((prev) => replaceChatInSidebarExtras(prev, chat))
   }, [])
 
+  const updateChat = useCallback((chat: Chat) => {
+    setSidebarData((prev) => {
+      if (!prev) return prev
+      return upsertChatInSidebarData(prev, chat)
+    })
+    upsertChatInSidebarExtras(chat)
+  }, [upsertChatInSidebarExtras])
+
+  const updateChatTitle = useCallback((chatId: string, title: string) => {
+    let updatedChat: Chat | null = null
+    setSidebarData((prev) => {
+      if (!prev) return prev
+      const chat = findChatInSidebarData(prev, chatId)
+      if (!chat) return prev
+      updatedChat = { ...chat, title } as Chat
+      return upsertChatInSidebarData(prev, updatedChat)
+    })
+    if (updatedChat) {
+      upsertChatInSidebarExtras(updatedChat)
+    }
+  }, [upsertChatInSidebarExtras])
+
+  const prependChat = useCallback((chat: Chat) => {
+    setSidebarData((prev) => {
+      if (!prev) return prev
+      const result = prependChatToSidebarData(prev, chat)
+      return result ?? prev
+    })
+  }, [])
+
+  const updateSidebarRowCount = useCallback(
+    (projectId: string | null, rowCount: number) => {
+      setSidebarData((prev) => {
+        if (!prev) return prev
+        if (projectId === null) {
+          return {
+            ...prev,
+            noProjectChats: { ...prev.noProjectChats, rowCount },
+          }
+        }
+        const bucket = prev.chatsByProjectId[projectId]
+        if (!bucket) return prev
+        return {
+          ...prev,
+          chatsByProjectId: {
+            ...prev.chatsByProjectId,
+            [projectId]: { ...bucket, rowCount },
+          },
+        }
+      })
+    },
+    []
+  )
+
   return (
     <ChatSidebarContext.Provider
       value={{
@@ -168,6 +233,10 @@ export function ChatSidebarContextProvider({
         sidebarExtras,
         applySidebarChatsMoreResult,
         upsertChatInSidebarExtras,
+        updateChat,
+        updateChatTitle,
+        prependChat,
+        updateSidebarRowCount,
       }}
     >
       {children}

@@ -19,6 +19,8 @@ export type {
   ForkChatPayload,
   EditMessagePayload,
   LikeMessagePayload,
+  EditChatTitlePayload,
+  ChatTitleUpdatedPayload,
   ErrorPayload,
   AuthenticatedPayload,
   CancelledPayload,

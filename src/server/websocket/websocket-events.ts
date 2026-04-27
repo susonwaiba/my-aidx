@@ -13,6 +13,7 @@ export const WEBSOCKET_EVENTS = {
   FORK_CHAT: 'fork_chat',
   EDIT_MESSAGE: 'edit_message',
   LIKE_MESSAGE: 'like_message',
+  EDIT_CHAT_TITLE: 'edit_chat_title',
 
   // Server -> Client messages
   CONNECTED: 'connected',
@@ -37,6 +38,7 @@ export const WEBSOCKET_EVENTS = {
   MESSAGE_EDITED: 'message_edited',
   FORK_CHAT_CREATED: 'fork_chat_created',
   CANCELLED: 'cancelled',
+  CHAT_TITLE_UPDATED: 'chat_title_updated',
 } as const
 
 export type WebSocketClientEvent =
@@ -64,6 +66,7 @@ export const WEBSOCKET_CLIENT_EVENTS = {
   [WEBSOCKET_EVENTS.MESSAGE_EDITED]: 'message_edited',
   [WEBSOCKET_EVENTS.FORK_CHAT_CREATED]: 'fork_chat_created',
   [WEBSOCKET_EVENTS.CANCELLED]: 'cancelled',
+  [WEBSOCKET_EVENTS.CHAT_TITLE_UPDATED]: 'chat_title_updated',
 } as const
 
 export const WEBSOCKET_SERVER_EVENTS = {
@@ -77,4 +80,5 @@ export const WEBSOCKET_SERVER_EVENTS = {
   [WEBSOCKET_EVENTS.FORK_CHAT]: 'fork_chat',
   [WEBSOCKET_EVENTS.EDIT_MESSAGE]: 'edit_message',
   [WEBSOCKET_EVENTS.LIKE_MESSAGE]: 'like_message',
+  [WEBSOCKET_EVENTS.EDIT_CHAT_TITLE]: 'edit_chat_title',
 } as const
