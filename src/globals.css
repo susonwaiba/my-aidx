@@ -126,6 +126,14 @@
   }
 }
 
+html {
+  scrollbar-width: thin;
+}
+
+html.dark {
+  scrollbar-color: #555 #1e1e1e;
+}
+
 .chat-message.prose {
   h1 {
     @apply mt-5 mb-4;
