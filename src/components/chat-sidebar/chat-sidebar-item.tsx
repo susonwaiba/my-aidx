@@ -52,7 +52,8 @@ export function ChatSidebarItem({
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editTitle, setEditTitle] = useState(chat.title)
-  const { editChatTitle } = useWebSocketContext()
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const { editChatTitle, deleteChat } = useWebSocketContext()
 
   const isActive =
     location.pathname === `/c/${chat.id}` ||
@@ -165,7 +166,14 @@ export function ChatSidebarItem({
                       <ArchiveIcon />
                       <span>Archive</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive">
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={(e) => {
+                        e.preventDefault()
+                        setIsDeleteDialogOpen(true)
+                        setIsMenuOpen(false)
+                      }}
+                    >
                       <TrashIcon />
                       <span>Delete</span>
                     </DropdownMenuItem>
@@ -200,6 +208,33 @@ export function ChatSidebarItem({
               disabled={!editTitle.trim() || editTitle === chat.title}
             >
               Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Delete chat</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 text-sm text-muted-foreground">
+            Are you sure you want to delete &quot;{chat.title}&quot;? This action cannot be undone.
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsDeleteDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                deleteChat(chat.id)
+                setIsDeleteDialogOpen(false)
+              }}
+            >
+              Delete
             </Button>
           </DialogFooter>
         </DialogContent>

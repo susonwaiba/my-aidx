@@ -41,6 +41,7 @@ export interface ChatSidebarContextValue {
   updateChat: (chat: Chat) => void
   updateChatTitle: (chatId: string, title: string) => void
   prependChat: (chat: Chat) => void
+  removeChat: (chatId: string) => void
   updateSidebarRowCount: (projectId: string | null, rowCount: number) => void
 }
 
@@ -60,6 +61,7 @@ export const initialChatSidebarContextValue: ChatSidebarContextValue = {
   updateChat: () => {},
   updateChatTitle: () => {},
   prependChat: () => {},
+  removeChat: () => {},
   updateSidebarRowCount: () => {},
 }
 
@@ -194,6 +196,25 @@ export function ChatSidebarContextProvider({
     })
   }, [])
 
+  const removeChat = useCallback((chatId: string) => {
+    setSidebarData((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        noProjectChats: {
+          ...prev.noProjectChats,
+          items: prev.noProjectChats.items.filter((c) => c.id !== chatId),
+        },
+        chatsByProjectId: Object.fromEntries(
+          Object.entries(prev.chatsByProjectId).map(([pid, bucket]) => [
+            pid,
+            { ...bucket, items: bucket.items.filter((c) => c.id !== chatId) },
+          ])
+        ),
+      }
+    })
+  }, [])
+
   const updateSidebarRowCount = useCallback(
     (projectId: string | null, rowCount: number) => {
       setSidebarData((prev) => {
@@ -236,6 +257,7 @@ export function ChatSidebarContextProvider({
         updateChat,
         updateChatTitle,
         prependChat,
+        removeChat,
         updateSidebarRowCount,
       }}
     >

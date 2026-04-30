@@ -5,6 +5,7 @@ import type {
   ForkChatPayload,
   LikeMessagePayload,
   EditChatTitlePayload,
+  DeleteChatPayload,
 } from '../websocket-types'
 import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
 import { sendAuthRequired } from './ws-errors'
@@ -272,6 +273,49 @@ export async function handleEditChatTitle(
     deps.send({
       type: WEBSOCKET_EVENTS.ERROR,
       payload: { message: 'Failed to edit chat title' },
+    })
+  }
+}
+
+export async function handleDeleteChat(
+  deps: WebSocketHandlerDeps,
+  payload: DeleteChatPayload
+): Promise<void> {
+  const userId = deps.getUserId()
+  if (!userId) {
+    sendAuthRequired(deps)
+    return
+  }
+
+  try {
+    const { chatId } = payload
+
+    const chat = await prisma.chat.findUnique({
+      where: { id: chatId, userId },
+    })
+
+    if (!chat) {
+      deps.send({
+        type: WEBSOCKET_EVENTS.ERROR,
+        payload: { message: 'Chat not found' },
+      })
+      return
+    }
+
+    await prisma.chat.update({
+      where: { id: chatId },
+      data: { deletedAt: new Date() },
+    })
+
+    deps.send({
+      type: WEBSOCKET_EVENTS.CHAT_DELETED,
+      payload: { chatId },
+    })
+  } catch (error) {
+    console.error('Delete chat error:', error)
+    deps.send({
+      type: WEBSOCKET_EVENTS.ERROR,
+      payload: { message: 'Failed to delete chat' },
     })
   }
 }

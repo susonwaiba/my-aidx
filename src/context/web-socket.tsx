@@ -45,6 +45,7 @@ export interface WebSocketContextValue {
     content: string
   }) => boolean
   editChatTitle: (payload: { chatId: string; title: string }) => boolean
+  deleteChat: (chatId: string) => boolean
   fetchSidebarChatsMore: (
     input: Omit<FetchSidebarChatsMorePayload, 'requestId'>
   ) => Promise<{ appendedCount: number }>
@@ -68,6 +69,7 @@ export const initialWebSocketContextValue: WebSocketContextValue = {
   forkChat: (_payload: { chatId: string; messageId: string }) => {},
   editMessage: () => false,
   editChatTitle: () => false,
+  deleteChat: () => false,
   fetchSidebarChatsMore: async () => ({ appendedCount: 0 }),
 }
 
@@ -92,6 +94,7 @@ export function WebSocketContextProvider({
     updateChat,
     updateChatTitle,
     prependChat,
+    removeChat,
     updateSidebarRowCount,
   } = useChatSidebarContext()
   const {
@@ -205,6 +208,14 @@ export function WebSocketContextProvider({
         const { chatId: updatedChatId, title } = payload as { chatId: string; title: string }
         updateChatTitle(updatedChatId, title)
         toast.success('Chat title updated')
+      } else if (message.type === WEBSOCKET_EVENTS.CHAT_DELETED) {
+        const { chatId: deletedChatId } = payload as { chatId: string }
+        removeChat(deletedChatId)
+        if (deletedChatId === chatId) {
+          setSelectedChat(undefined)
+          navigate({ to: projectId ? `/p/${projectId}` : '/' })
+        }
+        toast.success('Chat deleted')
       } else if (message.type === WEBSOCKET_EVENTS.ERROR) {
         toast.error(
           (payload?.message as string | undefined) ?? 'AI generation failed'
@@ -392,6 +403,19 @@ export function WebSocketContextProvider({
     return sent
   }
 
+  const handleDeleteChat = (chatId: string) => {
+    const sent = sendMessage({
+      type: WEBSOCKET_EVENTS.DELETE_CHAT,
+      payload: { chatId },
+    })
+    if (!sent) {
+      toast.error(
+        'Not connected to chat. Wait for the connection, then try again.'
+      )
+    }
+    return sent
+  }
+
   return (
     <WebSocketContext.Provider
       value={{
@@ -403,6 +427,7 @@ export function WebSocketContextProvider({
         forkChat: handleForkChat,
         editMessage: handleEditMessage,
         editChatTitle: handleEditChatTitle,
+        deleteChat: handleDeleteChat,
         fetchSidebarChatsMore,
       }}
     >

@@ -12,6 +12,7 @@ import type {
   ForkChatPayload,
   LikeMessagePayload,
   EditChatTitlePayload,
+  DeleteChatPayload,
 } from '../websocket-types'
 import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
 import {
@@ -30,6 +31,7 @@ import {
   handleForkChat,
   handleLikeMessage,
   handleEditChatTitle,
+  handleDeleteChat,
 } from './message-mutation-handlers'
 
 export async function dispatchWebSocketMessage(
@@ -91,6 +93,10 @@ export async function dispatchWebSocketMessage(
     }
     case WEBSOCKET_EVENTS.EDIT_CHAT_TITLE: {
       await handleEditChatTitle(deps, data.payload as EditChatTitlePayload)
+      return
+    }
+    case WEBSOCKET_EVENTS.DELETE_CHAT: {
+      await handleDeleteChat(deps, data.payload as DeleteChatPayload)
       return
     }
     default: {

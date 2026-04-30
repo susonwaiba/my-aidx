@@ -88,6 +88,14 @@ export interface ChatTitleUpdatedPayload {
   title: string
 }
 
+export interface DeleteChatPayload {
+  chatId: string
+}
+
+export interface ChatDeletedPayload {
+  chatId: string
+}
+
 export interface ErrorPayload {
   message: string
 }
