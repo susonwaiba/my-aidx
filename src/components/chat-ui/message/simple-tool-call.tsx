@@ -1,5 +1,6 @@
 import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
 import { Button } from '@/components/ui/button'
+import { parseJsonObject } from '@/lib/parse-json-object-helper'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronUp, MoveRightIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -11,6 +12,7 @@ export interface SimpleToolCallProps {
     input?: string | Record<string, any>
     toolCallId?: string
     output?: string | Record<string, any>
+    description?: string
   }
 }
 
@@ -35,54 +37,54 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
     return ''
   }, [props.toolPart])
 
+  const parsedToolInput = useMemo(
+    () => parseJsonObject(props?.toolPart?.input),
+    [props.toolPart]
+  )
+
   const toolInput = useMemo(() => {
-    return JSON.stringify(
-      JSON.parse(JSON.stringify(props?.toolPart?.input ?? {})),
-      null,
-      TAB_SIZE
-    )
-  }, [props.toolPart])
+    return typeof props?.toolPart?.input === 'string'
+      ? props?.toolPart?.input
+      : JSON.stringify(parsedToolInput, null, TAB_SIZE)
+  }, [parsedToolInput])
 
   const toolShortInput = useMemo(() => {
-    if ((props?.toolPart?.input as any)?.description) {
-      return (props?.toolPart?.input as any)?.description
+    if (props.toolPart.description) {
+      return props.toolPart.description
+    } else if (
+      typeof parsedToolInput === 'object' &&
+      parsedToolInput !== null
+    ) {
+      if ('description' in parsedToolInput) {
+        return String((parsedToolInput as Record<string, unknown>).description)
+      }
+      if ('command' in parsedToolInput) {
+        return String((parsedToolInput as Record<string, unknown>).command)
+      }
+      if ('relativePath' in parsedToolInput) {
+        return String((parsedToolInput as Record<string, unknown>).relativePath)
+      }
+      if ('filePath' in parsedToolInput) {
+        return String((parsedToolInput as Record<string, unknown>).filePath)
+      }
+      if ('file_path' in parsedToolInput) {
+        return String((parsedToolInput as Record<string, unknown>).file_path)
+      }
     }
-    if ((props?.toolPart?.input as any)?.command) {
-      return (props?.toolPart?.input as any)?.command
-    }
-    if ((props?.toolPart?.input as any)?.relativePath) {
-      return (props?.toolPart?.input as any)?.relativePath
-    } else if ((props?.toolPart?.input as any)?.filePath) {
-      return (props?.toolPart?.input as any)?.filePath
-    } else if ((props?.toolPart?.input as any)?.file_path) {
-      return (props?.toolPart?.input as any)?.file_path
-    }
-    return JSON.stringify(props?.toolPart?.input ?? {})
-  }, [props.toolPart, toolInput])
+    return toolInput
+  }, [parsedToolInput, toolInput])
 
   const toolOutput = useMemo(() => {
-    if (typeof props?.toolPart?.output === 'string') {
-      if (
-        props?.toolPart?.output.at(0) === '{' &&
-        props?.toolPart?.output.at(1) === '"' &&
-        props?.toolPart?.output.at(props?.toolPart?.output.length - 1) === '}'
-      ) {
-        return JSON.stringify(
-          JSON.parse(props?.toolPart?.output ?? '{}'),
-          null,
-          TAB_SIZE
-        )
+    const output = props?.toolPart?.output
+    if (typeof output === 'string') {
+      const parsed = parseJsonObject(output)
+      if (Object.keys(parsed).length > 0) {
+        return JSON.stringify(parsed, null, TAB_SIZE)
       }
-      return props?.toolPart?.output
+      return output
     }
-    if (typeof props?.toolPart?.output === 'object') {
-      return JSON.stringify(
-        JSON.parse(JSON.stringify(props?.toolPart?.output ?? {})),
-        null,
-        TAB_SIZE
-      )
-    }
-    return ''
+    const parsed = parseJsonObject(output)
+    return JSON.stringify(parsed, null, TAB_SIZE)
   }, [props.toolPart])
 
   return (

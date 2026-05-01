@@ -147,6 +147,9 @@ export function ChatMessage({
             toolCalls={(message?.responseJson as any)?.tool_calls ?? []}
             messageTools={message?.MessageTool}
             isLastMessage={isLastMessage}
+            bashToolName={
+              selectedProject?.type === ProjectType.CODE ? undefined : 'Bash'
+            }
           />
           {(message.role === 'assistant' || message.role === 'tool') &&
           isLastMessage &&

@@ -3,7 +3,7 @@ import { SimpleToolCall } from '@/components/chat-ui/message/simple-tool-call'
 interface ToolCall {
   id: string
   name?: string
-  args?: { command?: string; description?: string }
+  args?: any
 }
 
 interface MessageTool {
@@ -15,12 +15,14 @@ interface ChatMessageToolCallsProps {
   toolCalls: Array<ToolCall>
   messageTools?: Array<MessageTool>
   isLastMessage: boolean
+  bashToolName?: string
 }
 
 export function ChatMessageToolCalls({
   toolCalls,
   messageTools,
   isLastMessage,
+  bashToolName,
 }: ChatMessageToolCallsProps) {
   if (!toolCalls || toolCalls.length === 0) {
     return null
@@ -42,6 +44,30 @@ export function ChatMessageToolCalls({
           topLevelStatus === 'success' || topLevelStatus === 'error'
 
         const isGenericComplete = hasTopLevelResult
+
+        if (bashToolName && item?.name === bashToolName) {
+          return (
+            <SimpleToolCall
+              key={tIndex}
+              toolPart={{
+                type: item?.name ?? '',
+                state: isGenericComplete
+                  ? topLevelStatus === 'success'
+                    ? 'output-available'
+                    : 'output-error'
+                  : 'input-streaming',
+                input: item.args?.command,
+                description: item.args?.description,
+                toolCallId: item.id,
+                output:
+                  typeof responseContent === 'string' &&
+                  responseContent.charAt(0) === '{'
+                    ? JSON.parse(responseContent as string)?.stdout || ''
+                    : (responseContent as any),
+              }}
+            />
+          )
+        }
 
         return (
           <SimpleToolCall
