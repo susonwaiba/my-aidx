@@ -125,18 +125,13 @@ export function getCodeHarnessModelOptions(
           description: 'OpenCode',
         },
         {
-          id: 'opencode/minimax-m2.5-free',
-          label: 'minimax-m2.5-free',
+          id: 'opencode/hy3-preview-free',
+          label: 'hy3-preview-free',
           description: 'OpenCode',
         },
         {
           id: 'opencode/nemotron-3-super-free',
           label: 'nemotron-3-super-free',
-          description: 'OpenCode',
-        },
-        {
-          id: 'opencode/qwen3.6-plus-free',
-          label: 'qwen3.6-plus-free',
           description: 'OpenCode',
         },
         {
@@ -150,8 +145,8 @@ export function getCodeHarnessModelOptions(
           description: 'Nvidia free',
         },
         {
-          id: 'nvidia/minimaxai/minimax-m2.1',
-          label: 'minimax-m2.1',
+          id: 'nvidia/minimaxai/minimax-m2.7',
+          label: 'minimax-m2.7',
           description: 'Nvidia free',
         },
         {
