@@ -144,30 +144,30 @@ export function ChatSidebar() {
                     <span className="text-xs text-muted-foreground">
                       No chats in the recent batch
                     </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-start text-muted-foreground text-xs cursor-pointer"
-                    disabled={isLoadMoreBusy}
-                    onClick={() =>
-                      handleLoadMore(
-                        sectionKey,
-                        merged,
-                        rowCount,
-                        section.projectId
-                      )
-                    }
-                  >
-                    {isLoadMoreBusy ? (
-                      <span className="inline-flex items-center gap-2">
-                        <Spinner className="size-3.5" />
-                        Loading…
-                      </span>
-                    ) : (
-                      'Load more chats'
-                    )}
-                  </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-start text-muted-foreground text-xs cursor-pointer"
+                      disabled={isLoadMoreBusy}
+                      onClick={() =>
+                        handleLoadMore(
+                          sectionKey,
+                          merged,
+                          rowCount,
+                          section.projectId
+                        )
+                      }
+                    >
+                      {isLoadMoreBusy ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Spinner className="size-3.5" />
+                          Loading…
+                        </span>
+                      ) : (
+                        'Load more chats'
+                      )}
+                    </Button>
                   </div>
                 </SidebarMenuItem>
               ) : (
@@ -325,11 +325,9 @@ export function ChatSidebar() {
         <SidebarHeader className="sticky top-0 left-0 bg-sidebar z-10 w-full">
           <div className="flex items-center justify-between">
             <div className="py-2 px-2 font-bold">AI-DX</div>
-            {sidebarState === 'expanded' ? (
-              <div className="flex items-center gap-1">
-                <ChatSidebarTrigger open={true} />
-              </div>
-            ) : null}
+            <div className="flex items-center gap-1">
+              <ChatSidebarTrigger open={true} />
+            </div>
           </div>
         </SidebarHeader>
         <SidebarGroup className="py-2">
