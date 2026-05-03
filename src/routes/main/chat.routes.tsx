@@ -10,11 +10,6 @@ export function getChatRoutes(route: AnyRoute): AnyRoute[] {
     }),
     createRoute({
       getParentRoute: () => route,
-      path: '/search',
-      component: ChatPage,
-    }),
-    createRoute({
-      getParentRoute: () => route,
       path: '/c/$id',
       component: ChatPage,
     }),

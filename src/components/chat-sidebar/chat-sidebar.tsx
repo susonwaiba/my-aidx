@@ -1,7 +1,6 @@
 import type { Chat } from '@prisma/client'
 import {
   FolderIcon,
-  SearchIcon,
   MessageCirclePlusIcon,
   MessageCircleIcon,
   WrenchIcon,
@@ -18,7 +17,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
 import { Link, useLocation } from '@tanstack/react-router'
@@ -28,8 +26,12 @@ import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { useChatSessionContext } from '@/context/chat-session'
 import { useWebSocketContext } from '@/context/web-socket'
 import { mergeSidebarDataWithExtras } from '@/lib/chat-sidebar-utils'
-import { SIDEBAR_LOAD_MORE_PAGE_SIZE as pageSize } from '@/types/chat-sidebar'
+import {
+  SIDEBAR_LOAD_MORE_PAGE_SIZE as pageSize,
+  SidebarSectionOrder,
+} from '@/types/chat-sidebar'
 import { ChatSidebarItem } from './chat-sidebar-item'
+import { ChatSidebarTrigger } from '@/components/chat-sidebar/chat-sidebar-trigger'
 
 const NO_PROJECT_KEY = '__no_project__'
 
@@ -60,7 +62,8 @@ export function ChatSidebar() {
       rowCount: number,
       projectId: string | null
     ) => {
-      const nextReveal = (revealBySection[sectionKey] ?? pageSize) + pageSize
+      const currentReveal = revealBySection[sectionKey] ?? pageSize
+      const nextReveal = currentReveal + pageSize
       setRevealBySection((prev) => ({ ...prev, [sectionKey]: nextReveal }))
 
       if (nextReveal >= merged.length && merged.length < rowCount) {
@@ -82,9 +85,7 @@ export function ChatSidebar() {
     return map
   }, [sidebarData?.projects])
 
-  const renderSection = (
-    section: ChatSidebarSnapshot['sectionOrder'][number]
-  ) => {
+  const renderSection = (section: SidebarSectionOrder) => {
     if (section.kind === 'project') {
       const sectionKey = section.projectId
       const meta = projectById.get(section.projectId)
@@ -143,28 +144,30 @@ export function ChatSidebar() {
                     <span className="text-xs text-muted-foreground">
                       No chats in the recent batch
                     </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="w-full justify-start text-muted-foreground text-xs cursor-pointer"
-                      disabled={isLoadMoreBusy}
-                      onClick={() =>
-                        void loadMoreFromWs(section.projectId, sectionKey, {
-                          skip: merged.length,
-                          revealBase: merged.length,
-                        })
-                      }
-                    >
-                      {isLoadMoreBusy ? (
-                        <span className="inline-flex items-center gap-2">
-                          <Spinner className="size-3.5" />
-                          Loading…
-                        </span>
-                      ) : (
-                        'Load more chats'
-                      )}
-                    </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-start text-muted-foreground text-xs cursor-pointer"
+                    disabled={isLoadMoreBusy}
+                    onClick={() =>
+                      handleLoadMore(
+                        sectionKey,
+                        merged,
+                        rowCount,
+                        section.projectId
+                      )
+                    }
+                  >
+                    {isLoadMoreBusy ? (
+                      <span className="inline-flex items-center gap-2">
+                        <Spinner className="size-3.5" />
+                        Loading…
+                      </span>
+                    ) : (
+                      'Load more chats'
+                    )}
+                  </Button>
                   </div>
                 </SidebarMenuItem>
               ) : (
@@ -259,10 +262,7 @@ export function ChatSidebar() {
                     className="w-full justify-start text-muted-foreground text-xs cursor-pointer"
                     disabled={isLoadMoreBusy}
                     onClick={() =>
-                      void loadMoreFromWs(null, NO_PROJECT_KEY, {
-                        skip: merged.length,
-                        revealBase: merged.length,
-                      })
+                      handleLoadMore(sectionKey, merged, rowCount, null)
                     }
                   >
                     {isLoadMoreBusy ? (
@@ -327,35 +327,7 @@ export function ChatSidebar() {
             <div className="py-2 px-2 font-bold">AI-DX</div>
             {sidebarState === 'expanded' ? (
               <div className="flex items-center gap-1">
-                <SidebarTrigger
-                  className="h-9 w-9 cursor-pointer"
-                  size="icon"
-                  title="Toggle sidebar"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title="Search"
-                  className="cursor-pointer"
-                  asChild
-                >
-                  <Link to="/search">
-                    <SearchIcon className="w-4 h-4" />
-                  </Link>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  title="New chat"
-                  className="cursor-pointer"
-                  asChild
-                >
-                  <Link to={selectedProject ? `/p/${selectedProject.id}` : `/`}>
-                    <MessageCirclePlusIcon className="w-4 h-4" />
-                  </Link>
-                </Button>
+                <ChatSidebarTrigger open={true} />
               </div>
             ) : null}
           </div>

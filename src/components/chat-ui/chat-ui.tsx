@@ -18,10 +18,29 @@ import { Button } from '@/components/ui/button'
 import { Link } from '@tanstack/react-router'
 import { WrenchIcon, XIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { useEffect } from 'react'
 
 export function ChatUi() {
   const { isLoading, selectedChat, selectedProject } = useChatSidebarContext()
   const isCodeProject = selectedProject?.type === ProjectType.CODE
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Check for Shift + Esc
+      if (e.shiftKey && e.key === 'Escape') {
+        e.preventDefault()
+
+        const wrapper = document.getElementById('app-main-chat-input-wrapper')
+        const textarea = wrapper?.querySelector('textarea')
+        if (textarea) {
+          textarea.focus()
+        }
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   const onQuickPromptClick = (text: string) => {
     const wrapper = document.getElementById('app-main-chat-input-wrapper')

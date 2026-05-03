@@ -20,6 +20,7 @@ export const queryKeys = {
   prompts: ['prompts'] as const,
   profile: ['profile'] as const,
   settings: ['settings'] as const,
+  search: (query: string) => ['search', query] as const,
 } as const
 
 // Projects hooks
@@ -196,5 +197,13 @@ export const useGenericPut = () => {
 export const useGenericDelete = () => {
   return useMutation({
     mutationFn: ({ path }: RequestDeleteProps) => requestDelete({ path }),
+  })
+}
+
+export const useSearch = (query: string) => {
+  return useQuery({
+    queryKey: queryKeys.search(query),
+    queryFn: () => requestGet({ path: '/search', params: { q: query } }),
+    enabled: query.trim().length > 0,
   })
 }
