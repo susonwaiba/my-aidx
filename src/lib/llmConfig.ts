@@ -155,6 +155,18 @@ export const LLM_CONFIGS: Record<string, LLMConfig> = {
     modes: BASIC_LLM_MODES,
     tools: BASIC_LLM_TOOLS,
   },
+  'granite4.1:8b': {
+    id: 'granite4.1:8b',
+    code: 'granite4.1:8b',
+    name: 'Granite 4.1 - 8b',
+    description: 'Ollama',
+    provider: LLMProvider.OLLAMA,
+    features: {
+      tools: true,
+      modes: true,
+    },
+    tools: BASIC_LLM_TOOLS,
+  },
   'ministral-3:latest': {
     id: 'ministral-3:latest',
     code: 'ministral-3:latest',
