@@ -9,9 +9,16 @@ import { cn } from '@/lib/utils'
 export interface CopyToClipboardProps {
   text: string
   className?: string
+  iconClassName?: string
+  size?: 'sm' | 'md' | 'lg'
 }
 
-export function CopyToClipboard({ text, className }: CopyToClipboardProps) {
+export function CopyToClipboard({
+  text,
+  className,
+  iconClassName,
+  size,
+}: CopyToClipboardProps) {
   const [copied, setCopied] = useState(false)
 
   const handleCopy = async () => {
@@ -25,18 +32,46 @@ export function CopyToClipboard({ text, className }: CopyToClipboardProps) {
       console.log('Error while copy:', err)
     }
   }
- // absolute top-0 right-0
+
   return (
     <Button
       variant="ghost"
-      size="icon"
-      className={cn('h-8 w-8', className)}
+      size={
+        size === 'md'
+          ? 'icon'
+          : size === 'sm'
+            ? 'icon-sm'
+            : size === 'lg'
+              ? 'icon-lg'
+              : 'icon'
+      }
+      className={cn(
+        size === 'md' ? 'size-8' : '',
+        size === 'sm' ? 'size-5' : '',
+        size === 'lg' ? 'size-10' : '',
+        className
+      )}
       onClick={handleCopy}
     >
       {copied ? (
-        <CheckIcon className="h-4 w-4 text-green-500" />
+        <CheckIcon
+          className={cn(
+            size === 'md' ? 'size-4' : '',
+            size === 'sm' ? 'size-3' : '',
+            size === 'lg' ? 'size-6' : '',
+            'text-green-500',
+            iconClassName
+          )}
+        />
       ) : (
-        <CopyIcon className="h-4 w-4" />
+        <CopyIcon
+          className={cn(
+            size === 'md' ? 'size-4' : '',
+            size === 'sm' ? 'size-3' : '',
+            size === 'lg' ? 'size-6' : '',
+            iconClassName
+          )}
+        />
       )}
     </Button>
   )

@@ -53,7 +53,7 @@ function TerminalOutput({
         >
           {label}
         </span>
-        <CopyToClipboard text={output} className="size-4" />
+        <CopyToClipboard text={output} size="sm" />
       </div>
       <div
         className={cn(

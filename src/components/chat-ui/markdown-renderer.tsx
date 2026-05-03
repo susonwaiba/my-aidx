@@ -65,11 +65,11 @@ export function MarkdownRenderer({
             return (
               <div className="relative">
                 {/* Header with language and copy button */}
-                <div className="flex items-center justify-between px-4 py-2 bg-muted/50 border border-border/50 rounded-t-lg">
-                  <span className="text-xs font-mono text-muted-foreground uppercase">
+                <div className="flex items-center justify-between px-2 py-1 bg-muted/50 border border-border/50 rounded-t-lg">
+                  <span className="px-2 text-xs font-mono text-muted-foreground uppercase">
                     {language || 'text'}
                   </span>
-                  <CopyToClipboard text={codeText} />
+                  <CopyToClipboard size="sm" text={codeText} />
                 </div>
 
                 {/* Code block */}

@@ -60,9 +60,9 @@ function CodeBlockCode({
   // SSR fallback: render plain code if not hydrated yet
   return (
     <>
-      <div className="flex items-center justify-between">
-        <div className="px-4 text-xs">{language}</div>
-        <CopyToClipboard text={code} />
+      <div className="flex px-2 py-0.5 items-center justify-between">
+        <div className="px-2 text-xs">{language}</div>
+        <CopyToClipboard size="sm" text={code} />
       </div>
       {highlightedHtml ? (
         <div

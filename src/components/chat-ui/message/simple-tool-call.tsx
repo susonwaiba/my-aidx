@@ -118,7 +118,8 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
           <div className="relative mb-2">
             <div className="font-bold mb-1">Input:</div>
             <CopyToClipboard
-              className="absolute right-0 top-0 size-4"
+              className="absolute right-0 top-0"
+              size="sm"
               text={toolInput}
             />
             <pre className="w-full overflow-auto whitespace-pre pb-2">
@@ -128,7 +129,8 @@ export function SimpleToolCall(props: SimpleToolCallProps) {
           <div className="relative">
             <div className="font-bold mb-1">Output:</div>
             <CopyToClipboard
-              className="absolute right-0 top-0 size-4"
+              className="absolute right-0 top-0"
+              size="sm"
               text={toolOutput}
             />
             <pre className="w-full overflow-auto whitespace-pre pb-2">
