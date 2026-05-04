@@ -1,10 +1,12 @@
 import { prisma } from '@/api/lib/prisma'
+import { syncModel } from '@/llm/services/sync-model'
 import { Prisma } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 async function execute() {
   console.log('Info: seeding database')
   await seedUsers()
+  await syncModel()
 }
 
 async function seedUsers() {

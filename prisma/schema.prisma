@@ -238,3 +238,27 @@ model DockerContainer {
   updatedAt   DateTime  @default(now()) @updatedAt
   deletedAt   DateTime?
 }
+
+model Model {
+  id                String    @id @default(uuid())
+  code              String
+  label             String
+  description       String?
+  families          String[]  @default([])
+  family            String?
+  quantizationLevel String?
+  parameterSize     String?
+  size              BigInt?
+  modelModifiedAt   DateTime?
+  features          String[]  @default([])
+  contextLength     BigInt?
+  provider          String?
+  harness           String?
+  isDefault         Boolean   @default(false)
+  runningExpiresAt  DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+  deletedAt         DateTime?
+
+  @@unique([code, provider])
+}

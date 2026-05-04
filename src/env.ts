@@ -23,6 +23,10 @@ export const env = createEnv({
     AZURE_OPENAI_API_VERSION: z.string().optional(),
     ANTHROPIC_API_KEY: z.string().optional(),
     NVIDIA_API_KEY: z.string().optional(),
+
+    OLLAMA_BASE_URL: z.string().optional().default('http://localhost:11434'),
+    OLLAMA_API_KEY: z.string().optional(),
+    OLLAMA_REMOTE_API_KEY: z.string().optional(),
   },
   /*
    * Environment variables available on the client (and server).
@@ -59,6 +63,11 @@ export const env = createEnv({
     AZURE_OPENAI_API_VERSION: process.env.AZURE_OPENAI_API_VERSION,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     NVIDIA_API_KEY: process.env.NVIDIA_API_KEY,
+
+    OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
+    OLLAMA_API_KEY: process.env.OLLAMA_API_KEY,
+    OLLAMA_REMOTE_API_KEY: process.env.OLLAMA_REMOTE_API_KEY,
+
     // NEXT
     NEXT_PUBLIC_APP_KEY: process.env.NEXT_PUBLIC_APP_KEY,
     NEXT_PUBLIC_BASE_URL: process.env.NEXT_PUBLIC_BASE_URL,
