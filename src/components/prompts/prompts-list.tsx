@@ -1,8 +1,6 @@
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Edit, Trash2, Plus } from 'lucide-react'
-import { useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,14 +9,21 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Edit, Trash2, Trash2Icon, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { PromptsForm } from './prompts-form'
 import { PromptFormSchema } from '@/lib/zod/prompt-schema'
 
@@ -130,7 +135,7 @@ export function PromptsList({
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground whitespace-pre-wrap">
+                <p className="text-muted-foreground whitespace-pre-wrap line-clamp-7">
                   {prompt.content}
                 </p>
               </CardContent>
@@ -141,50 +146,90 @@ export function PromptsList({
 
       {/* Create Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-2xl p-0 gap-0">
+          <DialogHeader className="px-6 py-4">
             <DialogTitle>Create New Prompt</DialogTitle>
+            <DialogDescription>
+              Add a new prompt template to your collection.
+            </DialogDescription>
           </DialogHeader>
-          <PromptsForm
-            onSubmit={handleCreate}
-            isPending={isPending}
-            onCancel={() => setShowCreateDialog(false)}
-          />
+          <ScrollArea className="max-h-[60vh]">
+            <div className="px-6 pb-6">
+              <PromptsForm
+                onSubmit={handleCreate}
+                isPending={isPending}
+                showButtons={false}
+              />
+            </div>
+          </ScrollArea>
+          <DialogFooter className="mx-0 mb-0">
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button type="submit" form="prompts-form" disabled={isPending}>
+              {isPending ? 'Saving...' : 'Create Prompt'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Edit Dialog */}
-      <Dialog open={!!editingPrompt} onOpenChange={() => setEditingPrompt(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+      <Dialog
+        open={!!editingPrompt}
+        onOpenChange={() => setEditingPrompt(null)}
+      >
+        <DialogContent className="sm:max-w-2xl p-0 gap-0">
+          <DialogHeader className="px-6 py-4">
             <DialogTitle>Edit Prompt</DialogTitle>
+            <DialogDescription>
+              Make changes to your prompt template.
+            </DialogDescription>
           </DialogHeader>
-          {editingPrompt && (
-            <PromptsForm
-              onSubmit={handleEdit}
-              isPending={isPending}
-              formData={{
-                title: editingPrompt.title,
-                content: editingPrompt.content,
-              }}
-              onCancel={() => setEditingPrompt(null)}
-            />
-          )}
+          <ScrollArea className="max-h-[60vh]">
+            <div className="px-6 pb-6">
+              {editingPrompt && (
+                <PromptsForm
+                  onSubmit={handleEdit}
+                  isPending={isPending}
+                  formData={{
+                    title: editingPrompt.title,
+                    content: editingPrompt.content,
+                  }}
+                  showButtons={false}
+                />
+              )}
+            </div>
+          </ScrollArea>
+          <DialogFooter className="mx-0 mb-0">
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button type="submit" form="prompts-form" disabled={isPending}>
+              {isPending ? 'Saving...' : 'Update Prompt'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!deletingPrompt} onOpenChange={() => setDeletingPrompt(null)}>
-        <AlertDialogContent>
+      <AlertDialog
+        open={!!deletingPrompt}
+        onOpenChange={() => setDeletingPrompt(null)}
+      >
+        <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Prompt</AlertDialogTitle>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+              <Trash2Icon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Delete prompt?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete "{deletingPrompt?.title}"? This action cannot be undone.
+              This will permanently delete "{deletingPrompt?.title}". This
+              action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDelete}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -192,4 +237,5 @@ export function PromptsList({
       </AlertDialog>
     </div>
   )
-} 
+}
+

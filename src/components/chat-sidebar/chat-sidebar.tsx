@@ -32,6 +32,7 @@ import {
 } from '@/types/chat-sidebar'
 import { ChatSidebarItem } from './chat-sidebar-item'
 import { ChatSidebarTrigger } from '@/components/chat-sidebar/chat-sidebar-trigger'
+import { cn } from '@/lib/utils'
 
 const NO_PROJECT_KEY = '__no_project__'
 
@@ -107,7 +108,12 @@ export function ChatSidebar() {
           key={`project-${section.projectId}`}
           className="pt-0 pb-2"
         >
-          <SidebarGroupLabel className="flex items-center justify-between gap-1 w-full">
+          <SidebarGroupLabel
+            className={cn(
+              'flex items-center justify-between gap-1 w-full',
+              location.pathname === `/p/${section.projectId}` ? 'bg-accent' : ''
+            )}
+          >
             <div className="flex items-center gap-2 w-[80%]">
               <FolderIcon className="size-3.5 shrink-0 opacity-70" />
               <Link
@@ -231,11 +237,16 @@ export function ChatSidebar() {
 
     return (
       <SidebarGroup key="recent-no-project" className="pt-0 pb-2">
-        <SidebarGroupLabel className="flex items-center gap-1">
-          <MessageCircleIcon className="size-3.5 shrink-0 opacity-70" />
+        <SidebarGroupLabel
+          className={cn(
+            'flex items-center gap-2',
+            location.pathname === `/` ? 'bg-accent' : ''
+          )}
+        >
+          <MessageCircleIcon className="size-3.5 shrink-0 opacity-90" />
           <Link
             to={`/`}
-            className="truncate hover:underline text-sm"
+            className="truncate hover:underline text-sm text-zinc-800 dark:text-zinc-200"
             title="Recent chats"
           >
             Recent chats
@@ -335,10 +346,7 @@ export function ChatSidebar() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link
-                    to={selectedProject ? `/p/${selectedProject.id}` : `/`}
-                    className={`${location.pathname === '/' || (selectedProject && location.pathname === `/p/${selectedProject.id}`) ? 'bg-accent' : ''}`}
-                  >
+                  <Link to={selectedProject ? `/p/${selectedProject.id}` : `/`}>
                     <MessageCirclePlusIcon />
                     <span>
                       {selectedProject ? `New chat in project` : `New chat`}

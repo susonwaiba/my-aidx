@@ -33,8 +33,8 @@ export function ProjectEditPage() {
 
   return (
     <div className="px-4">
-      <ChatHeader />
-      <div className="space-y-6">
+      <ChatHeader title="Edit" />
+      <div className="space-y-6 w-full max-w-4xl mx-auto">
         <div className="flex justify-between items-center">
           <h2 className="text-2xl font-bold">{selectedProject?.name}</h2>
           <Button variant="outline" title="New chat in project" asChild>
@@ -64,6 +64,7 @@ export function ProjectEditPage() {
                     enableFileAgentsMd:
                       selectedProject?.enableFileAgentsMd ?? false,
                   }}
+                  buttonsWrapperClassName="justify-end"
                 />
               </CardContent>
             </Card>

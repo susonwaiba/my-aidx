@@ -21,13 +21,17 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Field, FieldGroup } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { formatShortestDate } from '@/lib/formatters'
 import { Spinner } from '@/components/ui/spinner'
@@ -185,48 +189,58 @@ export function ChatSidebarItem({
         </div>
       </SidebarMenuButton>
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Edit chat title</DialogTitle>
-          </DialogHeader>
-          <div className="py-4">
-            <Input
-              value={editTitle}
-              onChange={(e) => setEditTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleEditSubmit()
-                }
-              }}
-              placeholder="Chat title"
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              type="submit"
-              onClick={handleEditSubmit}
-              disabled={!editTitle.trim() || editTitle === chat.title}
-            >
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleEditSubmit()
+          }}
+        >
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Edit chat title</DialogTitle>
+              <DialogDescription>
+                Make changes to your chat title here. Click save when you&apos;re
+                done.
+              </DialogDescription>
+            </DialogHeader>
+            <FieldGroup>
+              <Field>
+                <Label htmlFor="chat-title">Title</Label>
+                <Input
+                  id="chat-title"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  placeholder="Chat title"
+                />
+              </Field>
+            </FieldGroup>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button
+                type="submit"
+                disabled={!editTitle.trim() || editTitle === chat.title}
+              >
+                Save
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </form>
       </Dialog>
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Delete chat</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete &quot;{chat.title}&quot;? This
+              action cannot be undone.
+            </DialogDescription>
           </DialogHeader>
-          <div className="py-4 text-sm text-muted-foreground">
-            Are you sure you want to delete &quot;{chat.title}&quot;? This action cannot be undone.
-          </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsDeleteDialogOpen(false)}
-            >
-              Cancel
-            </Button>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
             <Button
               variant="destructive"
               onClick={() => {

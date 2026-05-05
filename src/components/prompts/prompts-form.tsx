@@ -18,6 +18,7 @@ interface PromptsFormProps {
   isPending?: boolean
   formData?: PromptFormSchema
   onCancel?: () => void
+  showButtons?: boolean
 }
 
 export function PromptsForm({
@@ -25,6 +26,7 @@ export function PromptsForm({
   isPending = false,
   formData,
   onCancel,
+  showButtons = true,
 }: PromptsFormProps) {
   const form = useForm<PromptFormSchema>({
     resolver: zodResolver(promptFormSchema),
@@ -36,7 +38,11 @@ export function PromptsForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form
+        id="prompts-form"
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-6"
+      >
         <FormField
           control={form.control}
           name="title"
@@ -74,16 +80,18 @@ export function PromptsForm({
           )}
         />
 
-        <div className="flex gap-4">
-          <Button type="submit" disabled={isPending}>
-            {isPending ? 'Saving...' : formData ? 'Update Prompt' : 'Create Prompt'}
-          </Button>
-          {onCancel && (
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+        {showButtons && (
+          <div className="flex gap-4">
+            <Button type="submit" disabled={isPending}>
+              {isPending ? 'Saving...' : formData ? 'Update Prompt' : 'Create Prompt'}
             </Button>
-          )}
-        </div>
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+            )}
+          </div>
+        )}
       </form>
     </Form>
   )

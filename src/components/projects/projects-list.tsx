@@ -1,8 +1,6 @@
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Edit, Trash2, Plus, Check, MessageCirclePlusIcon } from 'lucide-react'
-import { useState } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,21 +9,34 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Edit,
+  Trash2,
+  Trash2Icon,
+  Plus,
+  Check,
+  MessageCirclePlusIcon,
+} from 'lucide-react'
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { useChatSidebarContext } from '@/context/chat-sidebar'
 import { ProjectsForm } from './projects-form'
 import { ProjectFormSchema } from '@/lib/zod/project-schema'
 import { ProjectType } from '@/lib/project-type'
 import { formatDateTime } from '@/lib/formatters'
-import { Link } from '@tanstack/react-router'
-import { useChatSidebarContext } from '@/context/chat-sidebar'
-import { ScrollArea } from '@/components/ui/scroll-area'
 
 interface Project {
   id: string
@@ -190,19 +201,30 @@ export function ProjectsList({
 
       {/* Create Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="max-w-2xl p-0 gap-0">
+        <DialogContent className="sm:max-w-4xl p-0 gap-0">
           <DialogHeader className="px-6 py-4">
             <DialogTitle>Create New Project</DialogTitle>
+            <DialogDescription>
+              Set up a new project with your preferred configuration.
+            </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[80vh]">
+          <ScrollArea className="max-h-[60vh]">
             <div className="px-6 pb-6">
               <ProjectsForm
                 onSubmit={handleCreate}
                 isPending={isPending}
-                onCancel={() => setShowCreateDialog(false)}
+                showButtons={false}
               />
             </div>
           </ScrollArea>
+          <DialogFooter className="mx-0 mb-0">
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button type="submit" form="projects-form" disabled={isPending}>
+              {isPending ? 'Saving...' : 'Create Project'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -211,11 +233,14 @@ export function ProjectsList({
         open={!!editingProject}
         onOpenChange={() => setEditingProject(null)}
       >
-        <DialogContent className="max-w-2xl p-0 gap-0">
+        <DialogContent className="sm:max-w-4xl p-0 gap-0">
           <DialogHeader className="px-6 py-4">
             <DialogTitle>Edit Project</DialogTitle>
+            <DialogDescription>
+              Make changes to your project settings.
+            </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[80vh]">
+          <ScrollArea className="max-h-[60vh]">
             <div className="px-6 pb-6">
               {editingProject && (
                 <ProjectsForm
@@ -230,11 +255,19 @@ export function ProjectsList({
                     enableFileAgentsMd:
                       editingProject.enableFileAgentsMd ?? false,
                   }}
-                  onCancel={() => setEditingProject(null)}
+                  showButtons={false}
                 />
               )}
             </div>
           </ScrollArea>
+          <DialogFooter className="mx-0 mb-0">
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button type="submit" form="projects-form" disabled={isPending}>
+              {isPending ? 'Saving...' : 'Update Project'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -243,20 +276,20 @@ export function ProjectsList({
         open={!!deletingProject}
         onOpenChange={() => setDeletingProject(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Project</AlertDialogTitle>
+            <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+              <Trash2Icon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Delete project?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete "{deletingProject?.name}"? This
+              This will permanently delete "{deletingProject?.name}". This
               action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground"
-            >
+            <AlertDialogCancel variant="outline">Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleDelete}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

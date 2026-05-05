@@ -22,12 +22,15 @@ import {
 } from '@/components/ui/select'
 import { ProjectFormSchema, projectFormSchema } from '@/lib/zod/project-schema'
 import { ProjectType } from '@/lib/project-type'
+import { cn } from '@/lib/utils'
 
 interface ProjectsFormProps {
   onSubmit: (data: ProjectFormSchema) => void
   isPending?: boolean
   formData?: ProjectFormSchema
   onCancel?: () => void
+  showButtons?: boolean
+  buttonsWrapperClassName?: string
 }
 
 export function ProjectsForm({
@@ -35,6 +38,8 @@ export function ProjectsForm({
   isPending = false,
   formData,
   onCancel,
+  showButtons = true,
+  buttonsWrapperClassName,
 }: ProjectsFormProps) {
   const form = useForm<ProjectFormSchema>({
     resolver: zodResolver(projectFormSchema),
@@ -59,7 +64,11 @@ export function ProjectsForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form
+        id="projects-form"
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-6"
+      >
         <FormField
           control={form.control}
           name="name"
@@ -151,10 +160,13 @@ export function ProjectsForm({
             render={({ field }) => (
               <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
                 <div className="space-y-0.5">
-                  <FormLabel className="text-base">Enable file AGENTS.md</FormLabel>
+                  <FormLabel className="text-base">
+                    Enable file AGENTS.md
+                  </FormLabel>
                   <FormDescription>
-                    When on, the contents of <code className="text-xs">AGENTS.md</code>{' '}
-                    at the project path are appended to the model system prompt for this
+                    When on, the contents of{' '}
+                    <code className="text-xs">AGENTS.md</code> at the project
+                    path are appended to the model system prompt for this
                     project.
                   </FormDescription>
                 </div>
@@ -209,20 +221,22 @@ export function ProjectsForm({
           )}
         />
 
-        <div className="flex gap-4">
-          <Button type="submit" disabled={isPending}>
-            {isPending
-              ? 'Saving...'
-              : formData
-                ? 'Update Project'
-                : 'Create Project'}
-          </Button>
-          {onCancel && (
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
+        {showButtons && (
+          <div className={cn('flex gap-4', buttonsWrapperClassName)}>
+            <Button type="submit" disabled={isPending}>
+              {isPending
+                ? 'Saving...'
+                : formData
+                  ? 'Update Project'
+                  : 'Create Project'}
             </Button>
-          )}
-        </div>
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+            )}
+          </div>
+        )}
       </form>
     </Form>
   )
