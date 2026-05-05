@@ -44,7 +44,7 @@ export function ChatSidebarTrigger(props: ChatSidebarTriggerProps) {
 
   return (
     <>
-      <Tooltip>
+      <Tooltip delayDuration={2000}>
         <TooltipTrigger asChild>
           <SidebarTrigger className="h-9 w-9 cursor-pointer" size="icon" />
         </TooltipTrigger>
@@ -56,7 +56,7 @@ export function ChatSidebarTrigger(props: ChatSidebarTriggerProps) {
           </KbdGroup>
         </TooltipContent>
       </Tooltip>
-      <Tooltip>
+      <Tooltip delayDuration={2000}>
         <TooltipTrigger asChild>
           <Button
             type="button"
@@ -76,7 +76,7 @@ export function ChatSidebarTrigger(props: ChatSidebarTriggerProps) {
           </KbdGroup>
         </TooltipContent>
       </Tooltip>
-      <Tooltip>
+      <Tooltip delayDuration={2000}>
         <TooltipTrigger asChild>
           <Button
             type="button"

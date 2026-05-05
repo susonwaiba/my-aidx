@@ -92,7 +92,7 @@ export function ChatInput() {
         </div>
         <div className="flex items-center gap-2">
           {isGenerating ? (
-            <PromptInputAction tooltip={'Stop generation'}>
+            <PromptInputAction delayDuration={1000} tooltip={'Stop generation'}>
               <Button
                 variant="default"
                 size="icon"
@@ -103,7 +103,7 @@ export function ChatInput() {
               </Button>
             </PromptInputAction>
           ) : (
-            <PromptInputAction tooltip={'Send message'}>
+            <PromptInputAction delayDuration={2000} tooltip={'Send message'}>
               <Button
                 variant="default"
                 size="icon"

@@ -23,7 +23,8 @@ export function CodeInput() {
   const { selectedProject, selectedChat } = useChatSidebarContext()
   const { isGenerating, chatSessionConfig } = useChatSessionContext()
   const [input, setInput] = useState('')
-  const { files, handleFileChange, handleRemoveFile, clearFiles } = useFileAttachment()
+  const { files, handleFileChange, handleRemoveFile, clearFiles } =
+    useFileAttachment()
 
   const configForSend = useMemo(
     () => ({
@@ -87,7 +88,7 @@ export function CodeInput() {
 
       <AtFileAutocompleteTextarea
         projectId={selectedProject?.id}
-        placeholder="Describe the code you want to build... Type @ to tag project files."
+        placeholder="Ask me anything... Type @ to tag project files."
       />
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
@@ -102,7 +103,7 @@ export function CodeInput() {
             onFileChange={handleFileChange}
           />
           {isGenerating ? (
-            <PromptInputAction tooltip={'Stop generation'}>
+            <PromptInputAction delayDuration={1000} tooltip={'Stop generation'}>
               <Button
                 variant="default"
                 size="icon"
@@ -113,7 +114,7 @@ export function CodeInput() {
               </Button>
             </PromptInputAction>
           ) : (
-            <PromptInputAction tooltip={'Send message'}>
+            <PromptInputAction delayDuration={2000} tooltip={'Send message'}>
               <Button
                 variant="default"
                 size="icon"

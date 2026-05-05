@@ -2,6 +2,7 @@ import { useAuth } from '@/auth-provider'
 import { ProfileForm } from '@/components/profile/profile-form'
 import { SettingsForm } from '@/components/settings/settings-form'
 import { PromptsList } from '@/components/prompts/prompts-list'
+import { ChatHeader } from '@/components/chat-layout/chat-header'
 import {
   usePrompts,
   useCreatePrompt,
@@ -140,15 +141,9 @@ export function AccountPage() {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center gap-6 p-6 md:p-10">
-      <div className="flex w-full max-w-4xl flex-col gap-6">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Account</h1>
-          <p className="text-muted-foreground">
-            Manage your profile and preferences
-          </p>
-        </div>
-
+    <div className="px-4 pb-4">
+      <ChatHeader title="Account" />
+      <div className="w-full max-w-4xl flex flex-col gap-6 mx-auto">
         <Tabs
           value={activeTab}
           onValueChange={handleTabChange}

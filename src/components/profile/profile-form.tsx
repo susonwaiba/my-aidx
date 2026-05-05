@@ -111,7 +111,7 @@ export function ProfileForm({
                         placeholder="me@example.com"
                         {...field}
                         readOnly
-                        className="bg-muted"
+                        disabled
                       />
                     </FormControl>
                     <FormDescription>
@@ -143,7 +143,7 @@ export function ProfileForm({
                   <FormItem>
                     <FormLabel>Account role</FormLabel>
                     <FormControl>
-                      <Input {...field} readOnly className="bg-muted" />
+                      <Input {...field} readOnly disabled />
                     </FormControl>
                     <FormDescription>
                       Your current account role and permissions
@@ -159,7 +159,7 @@ export function ProfileForm({
                   <FormItem>
                     <FormLabel>Member since</FormLabel>
                     <FormControl>
-                      <Input {...field} readOnly className="bg-muted" />
+                      <Input {...field} readOnly disabled />
                     </FormControl>
                     <FormDescription>
                       The date you joined our platform
