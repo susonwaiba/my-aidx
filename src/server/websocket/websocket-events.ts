@@ -15,11 +15,13 @@ export const WEBSOCKET_EVENTS = {
   LIKE_MESSAGE: 'like_message',
   EDIT_CHAT_TITLE: 'edit_chat_title',
   DELETE_CHAT: 'delete_chat',
+  FETCH_CONFIG: 'fetch_config',
 
   // Server -> Client messages
   CONNECTED: 'connected',
   AUTHENTICATED: 'authenticated',
   ERROR: 'error',
+  CONFIG_UPDATE: 'config_update',
   PROJECT: 'project',
   PROJECT_FILE_LIST_UPDATED: 'project_file_list_updated',
   TOAST_NOTIFICATION: 'toast_notification',
@@ -70,6 +72,7 @@ export const WEBSOCKET_CLIENT_EVENTS = {
   [WEBSOCKET_EVENTS.CANCELLED]: 'cancelled',
   [WEBSOCKET_EVENTS.CHAT_TITLE_UPDATED]: 'chat_title_updated',
   [WEBSOCKET_EVENTS.CHAT_DELETED]: 'chat_deleted',
+  [WEBSOCKET_EVENTS.CONFIG_UPDATE]: 'config_update',
 } as const
 
 export const WEBSOCKET_SERVER_EVENTS = {
@@ -85,4 +88,5 @@ export const WEBSOCKET_SERVER_EVENTS = {
   [WEBSOCKET_EVENTS.LIKE_MESSAGE]: 'like_message',
   [WEBSOCKET_EVENTS.EDIT_CHAT_TITLE]: 'edit_chat_title',
   [WEBSOCKET_EVENTS.DELETE_CHAT]: 'delete_chat',
+  [WEBSOCKET_EVENTS.FETCH_CONFIG]: 'fetch_config',
 } as const

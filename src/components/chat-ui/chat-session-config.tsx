@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { LLM_CONFIGS, LLM_DEFAULT_MODEL, LLMConfigTool } from '@/lib/llmConfig'
+import { BASIC_LLM_TOOLS, LLMConfigTool } from '@/lib/llmConfig'
 import {
   Popover,
   PopoverContent,
@@ -10,8 +10,10 @@ import { Input } from '@/components/ui/input'
 import { Settings2Icon, XIcon } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { useChatSessionContext } from '@/context/chat-session'
+import { useAppContext } from '@/context/app'
 import { useIsMobile } from '@/hooks/use-mobile'
 import CodeHarnessSelector from '@/components/chat-ui/code-harness-selector'
+import { toModelFeatures } from '@/lib/model-features'
 
 interface ChatSessionConfigProps {
   isLoading?: boolean
@@ -22,11 +24,16 @@ export default function ChatSessionConfig({
 }: ChatSessionConfigProps) {
   const isMobile = useIsMobile()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
+  const { availableModels, defaultModel } = useAppContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [toolSearchQuery, setToolSearchQuery] = useState('')
 
-  const modelId = chatSessionConfig.selectedModel || LLM_DEFAULT_MODEL
-  const modelTools = LLM_CONFIGS[modelId]?.tools ?? {}
+  const modelId = chatSessionConfig.selectedModel || defaultModel
+  const selectedModel = availableModels.find((m) => m.id === modelId)
+  const modelFeatures = selectedModel
+    ? toModelFeatures(selectedModel.features)
+    : undefined
+  const modelTools = modelFeatures?.tools ? BASIC_LLM_TOOLS : {}
 
   const filteredTools: LLMConfigTool[] = useMemo(
     () =>
@@ -62,7 +69,7 @@ export default function ChatSessionConfig({
         <PopoverContent align="start" className="w-84 p-0 mr-2">
           <div className="">
             <div className="p-2 border-b border-border">
-              {Object.keys(LLM_CONFIGS)?.length > 6 && !isMobile ? (
+              {availableModels.length > 6 && !isMobile ? (
                 <div className="relative mb-2">
                   <Input
                     type="text"

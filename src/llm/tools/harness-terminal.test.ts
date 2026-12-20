@@ -116,21 +116,35 @@ describe('buildHarnessCommand', () => {
 
   it('builds OpenCode run --format=json --thinking for new sessions', () => {
     const cmd = buildHarnessCommand('opencode', 'hi', undefined)
-    expect(cmd).toBe('opencode run --format=json --thinking "hi"')
+    expect(cmd).toBe('opencode run --format=json --thinking --auto "hi"')
   })
 
-  it('adds OpenCode -m and --variant when set', () => {
+  it('puts the OpenCode variant in the -m model reference', () => {
     const cmd = buildHarnessCommand('opencode', 'hi', {
       model: 'ollama/qwen3.5:9b',
       thinkingEffort: 'high',
     })
-    expect(cmd).toContain('opencode run')
-    expect(cmd).toContain('--format=json')
-    expect(cmd).toContain('--thinking')
-    expect(cmd).toContain('-m')
-    expect(cmd).toContain('ollama/qwen3.5:9b')
-    expect(cmd).toContain('--variant')
-    expect(cmd).toContain('high')
+    expect(cmd).toBe(
+      'opencode run --format=json --thinking --auto -m "ollama/qwen3.5:9b#high" "hi"'
+    )
+    expect(cmd).not.toContain('--variant')
+  })
+
+  it('passes the OpenCode model without a variant when effort is auto', () => {
+    const cmd = buildHarnessCommand('opencode', 'hi', {
+      model: 'ollama/qwen3.5:9b',
+      thinkingEffort: 'auto',
+    })
+    expect(cmd).toBe(
+      'opencode run --format=json --thinking --auto -m "ollama/qwen3.5:9b" "hi"'
+    )
+  })
+
+  it('skips the OpenCode variant when the model is auto', () => {
+    const cmd = buildHarnessCommand('opencode', 'hi', {
+      thinkingEffort: 'high',
+    })
+    expect(cmd).toBe('opencode run --format=json --thinking --auto "hi"')
   })
 
   it('passes OpenCode -s for resumed session', () => {

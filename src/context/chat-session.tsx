@@ -1,46 +1,8 @@
 import { mergeMessageWithData, replaceMessageWithData } from '@/lib/chat-helper'
-import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
 import { Message, MessageTool } from '@prisma/client'
-import { createContext, useCallback, useContext, useState } from 'react'
-
-const CHAT_SESSION_CONFIG_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_chat_session_config`
-
-export enum CodeHarness {
-  CLAUDE = 'claude',
-  CODEX = 'codex',
-  GEMINI = 'gemini',
-  OPENCODE = 'opencode',
-  CURSOR_AGENT = 'cursor_agent',
-}
-
-export enum ChatMode {
-  NORMAL = 'normal',
-  AGENT = 'agent',
-  PLAN = 'plan',
-  RESEARCH = 'research',
-  ASK = 'ask',
-  DEBUG = 'debug',
-  TEST = 'test',
-  WRITE = 'write',
-}
-
-export interface ChatSessionConfig {
-  selectedModel?: string
-  think?: boolean
-  thinkingEffort?: string
-  enableTools?: boolean
-  allowedTools?: string[]
-  codeHarness?: CodeHarness
-  /**
-   * Code harness CLI model (`auto` or omit = no `--model` / `-m`; harness default).
-   */
-  codeHarnessModel?: string
-  /**
-   * Code harness thinking / reasoning override (`auto` or omit = no flag).
-   */
-  codeHarnessThinkingEffort?: string
-  mode?: ChatMode
-}
+import type { WebSocketMessage } from '@/hooks/use-web-socket'
+import { useAppContext, type AppConfig } from '@/context/app'
+import { createContext, useCallback, useContext, useRef, useState } from 'react'
 
 export type ChatSessionMessage = Message & {
   MessageTool?: MessageTool[]
@@ -58,8 +20,8 @@ export interface ChatSessionContextValue {
     items: ChatSessionMessage[]
     rowCount: number
   }) => void
-  chatSessionConfig: ChatSessionConfig
-  setChatSessionConfig: (config: ChatSessionConfig) => void
+  chatSessionConfig: AppConfig
+  setChatSessionConfig: (config: AppConfig) => void
 
   appendMessage: (data: Partial<ChatSessionMessage>) => void
   appendSteam: (data: Partial<ChatSessionMessage>) => void
@@ -70,6 +32,8 @@ export interface ChatSessionContextValue {
 
   showForkSelector: boolean
   toggleForkSelector: () => void
+
+  sendMessageRef: React.MutableRefObject<(msg: WebSocketMessage) => boolean>
 }
 
 export const initialChatSessionContextValue: ChatSessionContextValue = {
@@ -82,7 +46,7 @@ export const initialChatSessionContextValue: ChatSessionContextValue = {
   },
   setChatMessages: (data: { items: Message[]; rowCount: number }) => {},
   chatSessionConfig: {},
-  setChatSessionConfig: (config: ChatSessionConfig) => {},
+  setChatSessionConfig: (config: AppConfig) => {},
 
   appendMessage: (data: Partial<ChatSessionMessage>) => {},
   appendSteam: (data: Partial<ChatSessionMessage>) => {},
@@ -93,6 +57,8 @@ export const initialChatSessionContextValue: ChatSessionContextValue = {
 
   showForkSelector: false,
   toggleForkSelector: () => {},
+
+  sendMessageRef: { current: () => false },
 }
 
 export const ChatSessionContext = createContext<ChatSessionContextValue>(
@@ -105,14 +71,7 @@ export interface ChatSessionContextProviderProps {
 export function ChatSessionContextProvider({
   children,
 }: ChatSessionContextProviderProps) {
-  const [chatSessionConfig, setChatSessionConfig] = useState<ChatSessionConfig>(
-    JSON.parse(
-      localStorage.getItem(CHAT_SESSION_CONFIG_STORAGE_KEY) ??
-        JSON.stringify({
-          selectedModel: LLM_DEFAULT_MODEL,
-        } as ChatSessionConfig)
-    )
-  )
+  const { appConfig, setAppConfig } = useAppContext()
   const [isGenerating, setIsGenerating] = useState(
     initialChatSessionContextValue.isGenerating
   )
@@ -123,6 +82,7 @@ export function ChatSessionContextProvider({
     initialChatSessionContextValue.chatMessages
   )
   const [showForkSelector, setShowForkSelector] = useState(false)
+  const sendMessageRef = useRef<(msg: WebSocketMessage) => boolean>(() => false)
 
   const toggleForkSelector = useCallback(() => {
     setShowForkSelector((open) => !open)
@@ -147,14 +107,6 @@ export function ChatSessionContextProvider({
       return data
     })
     setIsLoading(false)
-  }
-
-  const handleChatSessionConfig = (config: ChatSessionConfig) => {
-    setChatSessionConfig(config)
-    localStorage.setItem(
-      CHAT_SESSION_CONFIG_STORAGE_KEY,
-      JSON.stringify(config)
-    )
   }
 
   const appendMessage = (data: any) => {
@@ -270,8 +222,8 @@ export function ChatSessionContextProvider({
         setIsGenerating,
         chatMessages,
         setChatMessages: handleSetChatMessages,
-        chatSessionConfig,
-        setChatSessionConfig: handleChatSessionConfig,
+        chatSessionConfig: appConfig,
+        setChatSessionConfig: setAppConfig,
         appendMessage,
         appendSteam,
         clearMessageForRegenerate,
@@ -279,6 +231,7 @@ export function ChatSessionContextProvider({
         updateMessage: handleUpdateMessage,
         showForkSelector,
         toggleForkSelector,
+        sendMessageRef,
       }}
     >
       {children}

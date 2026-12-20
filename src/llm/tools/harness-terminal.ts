@@ -894,13 +894,23 @@ function buildOpencodeHarnessCommand(
   options: BuildHarnessCommandOptions = {}
 ): string {
   const { existingSessionId, forkSession, model, thinkingEffort } = options
-  const parts: string[] = ['opencode', 'run', '--format=json', '--thinking']
+  // `--auto` approves permission requests that are not explicitly denied in the
+  // OpenCode config (like --yolo / --full-auto for the other harnesses).
+  const parts: string[] = [
+    'opencode',
+    'run',
+    '--format=json',
+    '--thinking',
+    '--auto',
+  ]
   if (!isHarnessSessionAuto(model)) {
-    const safeModel = model!.replace(/"/g, '\\"')
+    // OpenCode v2.6+ takes the variant in the model reference (`provider/model#variant`);
+    // `--variant` was removed. With model "auto" there is nothing to attach it to.
+    const modelRef = isHarnessSessionAuto(thinkingEffort)
+      ? model!
+      : `${model!.split('#')[0]}#${thinkingEffort!}`
+    const safeModel = modelRef.replace(/"/g, '\\"')
     parts.push('-m', `"${safeModel}"`)
-  }
-  if (!isHarnessSessionAuto(thinkingEffort)) {
-    parts.push('--variant', thinkingEffort!)
   }
   if (existingSessionId) {
     const safeId = existingSessionId.replace(/"/g, '\\"')

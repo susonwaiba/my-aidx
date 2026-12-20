@@ -1,4 +1,4 @@
-import { CodeHarness } from '@/context/chat-session'
+import { CodeHarness } from '@/context/app'
 import claudecodeIcon from '@/assets/claudecode.svg'
 import codexIcon from '@/assets/codex.svg'
 import geminiIcon from '@/assets/gemini.svg'

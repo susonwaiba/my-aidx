@@ -6,7 +6,8 @@ import {
 } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
 import { CheckIcon } from 'lucide-react'
-import { useChatSessionContext, ChatMode } from '@/context/chat-session'
+import { useChatSessionContext } from '@/context/chat-session'
+import { ChatMode } from '@/context/app'
 import { MODE_OPTIONS } from '@/components/chat-ui/mode-options'
 
 interface ModeSelectorProps {

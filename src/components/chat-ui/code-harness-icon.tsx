@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { CodeHarness } from '@/context/chat-session'
+import { CodeHarness } from '@/context/app'
 import {
   getCodeHarnessIconUrl,
   harnessIconInvertInDarkMode,

@@ -27,4 +27,6 @@ export type {
   MessageLikeUpdatedPayload,
   ToastNotificationPayload,
   ProjectFileListUpdatedPayload,
+  AvailableModel,
+  ConfigUpdatePayload,
 } from '@/server/websocket/websocket-types'

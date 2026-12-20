@@ -10,7 +10,7 @@ import { MessageAction, MessageActions } from '@/components/prompt-kit/message'
 import { ChatUsageContent } from '@/components/chat-ui/chat-usage-content'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
-import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { useAppContext } from '@/context/app'
 import { cn } from '@/lib/utils'
 import { CopyToClipboard } from '@/components/common/copy-to-clipboard'
 
@@ -47,6 +47,7 @@ export function MessageActionsBar({
 }: MessageActionsProps) {
   const { regenerateMessage, likeMessage, forkChat } = useWebSocketContext()
   const { chatSessionConfig } = useChatSessionContext()
+  const { defaultModel } = useAppContext()
 
   if (isLastMessage && isGenerating) {
     return null
@@ -157,7 +158,7 @@ export function MessageActionsBar({
                   regenerateMessage({
                     chatId,
                     messageId,
-                    model: chatSessionConfig.selectedModel || LLM_DEFAULT_MODEL,
+                    model: chatSessionConfig.selectedModel || defaultModel,
                     config: chatSessionConfig,
                   })
                 }}

@@ -1,4 +1,4 @@
-import { ChatMode } from '@/context/chat-session'
+import { ChatMode } from '@/context/app'
 
 export const MODE_OPTIONS: Record<
   ChatMode,

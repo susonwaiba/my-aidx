@@ -1,5 +1,6 @@
 import { useChatSessionContext } from '@/context/chat-session'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
+import { useAppContext } from '@/context/app'
 import {
   useWebSocket,
   type WebSocketMessage,
@@ -11,8 +12,11 @@ import {
   type FetchSidebarChatsMorePayload,
   type ProjectFileListUpdatedPayload,
   type SidebarChatsMorePayload,
+  type ConfigUpdatePayload,
+  type AvailableModel,
 } from '@/shared/websocket'
 import type { Chat } from '@prisma/client'
+import type { SidebarData } from '@/types/chat-sidebar'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   createContext,
@@ -49,6 +53,7 @@ export interface WebSocketContextValue {
   fetchSidebarChatsMore: (
     input: Omit<FetchSidebarChatsMorePayload, 'requestId'>
   ) => Promise<{ appendedCount: number }>
+  refreshConfig: () => void
 }
 
 export const initialWebSocketContextValue: WebSocketContextValue = {
@@ -71,6 +76,7 @@ export const initialWebSocketContextValue: WebSocketContextValue = {
   editChatTitle: () => false,
   deleteChat: () => false,
   fetchSidebarChatsMore: async () => ({ appendedCount: 0 }),
+  refreshConfig: () => {},
 }
 
 export const WebSocketContext = createContext<WebSocketContextValue>(
@@ -97,6 +103,8 @@ export function WebSocketContextProvider({
     removeChat,
     updateSidebarRowCount,
   } = useChatSidebarContext()
+  const { setAvailableModels, setDefaultModel, appConfig, setAppConfig } =
+    useAppContext()
   const {
     setChatMessages,
     appendMessage,
@@ -105,9 +113,9 @@ export function WebSocketContextProvider({
     messageLikeUpdated,
     updateMessage,
     setIsGenerating,
+    sendMessageRef,
   } = useChatSessionContext()
 
-  const sendMessageRef = useRef<(msg: WebSocketMessage) => boolean>(() => false)
   const pendingSidebarMoreRef = useRef(
     new Map<
       string,
@@ -222,12 +230,29 @@ export function WebSocketContextProvider({
         )
       } else if (message.type === WEBSOCKET_EVENTS.END) {
         setIsGenerating(false)
+      } else if (message.type === WEBSOCKET_EVENTS.CONFIG_UPDATE) {
+        const config = payload as unknown as ConfigUpdatePayload
+        const models = (config.availableModels ?? []) as AvailableModel[]
+        const defaultId =
+          typeof config.defaultModel === 'string' ? config.defaultModel : ''
+        setAvailableModels(models)
+        setDefaultModel(defaultId)
+        if (
+          appConfig.selectedModel &&
+          !models.some((m) => m.id === appConfig.selectedModel)
+        ) {
+          setAppConfig({
+            ...appConfig,
+            selectedModel: defaultId || undefined,
+          })
+        }
       }
     },
     [
       appendMessage,
       appendSteam,
       applySidebarChatsMoreResult,
+      appConfig,
       chatId,
       messageLikeUpdated,
       projectId,
@@ -235,8 +260,11 @@ export function WebSocketContextProvider({
       navigate,
       setChatMessages,
       setIsGenerating,
+      setAppConfig,
       setSelectedChat,
       setSelectedProject,
+      setAvailableModels,
+      setDefaultModel,
       setProjectFileListData,
       setSidebarData,
       updateChat,
@@ -290,6 +318,13 @@ export function WebSocketContextProvider({
     [sendMessage]
   )
 
+  const refreshConfig = useCallback(() => {
+    sendMessage({
+      type: WEBSOCKET_EVENTS.FETCH_CONFIG,
+      payload: {},
+    })
+  }, [sendMessage])
+
   useEffect(() => {
     if (!isConnected) {
       for (const [, pending] of pendingSidebarMoreRef.current) {
@@ -312,6 +347,15 @@ export function WebSocketContextProvider({
       setSelectedProject(undefined)
     }
   }, [projectId])
+
+  useEffect(() => {
+    if (isConnected) {
+      sendMessage({
+        type: WEBSOCKET_EVENTS.FETCH_CONFIG,
+        payload: {},
+      })
+    }
+  }, [isConnected])
 
   useEffect(() => {
     if (isConnected) {
@@ -429,6 +473,7 @@ export function WebSocketContextProvider({
         editChatTitle: handleEditChatTitle,
         deleteChat: handleDeleteChat,
         fetchSidebarChatsMore,
+        refreshConfig,
       }}
     >
       {children}

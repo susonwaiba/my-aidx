@@ -6,8 +6,9 @@ import { useAuth } from '@/auth-provider'
 import { WebSocketContextProvider } from '@/context/web-socket'
 import { ChatSidebarContextProvider } from '@/context/chat-sidebar'
 import { ChatSessionContextProvider } from '@/context/chat-session'
+import { AppContextProvider } from '@/context/app'
 
-const SIDEBAR_STORAGE_KEY = `${process.env.NEXT_PUBLIC_APP_KEY}_sidebar_state`
+const SIDEBAR_STORAGE_KEY = `${process.env.APP_PUBLIC_APP_KEY}_sidebar_state`
 
 export type ChatLayoutProps = {
   children?: ReactElement | ReactElement[]
@@ -39,16 +40,18 @@ export function ChatLayout() {
   }
 
   return (
-    <ChatSidebarContextProvider>
-      <ChatSessionContextProvider>
-        <WebSocketContextProvider>
-          <ChatLayoutInternal>
-            <main className="grow max-w-full">
-              <Outlet />
-            </main>
-          </ChatLayoutInternal>
-        </WebSocketContextProvider>
-      </ChatSessionContextProvider>
-    </ChatSidebarContextProvider>
+    <AppContextProvider>
+      <ChatSidebarContextProvider>
+        <ChatSessionContextProvider>
+          <WebSocketContextProvider>
+            <ChatLayoutInternal>
+              <main className="grow max-w-full">
+                <Outlet />
+              </main>
+            </ChatLayoutInternal>
+          </WebSocketContextProvider>
+        </ChatSessionContextProvider>
+      </ChatSidebarContextProvider>
+    </AppContextProvider>
   )
 }

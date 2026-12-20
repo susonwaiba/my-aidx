@@ -2,7 +2,7 @@
 
 import { toast } from 'sonner'
 
-const NEXT_PUBLIC_API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+const APP_PUBLIC_API_BASE_URL = process.env.APP_PUBLIC_API_BASE_URL
 
 export const requestCommonHeaders = {
   'Content-Type': 'application/json',
@@ -28,7 +28,7 @@ export type RequestDeleteProps = {
 }
 
 export async function requestPost({ path, data }: RequestPostProps) {
-  const url = `${NEXT_PUBLIC_API_BASE_URL}${path}`
+  const url = `${APP_PUBLIC_API_BASE_URL}${path}`
   const body = data ? JSON.stringify(data) : undefined
   try {
     const res = await fetch(url, {
@@ -60,7 +60,7 @@ export async function requestPost({ path, data }: RequestPostProps) {
 }
 
 export async function requestPut({ path, data }: RequestPutProps) {
-  const url = `${NEXT_PUBLIC_API_BASE_URL}${path}`
+  const url = `${APP_PUBLIC_API_BASE_URL}${path}`
   const body = data ? JSON.stringify(data) : undefined
   try {
     const res = await fetch(url, {
@@ -100,7 +100,7 @@ export async function requestGet({ path, params }: RequestGetProps) {
     })
   }
 
-  const url = `${NEXT_PUBLIC_API_BASE_URL}${path}?${searchParams.toString()}`
+  const url = `${APP_PUBLIC_API_BASE_URL}${path}?${searchParams.toString()}`
 
   try {
     const res = await fetch(url.toString(), {
@@ -131,7 +131,7 @@ export async function requestGet({ path, params }: RequestGetProps) {
 }
 
 export async function requestDelete({ path }: RequestDeleteProps) {
-  const url = `${NEXT_PUBLIC_API_BASE_URL}${path}`
+  const url = `${APP_PUBLIC_API_BASE_URL}${path}`
   try {
     const res = await fetch(url, {
       method: 'DELETE',

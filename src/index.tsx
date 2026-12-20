@@ -3,7 +3,7 @@ import { WebsocketData } from '@/types/websocket'
 import { createServer } from '@/server'
 import index from './index.html'
 
-const server: Bun.Server<WebsocketData> = createServer({
+const server = await createServer({
   // Serve index.html for all unmatched routes.
   '/*': index,
 })

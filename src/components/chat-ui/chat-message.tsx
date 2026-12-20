@@ -4,15 +4,16 @@ import { Loader } from '@/components/prompt-kit/loader'
 import { ChatMessageToolCalls } from './chat-message-tool-calls'
 import { Reasoning } from '@/components/chat-ui/message/reasoning'
 import { safeMarkdownString } from '@/lib/chat-helper'
-import { LLM_CONFIGS } from '@/lib/llmConfig'
 import { formatDateTime } from '@/lib/formatters'
 import { MessageActionsBar } from './message-actions'
 import { MessageEditForm } from './message-edit-form'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
+import { useAppContext } from '@/context/app'
 import { ProjectType } from '@/lib/project-type'
 import { CODE_HARNESS_OPTIONS } from '@/components/chat-ui/code-harness-options'
 import { CodeHarnessIcon } from '@/components/chat-ui/code-harness-icon'
-import { CodeHarness } from '@/context/chat-session'
+import { CodeHarness } from '@/context/app'
+import { cn } from '@/lib/utils'
 
 interface ChatMessageProps {
   message: {
@@ -34,6 +35,8 @@ interface ChatMessageProps {
   isEditing: boolean
   onEdit: () => void
   onCancelEdit: () => void
+  hideAiHeader?: boolean
+  hideAiFooter?: boolean
 }
 
 export function ChatMessage({
@@ -43,8 +46,11 @@ export function ChatMessage({
   isEditing,
   onEdit,
   onCancelEdit,
+  hideAiHeader,
+  hideAiFooter,
 }: ChatMessageProps) {
   const { selectedChat, selectedProject } = useChatSidebarContext()
+  const { availableModels } = useAppContext()
 
   const harnessKey =
     selectedProject?.type === ProjectType.CODE
@@ -73,9 +79,15 @@ export function ChatMessage({
           {selectedProject?.type === ProjectType.CODE && harnessDisplayName
             ? `${harnessDisplayName} ${message.model && message.model !== '' ? ' - ' : ''}`
             : null}
-          {message.model && LLM_CONFIGS[message.model]?.name
-            ? LLM_CONFIGS[message.model].name
-            : message.model}
+          {(() => {
+            const modelById = availableModels.find(
+              (m) => m.id === message.model
+            )
+            const modelByCode = availableModels.find(
+              (m) => m.code === message.model
+            )
+            return modelById?.label || modelByCode?.label || message.model
+          })()}
         </div>
         <div className="text-xs text-muted-foreground md:hidden group-hover:inline text-right pt-1">
           {formatDateTime(message.createdAt)}
@@ -104,10 +116,14 @@ export function ChatMessage({
   return (
     <Message
       key={`msg-${message.id}`}
-      className={`mb-4 group ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+      className={cn(
+        'group',
+        message.role === 'user' ? 'justify-end' : 'justify-start',
+        hideAiFooter ? '' : 'mb-4'
+      )}
     >
       <div className={message.role === 'user' ? 'max-w-full' : 'w-full'}>
-        {message.role === 'assistant' ? (
+        {hideAiHeader ? null : message.role === 'assistant' ? (
           renderAssistantProfile()
         ) : (
           <div className="min-h-6 text-right md:px-10">
@@ -159,21 +175,25 @@ export function ChatMessage({
               <Loader variant="loading-dots" text="Generating" />
             </div>
           ) : null}
-          <MessageActionsBar
-            messageId={message.id}
-            chatId={message.chatId}
-            content={message.content}
-            role={message.role}
-            like={message.like}
-            isLastMessage={isLastMessage}
-            isGenerating={isGenerating}
-            usage_metadata={(message.responseJson as any)?.usage_metadata}
-            response_metadata={(message.responseJson as any)?.response_metadata}
-            content_length={(message.responseJson as any)?.content?.length}
-            onEdit={onEdit}
-            canBeForked={harnessKey ? isLastMessage : true}
-            canRegenerate={harnessKey ? isLastMessage : true}
-          />
+          {!hideAiFooter ? (
+            <MessageActionsBar
+              messageId={message.id}
+              chatId={message.chatId}
+              content={message.content}
+              role={message.role}
+              like={message.like}
+              isLastMessage={isLastMessage}
+              isGenerating={isGenerating}
+              usage_metadata={(message.responseJson as any)?.usage_metadata}
+              response_metadata={
+                (message.responseJson as any)?.response_metadata
+              }
+              content_length={(message.responseJson as any)?.content?.length}
+              onEdit={onEdit}
+              canBeForked={harnessKey ? isLastMessage : true}
+              canRegenerate={harnessKey ? isLastMessage : true}
+            />
+          ) : null}
         </div>
       </div>
     </Message>

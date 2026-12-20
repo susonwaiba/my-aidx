@@ -3,6 +3,7 @@ import { env } from '@/env'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import { getOrCreateUserSession } from '../websocket-sessions'
 import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
+import { handleFetchConfig } from './model-handlers'
 
 export async function handleAuthentication(
   deps: WebSocketHandlerDeps,
@@ -29,6 +30,8 @@ export async function handleAuthentication(
       type: WEBSOCKET_EVENTS.AUTHENTICATED,
       payload: { userId: user.id },
     })
+
+    await handleFetchConfig(deps)
   } catch (error) {
     console.error('WebSocket authentication error:', error)
     deps.send({

@@ -11,8 +11,8 @@ export interface UseWebSocketOptions {
   onOpen?: () => void
 }
 
-const NEXT_PUBLIC_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL
-const NEXT_PUBLIC_APP_KEY = process.env.NEXT_PUBLIC_APP_KEY
+const APP_PUBLIC_BASE_URL = process.env.APP_PUBLIC_BASE_URL
+const APP_PUBLIC_APP_KEY = process.env.APP_PUBLIC_APP_KEY
 
 export function useWebSocket(options: UseWebSocketOptions = {}) {
   const wsRef = useRef<WebSocket | null>(null)
@@ -45,14 +45,14 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       const getSessionToken = () => {
         const cookies = document.cookie.split(';')
         const sessionCookie = cookies.find((cookie) =>
-          cookie.trim().startsWith(`${NEXT_PUBLIC_APP_KEY}_session_token=`)
+          cookie.trim().startsWith(`${APP_PUBLIC_APP_KEY}_session_token=`)
         )
         return sessionCookie ? sessionCookie.split('=')[1] : null
       }
 
       const token = getSessionToken()
 
-      const wsUrl = NEXT_PUBLIC_BASE_URL + '/ws?token=' + token
+      const wsUrl = APP_PUBLIC_BASE_URL + '/ws?token=' + token
 
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws

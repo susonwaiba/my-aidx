@@ -5,6 +5,7 @@ import { getLoginRoutes } from '@/routes/main/login.routes'
 import { getChatRoutes } from '@/routes/main/chat.routes'
 import { getAccountRoutes } from '@/routes/main/account/account.routes'
 import { getProjectsRoutes } from '@/routes/main/projects/projects.routes'
+import { getAdminRoutes } from '@/routes/main/admin/admin.routes'
 
 export function getMainRoutes(route: AnyRoute): AnyRoute[] {
   const chatLayout = createRoute({
@@ -16,6 +17,7 @@ export function getMainRoutes(route: AnyRoute): AnyRoute[] {
     ...getChatRoutes(chatLayout),
     ...getAccountRoutes(chatLayout),
     ...getProjectsRoutes(chatLayout),
+    ...getAdminRoutes(chatLayout),
   ])
 
   const guestLayout = createRoute({

@@ -24,8 +24,16 @@ export type ModelsResponse = {
   models: Model[]
 }
 
-export async function ollamaFetchTags(): Promise<ModelsResponse> {
-  const res = await fetch(`${OLLAMA_BASE_URL}/api/tags`)
+export async function ollamaFetchTags(baseUrl?: string, bearerToken?: string): Promise<ModelsResponse> {
+  const url = baseUrl || OLLAMA_BASE_URL
+  const headers: HeadersInit = {}
+  if (bearerToken) {
+    headers['Authorization'] = `Bearer ${bearerToken}`
+  }
+  const res = await fetch(`${url}/api/tags`, { headers })
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Ollama models: ${res.status} ${res.statusText}`)
+  }
   return (await res.json()) as ModelsResponse
 }
 

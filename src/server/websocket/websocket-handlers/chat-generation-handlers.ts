@@ -2,7 +2,7 @@ import { prisma } from '@/api/lib/prisma'
 import { calculateTokenUsage } from '@/llm/token-helper'
 import { coerceCodeHarnessId } from '@/lib/code-harness-session'
 import { ProjectType } from '@/lib/project-type'
-import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { resolveModelRecord } from '@/llm/services/model-resolver'
 import { Chat } from '@prisma/client'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type {
@@ -12,7 +12,6 @@ import type {
 } from '../websocket-types'
 import { getUserSession, clearUserGeneration } from '../websocket-sessions'
 import type { WebSocketHandlerDeps } from '../websocket-handler-deps'
-import { isRegisteredLlmModel } from '../websocket-llm'
 import { sendAuthRequired, sendUnknownModel } from './ws-errors'
 import { generateAIResponse } from './generate-ai-response'
 
@@ -51,18 +50,14 @@ export async function handleChatMessage(
   }
 
   try {
-    const {
-      message,
-      model = LLM_DEFAULT_MODEL,
-      chatId,
-      projectId,
-      config,
-    } = payload
+    const { message, model, chatId, projectId, config } = payload
 
-    if (!isRegisteredLlmModel(model)) {
+    const resolvedModel = await resolveModelRecord(model)
+    if (!resolvedModel) {
       sendUnknownModel(deps)
       return
     }
+    const modelCode = resolvedModel.code
 
     let chat: Chat | null = chatId
       ? await prisma.chat.findUnique({
@@ -120,7 +115,7 @@ export async function handleChatMessage(
         chatId: chat.id,
         content: message,
         role: 'user',
-        model: model,
+        model: modelCode,
         tokenUsage: userTokenUsage,
       },
     })
@@ -130,7 +125,7 @@ export async function handleChatMessage(
       payload: userMessage,
     })
 
-    await generateAIResponse(deps, { chat, model, config })
+    await generateAIResponse(deps, { chat, model: resolvedModel, config })
   } catch (error) {
     console.error('Chat message error:', error)
     deps.send({
@@ -151,9 +146,10 @@ export async function handleRegenerateMessage(
   }
 
   try {
-    const { model = LLM_DEFAULT_MODEL, chatId, messageId, config } = payload
+    const { model, chatId, messageId, config } = payload
 
-    if (!isRegisteredLlmModel(model)) {
+    const resolvedModel = await resolveModelRecord(model)
+    if (!resolvedModel) {
       sendUnknownModel(deps)
       return
     }
@@ -210,7 +206,7 @@ export async function handleRegenerateMessage(
 
     await generateAIResponse(deps, {
       chat,
-      model,
+      model: resolvedModel,
       config,
     })
   } catch (error) {

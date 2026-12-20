@@ -1,4 +1,5 @@
-import { LLM_CONFIGS } from '@/lib/llmConfig'
+import { toModelFeatures } from '@/lib/model-features'
+import type { ProviderCredentials } from '@/llm/services/model-resolver'
 import { toolErrorsMiddleware } from '@/llm/middlewares/tool-errors'
 import { fallbackToolCallMiddleware } from '@/llm/middlewares/fallback-tool-call'
 import { resolveModel } from '@/llm/models'
@@ -26,7 +27,13 @@ export interface ProjectInfo {
 }
 
 export interface CreateCompletionProps extends UserInput {
-  model?: string
+  model: string
+  provider?: string | null
+  features?: string[]
+  contextLength?: number | null
+  credentials?: ProviderCredentials
+  allowedTools?: string[]
+  enableTools?: boolean
   verbose?: boolean
   systemPrompt?: string
   think?: boolean
@@ -285,6 +292,10 @@ export const createCompletion = async (
 ): Promise<void> => {
   const baseModel = resolveModel({
     model: props.model,
+    provider: props.provider,
+    credentials: props.credentials,
+    features: props.features,
+    contextLength: props.contextLength,
     verbose: props.verbose,
     abortSignal: props.abortSignal,
     think: props.think,
@@ -308,18 +319,34 @@ export const createCompletion = async (
         ]
       : []
 
+  const canUseTools =
+    toModelFeatures(props.features ?? []).tools && props.enableTools !== false
+
+  const webTools = [
+    calculatorTool,
+    weatherTool,
+    getWebBrowserTool({
+      model: props.model,
+      provider: props.provider,
+      credentials: props.credentials,
+      features: props.features,
+      contextLength: props.contextLength,
+      verbose: props.verbose,
+      abortSignal: props.abortSignal,
+    }),
+  ]
+  const allowed = props.allowedTools
+  const selectedWebTools = allowed
+    ? webTools.filter((tool) => {
+        const aliases =
+          tool.name === 'web_browser' ? ['web_browser', 'search'] : [tool.name]
+        return aliases.some((name) => allowed.includes(name))
+      })
+    : webTools
+
   const tools =
-    props.model && LLM_CONFIGS[props.model]?.features?.tools
-      ? [
-          calculatorTool,
-          weatherTool,
-          getWebBrowserTool({
-            model: props.model,
-            verbose: props.verbose,
-            abortSignal: props.abortSignal,
-          }),
-          ...localTools,
-        ]
+    canUseTools && selectedWebTools.length > 0
+      ? [...selectedWebTools, ...localTools]
       : localTools.length > 0
         ? localTools
         : undefined

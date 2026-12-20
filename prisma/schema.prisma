@@ -252,6 +252,8 @@ model Model {
   modelModifiedAt   DateTime?
   features          String[]  @default([])
   contextLength     BigInt?
+  /// Where features/contextLength came from at sync: provider, models.dev, manual or guess.
+  metadataSource    String?
   provider          String?
   harness           String?
   isDefault         Boolean   @default(false)
@@ -259,6 +261,56 @@ model Model {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @default(now()) @updatedAt
   deletedAt         DateTime?
+  providerConfigId  String?
+  providerConfig    ProviderConfig? @relation(fields: [providerConfigId], references: [id])
 
-  @@unique([code, provider])
+  @@unique([code, provider, harness])
+}
+
+/// Admin overrides for a provider-synced model. Keyed by (provider, code)
+/// rather than Model.id so it survives re-syncs, including forced ones that
+/// delete and recreate Model rows.
+model ModelConfig {
+  id               String    @id @default(uuid())
+  provider         String
+  code             String
+  enabled          Boolean   @default(true)
+  overrideFeatures Boolean   @default(false)
+  features         String[]  @default([])
+  contextLength    BigInt?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+
+  @@unique([provider, code])
+}
+
+model CodeHarnessConfig {
+  id          String   @id @default(uuid())
+  name        String   @unique    // CodeHarness enum value: claude, codex, gemini, opencode, cursor_agent
+  label       String               // Display name
+  description String?
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+  deletedAt   DateTime?
+
+}
+
+model ProviderConfig {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  label        String
+  description  String?
+  enabled      Boolean  @default(false)
+  provider     String
+  apiKey       String?
+  bearerToken  String?
+  baseUrl      String?
+  orgId        String?
+  settings     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+  deletedAt    DateTime?
+  models       Model[]
+
 }

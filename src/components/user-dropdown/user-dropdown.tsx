@@ -1,8 +1,8 @@
 import {
   ExternalLinkIcon,
   HelpCircleIcon,
+  LayoutDashboardIcon,
   LogOutIcon,
-  SquareChevronRightIcon,
   UserCircleIcon,
 } from 'lucide-react'
 
@@ -46,19 +46,19 @@ export function UserDropdown() {
             <span>Account</span>
           </DropdownMenuItem>
         </Link>
+        <Link to="/admin">
+          <DropdownMenuItem>
+            <LayoutDashboardIcon className="w-4 h-4" />
+            <span>Admin</span>
+          </DropdownMenuItem>
+        </Link>
+        <Separator className="my-2" />
         <Link to="/keyboard-shortcuts">
           <DropdownMenuItem>
             <HelpCircleIcon className="w-4 h-4" />
             <span>Keyboard shortcuts</span>
           </DropdownMenuItem>
         </Link>
-        <Link to="/command">
-          <DropdownMenuItem>
-            <SquareChevronRightIcon className="w-4 h-4" />
-            <span>Command palette</span>
-          </DropdownMenuItem>
-        </Link>
-        <Separator className="my-2" />
         <Link to="/release-notes">
           <DropdownMenuItem>
             <ExternalLinkIcon className="w-4 h-4" />

@@ -1,5 +1,12 @@
-import { LLM_CONFIGS } from '@/lib/llmConfig'
+import { prisma } from '@/api/lib/prisma'
 
-export function isRegisteredLlmModel(model: string): boolean {
-  return Object.prototype.hasOwnProperty.call(LLM_CONFIGS, model)
+/** Checks the live model catalog; models synced via /admin work immediately. */
+export async function isRegisteredLlmModel(model: string): Promise<boolean> {
+  const count = await prisma.model.count({
+    where: {
+      deletedAt: null,
+      OR: [{ id: model }, { code: model }],
+    },
+  })
+  return count > 0
 }

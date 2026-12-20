@@ -6,17 +6,43 @@ import bcrypt from 'bcryptjs'
 async function execute() {
   console.log('Info: seeding database')
   await seedUsers()
+  await seedCodeHarnessConfigs()
   await syncModel()
+}
+
+async function seedCodeHarnessConfigs() {
+  console.log('Info: seeding code harness configs')
+  const harnesses = [
+    { name: 'claude', label: 'Claude', description: 'Anthropic Claude code for coding' },
+    { name: 'codex', label: 'Codex', description: 'OpenAI Codex for coding' },
+    { name: 'gemini', label: 'Gemini', description: 'Google Gemini cli for coding' },
+    { name: 'opencode', label: 'OpenCode', description: 'OpenCode for coding' },
+    { name: 'cursor_agent', label: 'Agent', description: 'Cursor agent cli for coding' },
+  ]
+  for (const harness of harnesses) {
+    const alreadyExists = await prisma.codeHarnessConfig.findFirst({
+      where: { name: harness.name },
+    })
+    if (alreadyExists) {
+      console.log(`Error: code harness ${harness.name} already exists, skipping...`)
+      continue
+    }
+    await prisma.codeHarnessConfig.create({
+      data: { ...harness, enabled: true },
+    })
+    console.log(`Info: created code harness ${harness.name}`)
+  }
+  console.log('Info: done seeding code harness configs')
 }
 
 async function seedUsers() {
   console.log('Info: seeding users')
-  const user1PasswordHash = await bcrypt.hash('suson@123', 10)
+  const user1PasswordHash = await bcrypt.hash('admin@123', 10)
   const userList: Prisma.UserUncheckedCreateInput[] = [
     {
-      firstName: 'Suson',
-      lastName: 'Waiba',
-      email: 'susonwaiba@gmail.com',
+      firstName: 'Admin',
+      lastName: 'User',
+      email: 'admin@example.com',
       passwordHash: user1PasswordHash,
       roles: ['ADMIN'],
     },

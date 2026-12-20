@@ -1,12 +1,13 @@
 import { prisma } from '@/api/lib/prisma'
 import { WEBSOCKET_EVENTS } from '@/server/websocket/websocket-events'
-import { CodeHarness } from '@/context/chat-session'
+import { CodeHarness } from '@/context/app'
 import type { WebSocketMessage } from '@/server/websocket/websocket-types'
 import { resolveHarnessMessageModel } from '@/lib/harness-message-model'
 import { Message } from '@prisma/client'
 import { ProjectInfo } from '@/llm/completion'
 import type { LlmHiLikeResponse } from '@/llm/tools/claude-code-stream-json'
 import { executeHarnessCommand } from '@/llm/tools/harness-terminal'
+import { resolveHarnessCliModel } from '@/llm/services/harness-model'
 import { BaseMessage, BaseMessageLike } from '@langchain/core/messages'
 
 function llmHiLikeToResponseJson(
@@ -68,6 +69,12 @@ export async function runCodeHarnessCompletion({
 
   const codeHarness = (config?.codeHarness as CodeHarness) || CodeHarness.CLAUDE
   const projectPath = projectInfo?.projectPath
+  // The UI sends a Model row id; the CLI needs the model name it knows.
+  const harnessModel = await resolveHarnessCliModel(
+    codeHarness,
+    config?.codeHarnessModel as string | undefined
+  )
+  const messageModelConfig = { ...config, codeHarnessModel: harnessModel }
 
   const existingChat = await prisma.chat.findUnique({
     where: { id: chatId },
@@ -104,7 +111,7 @@ export async function runCodeHarnessCompletion({
     abortSignal,
     existingSessionId: resumeSessionId,
     forkSession,
-    harnessModel: config?.codeHarnessModel as string | undefined,
+    harnessModel,
     harnessThinkingEffort: config?.codeHarnessThinkingEffort as
       | string
       | undefined,
@@ -161,7 +168,7 @@ export async function runCodeHarnessCompletion({
         responseJson.content = contentForDb
         const segmentModel = resolveHarnessMessageModel(
           endedSegment,
-          config,
+          messageModelConfig,
           model
         )
         await prisma.message.update({
@@ -271,7 +278,7 @@ export async function runCodeHarnessCompletion({
 
   const effectiveModel = resolveHarnessMessageModel(
     harnessResult.llmResponse,
-    config,
+    messageModelConfig,
     model
   )
 

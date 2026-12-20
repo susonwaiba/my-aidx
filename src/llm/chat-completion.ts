@@ -1,6 +1,7 @@
 import { prisma } from '@/api/lib/prisma'
 import { mapDbMessagesForLlm } from '@/llm/message-helper'
 import { createCompletion, ProjectInfo } from '@/llm/completion'
+import type { ResolvedModelRecord } from '@/llm/services/model-resolver'
 import { Message } from '@prisma/client'
 import { ProjectType } from '@/lib/project-type'
 import { WEBSOCKET_EVENTS } from '@/server/websocket/websocket-events'
@@ -22,7 +23,7 @@ export interface ChatCompletionProps {
   chatId: string
   userId: string
   projectId: string | null
-  model: string
+  model: ResolvedModelRecord
   systemPrompt: string
   abortSignal: AbortSignal
   config?: Record<string, any>
@@ -44,6 +45,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
   } = props
 
   let emptyAiMessage: Message | null = null
+  const modelCode = model.code
 
   const callbacks: ChatCompletionCallbacks = {
     onUserMessage: () => {},
@@ -100,7 +102,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
       tokenUsage: 0,
       ...(projectInfo?.type === ProjectType.CODE
         ? { model: '' }
-        : { model: model }),
+        : { model: modelCode }),
     },
   })
 
@@ -112,7 +114,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
       userId,
       projectId,
       emptyAiMessage,
-      model,
+      model: modelCode,
       config,
       abortSignal,
       callbacks: {
@@ -127,7 +129,13 @@ export async function runChatCompletion(props: ChatCompletionProps) {
     })
   } else {
     await createCompletion({
-      model: model,
+      model: modelCode,
+      provider: model.provider,
+      features: model.features,
+      contextLength: model.configuredContextLength,
+      credentials: model.credentials,
+      allowedTools: config?.allowedTools,
+      enableTools: config?.enableTools,
       think: config?.think,
       systemPrompt,
       messages: formattedMessages,
@@ -144,7 +152,7 @@ export async function runChatCompletion(props: ChatCompletionProps) {
               tokenUsage: 0,
               ...(projectInfo?.type === ProjectType.CODE
                 ? { model: '' }
-                : { model: model }),
+                : { model: modelCode }),
             },
           })
           callbacks.onStreamStart(emptyAiMessage)

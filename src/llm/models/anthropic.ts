@@ -1,33 +1,27 @@
 import { env } from '@/env'
-import { LLM_CONFIGS, LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import type { ProviderCredentials } from '@/llm/services/model-resolver'
 import { ChatAnthropic } from '@langchain/anthropic'
 
 export interface GetAnthropicModelProps {
-  model?: string
+  model: string
   verbose?: boolean
   think?: boolean
   streaming?: false
   temperature?: number
   abortSignal?: AbortSignal
+  credentials?: ProviderCredentials
 }
 
-export function getAnthropicModel(props: GetAnthropicModelProps = {}) {
-  const model = new ChatAnthropic({
-    model: props?.model ? LLM_CONFIGS[props.model].code : LLM_DEFAULT_MODEL,
-    verbose: props?.verbose,
+export function getAnthropicModel(props: GetAnthropicModelProps) {
+  const apiKey = props.credentials?.apiKey ?? env.ANTHROPIC_API_KEY
+
+  return new ChatAnthropic({
+    model: props.model,
+    verbose: props.verbose,
     maxTokens: 32000,
-    clientOptions:
-      env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY !== ''
-        ? {
-            defaultHeaders: {
-              'X-Api-Key': env.ANTHROPIC_API_KEY,
-            },
-          }
-        : undefined,
-    // think:
-    //   props.model && LLM_CONFIGS[props.model]?.features?.thinking
-    //     ? true
-    //     : undefined,
+    clientOptions: {
+      ...(apiKey ? { defaultHeaders: { 'X-Api-Key': apiKey } } : {}),
+      ...(props.credentials?.baseUrl ? { baseURL: props.credentials.baseUrl } : {}),
+    },
   })
-  return model
 }

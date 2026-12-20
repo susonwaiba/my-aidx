@@ -47,6 +47,66 @@ describe('parseOpencodeRunStreamObject', () => {
     ).toEqual([{ kind: 'assistant_text', text: 'Hello' }])
   })
 
+  it('reads the call id from part.id in OpenCode v2.6+ tool_use', () => {
+    const line = {
+      type: 'tool_use',
+      sessionID: 'ses_x',
+      part: {
+        partID: 'prt_291ab32e90015WUD1jczRxxk4m',
+        type: 'tool',
+        id: 'call_4mbh4rv9',
+        tool: 'read',
+        state: {
+          status: 'completed',
+          input: { path: 'package.json' },
+          output: 'Read file package.json',
+        },
+      },
+    }
+    expect(parseOpencodeRunStreamObject(line)).toEqual([
+      {
+        kind: 'tool_use',
+        id: 'call_4mbh4rv9',
+        name: 'read',
+        input: { path: 'package.json' },
+      },
+      {
+        kind: 'tool_result',
+        toolUseId: 'call_4mbh4rv9',
+        content: 'Read file package.json',
+        isError: false,
+      },
+    ])
+  })
+
+  it('turns an error event into an error result', () => {
+    const line = {
+      type: 'error',
+      sessionID: '',
+      error: { type: 'unknown', message: 'Invalid model reference: x' },
+    }
+    expect(parseOpencodeRunStreamObject(line)).toEqual([
+      {
+        kind: 'result',
+        sessionId: undefined,
+        resultText: 'OpenCode error: Invalid model reference: x',
+        stopReason: 'error',
+        isError: true,
+      },
+    ])
+  })
+
+  it('ignores retry events', () => {
+    expect(
+      parseOpencodeRunStreamObject({
+        type: 'retry',
+        sessionID: 'ses_x',
+        attempt: 2,
+        error: { type: 'provider.transport', message: 'Timed out' },
+      })
+    ).toEqual([])
+  })
+
   it('parses completed tool_use with tool_result', () => {
     const line = {
       type: 'tool_use',

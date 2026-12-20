@@ -6,16 +6,27 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useChatSessionContext } from '@/context/chat-session'
-import { LLM_CONFIGS } from '@/lib/llmConfig'
+import { useAppContext } from '@/context/app'
+import { toModelFeatures } from '@/lib/model-features'
 import { BrainIcon, CheckIcon } from 'lucide-react'
 
 export function ThinkingSelector() {
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
+  const { availableModels } = useAppContext()
+
+  const selectedModel = chatSessionConfig?.selectedModel
+    ? availableModels.find((m) => m.id === chatSessionConfig.selectedModel)
+    : null
+
+  const features = selectedModel
+    ? toModelFeatures(selectedModel.features)
+    : undefined
+
   return (
     <>
       {chatSessionConfig?.selectedModel ? (
         <>
-          {LLM_CONFIGS[chatSessionConfig.selectedModel]?.features?.thinking ? (
+          {features?.thinking ? (
             <Badge
               variant={chatSessionConfig?.think ? 'secondary' : 'outline'}
               className={`py-3 pl-3 pr-4 flex items-center gap-1 ${chatSessionConfig?.think ? 'text-foreground/70' : 'text-foreground/50'} hover:text-foreground cursor-pointer border-border `}
@@ -34,8 +45,7 @@ export function ThinkingSelector() {
               <BrainIcon className="size-4" />
               <span>Thinking</span>
             </Badge>
-          ) : LLM_CONFIGS[chatSessionConfig?.selectedModel]?.features
-              ?.thinkingEffortOptions ? (
+          ) : features?.thinkingEffortOptions ? (
             <DropdownMenu>
               <DropdownMenuTrigger className="outline-0 cursor-pointer">
                 <Badge
@@ -45,9 +55,7 @@ export function ThinkingSelector() {
                   <BrainIcon className="size-4" />
                   <span>
                     {(() => {
-                      const item = LLM_CONFIGS[
-                        chatSessionConfig?.selectedModel
-                      ].features?.thinkingEffortOptions?.find(
+                      const item = features?.thinkingEffortOptions?.find(
                         (val) => val.key === chatSessionConfig?.thinkingEffort
                       )
                       return item?.label ?? 'Default'
@@ -56,9 +64,7 @@ export function ThinkingSelector() {
                 </Badge>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-40" align="start">
-                {LLM_CONFIGS[
-                  chatSessionConfig?.selectedModel
-                ].features?.thinkingEffortOptions?.map((val, index) => (
+                {features?.thinkingEffortOptions?.map((val, index) => (
                   <DropdownMenuItem
                     key={index}
                     className={

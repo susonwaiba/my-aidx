@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
   Popover,
   PopoverContent,
@@ -14,6 +15,7 @@ import {
   effectiveCodeHarnessForChat,
   isChatHarnessLocked,
 } from '@/lib/code-harness-session'
+import { apiRequest } from '@/lib/api'
 
 interface CodeHarnessSelectorProps {
   isLoading?: boolean
@@ -26,12 +28,28 @@ export default function CodeHarnessSelector({
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
 
+  const { data: enabledHarnesses = [] } = useQuery({
+    queryKey: ['enabled-code-harnesses'],
+    queryFn: async () => {
+      const res = await apiRequest('/api/code-harnesses')
+      const data = await res.json() as Array<{ name: string }>
+      return data.map((h) => h.name)
+    },
+    staleTime: 30_000,
+  })
+
+  const enabledSet = new Set(enabledHarnesses)
+
   const isHarnessLocked = isChatHarnessLocked(selectedChat)
   const selectedHarness = effectiveCodeHarnessForChat(
     selectedChat,
     chatSessionConfig.codeHarness
   )
   const selectedOption = CODE_HARNESS_OPTIONS[selectedHarness]
+
+  const availableHarnesses = Object.values(CODE_HARNESS_OPTIONS).filter(
+    (h) => enabledSet.has(h.id)
+  )
 
   return (
     <Popover
@@ -66,13 +84,20 @@ export default function CodeHarnessSelector({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-84 p-0 mr-2">
         <div className="flex flex-col gap-1 p-2">
-          {Object.values(CODE_HARNESS_OPTIONS).map((harness) => (
+          {availableHarnesses.length === 0 && (
+            <p className="text-sm text-muted-foreground p-2">No harnesses enabled.</p>
+          )}
+          {availableHarnesses.map((harness) => (
             <button
               key={harness.id}
               onClick={() => {
                 setChatSessionConfig({
                   ...chatSessionConfig,
                   codeHarness: harness.id,
+                  // Models belong to one harness; go back to Auto on a switch.
+                  ...(harness.id !== selectedHarness
+                    ? { codeHarnessModel: undefined }
+                    : {}),
                 })
                 setIsOpen(false)
               }}

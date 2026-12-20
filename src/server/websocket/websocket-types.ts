@@ -123,3 +123,21 @@ export interface ProjectFileListUpdatedPayload {
   projectId: string
   fileList: ProjectFileListPayload
 }
+
+export interface AvailableModel {
+  id: string
+  code: string
+  label: string
+  description?: string | null
+  provider: string | null
+  features: string[]
+  contextLength: number | null
+  isDefault: boolean
+  harness?: string | null
+  providerConfigId?: string | null
+}
+
+export interface ConfigUpdatePayload {
+  availableModels: AvailableModel[]
+  defaultModel: string
+}

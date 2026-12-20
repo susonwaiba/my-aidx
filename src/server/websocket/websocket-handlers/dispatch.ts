@@ -33,6 +33,7 @@ import {
   handleEditChatTitle,
   handleDeleteChat,
 } from './message-mutation-handlers'
+import { handleFetchConfig } from './model-handlers'
 
 export async function dispatchWebSocketMessage(
   deps: WebSocketHandlerDeps,
@@ -97,6 +98,10 @@ export async function dispatchWebSocketMessage(
     }
     case WEBSOCKET_EVENTS.DELETE_CHAT: {
       await handleDeleteChat(deps, data.payload as DeleteChatPayload)
+      return
+    }
+    case WEBSOCKET_EVENTS.FETCH_CONFIG: {
+      await handleFetchConfig(deps)
       return
     }
     default: {

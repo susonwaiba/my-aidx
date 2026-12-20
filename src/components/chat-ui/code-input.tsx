@@ -12,37 +12,47 @@ import CodeHarnessModelSelector from '@/components/chat-ui/code-harness-model-se
 import CodeHarnessThinkingEffortSelector from '@/components/chat-ui/code-harness-thinking-effort-selector'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
-import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { useAppContext } from '@/context/app'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import ChatAddInput from '@/components/chat-ui/chat-add-input'
-import { effectiveCodeHarnessForChat } from '@/lib/code-harness-session'
+import {
+  effectiveCodeHarnessForChat,
+  harnessModelForHarness,
+} from '@/lib/code-harness-session'
 import { useFileAttachment } from '@/hooks/use-file-attachment'
 
 export function CodeInput() {
   const { sendChatMessage, cancelGeneration } = useWebSocketContext()
   const { selectedProject, selectedChat } = useChatSidebarContext()
   const { isGenerating, chatSessionConfig } = useChatSessionContext()
+  const { defaultModel, availableModels } = useAppContext()
   const [input, setInput] = useState('')
   const { files, handleFileChange, handleRemoveFile, clearFiles } =
     useFileAttachment()
 
-  const configForSend = useMemo(
-    () => ({
+  const configForSend = useMemo(() => {
+    const codeHarness = effectiveCodeHarnessForChat(
+      selectedChat,
+      chatSessionConfig.codeHarness
+    )
+    return {
       ...chatSessionConfig,
-      codeHarness: effectiveCodeHarnessForChat(
-        selectedChat,
-        chatSessionConfig.codeHarness
+      codeHarness,
+      // Drop a model picked for another harness (e.g. from a previous chat).
+      codeHarnessModel: harnessModelForHarness(
+        chatSessionConfig.codeHarnessModel,
+        availableModels,
+        codeHarness
       ),
-    }),
-    [chatSessionConfig, selectedChat]
-  )
+    }
+  }, [chatSessionConfig, selectedChat, availableModels])
 
   const handleSubmit = () => {
     if (input.trim() || files.length > 0) {
       sendChatMessage({
         chatId: selectedChat?.id,
         message: input,
-        model: chatSessionConfig?.selectedModel || LLM_DEFAULT_MODEL,
+        model: chatSessionConfig?.selectedModel || defaultModel,
         projectId: selectedProject?.id,
         config: configForSend,
       })

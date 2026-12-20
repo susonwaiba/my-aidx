@@ -6,6 +6,7 @@ import {
 } from '@/llm/prompts/system-prompts'
 import { ProjectType } from '@/lib/project-type'
 import { runChatCompletion } from '@/llm/chat-completion'
+import type { ResolvedModelRecord } from '@/llm/services/model-resolver'
 import { Chat, Message } from '@prisma/client'
 import { WEBSOCKET_EVENTS } from '../websocket-events'
 import type { WebSocketMessage } from '../websocket-types'
@@ -23,7 +24,7 @@ export async function generateAIResponse(
     config,
   }: {
     chat: Chat
-    model: string
+    model: ResolvedModelRecord
     config?: Record<string, unknown>
   }
 ): Promise<void> {

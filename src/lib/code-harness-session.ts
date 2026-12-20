@@ -1,4 +1,4 @@
-import { CodeHarness } from '@/context/chat-session'
+import { CodeHarness } from '@/context/app'
 import type { Chat } from '@prisma/client'
 
 const CODE_HARNESS_IDS = new Set<string>(Object.values(CodeHarness))
@@ -44,6 +44,24 @@ export function effectiveCodeHarnessForChat(
 
 /** Sentinel: omit CLI model flags; harness uses its configured default. */
 export const CODE_HARNESS_SESSION_MODEL_AUTO = 'auto'
+
+/**
+ * The selected harness model (a Model row id) if it belongs to `harness`, else undefined
+ * (auto). Stops a model picked for one harness being shown or sent for another, e.g.
+ * after switching harness or opening a chat that uses a different harness.
+ */
+export function harnessModelForHarness(
+  selected: string | undefined,
+  models: ReadonlyArray<{ id: string; harness?: string | null }>,
+  harness: CodeHarness
+): string | undefined {
+  if (isHarnessSessionAuto(selected)) {
+    return undefined
+  }
+  return models.some((m) => m.id === selected && m.harness === harness)
+    ? selected
+    : undefined
+}
 
 /** Sentinel: omit effort / reasoning override flags. */
 export const CODE_HARNESS_SESSION_EFFORT_AUTO = 'auto'

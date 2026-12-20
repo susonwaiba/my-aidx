@@ -1,4 +1,4 @@
 
 [serve.static]
 plugins = ["bun-plugin-tailwind"]
-env = "NEXT_PUBLIC_*"
+env = "APP_PUBLIC_*"

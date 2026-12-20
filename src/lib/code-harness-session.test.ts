@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CodeHarness } from '@/context/chat-session'
+import { CodeHarness } from '@/context/app'
 import {
+  harnessModelForHarness,
   coerceCodeHarnessId,
   effectiveCodeHarnessForChat,
   isChatHarnessLocked,
@@ -59,5 +60,36 @@ describe('code-harness-session', () => {
     expect(effectiveCodeHarnessForChat(undefined, undefined)).toBe(
       CodeHarness.CLAUDE
     )
+  })
+})
+
+describe('harnessModelForHarness', () => {
+  const models = [
+    { id: 'm-opencode', harness: 'opencode' },
+    { id: 'm-codex', harness: 'codex' },
+  ]
+
+  it('keeps a model that belongs to the harness', () => {
+    expect(
+      harnessModelForHarness('m-opencode', models, CodeHarness.OPENCODE)
+    ).toBe('m-opencode')
+  })
+
+  it('drops a model from another harness', () => {
+    expect(
+      harnessModelForHarness('m-codex', models, CodeHarness.OPENCODE)
+    ).toBeUndefined()
+  })
+
+  it('drops auto and unknown ids', () => {
+    expect(
+      harnessModelForHarness('auto', models, CodeHarness.OPENCODE)
+    ).toBeUndefined()
+    expect(
+      harnessModelForHarness(undefined, models, CodeHarness.OPENCODE)
+    ).toBeUndefined()
+    expect(
+      harnessModelForHarness('gone', models, CodeHarness.OPENCODE)
+    ).toBeUndefined()
   })
 })

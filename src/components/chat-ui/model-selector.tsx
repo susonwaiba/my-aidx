@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { LLM_CONFIGS, LLMConfig } from '@/lib/llmConfig'
 import {
   Popover,
   PopoverContent,
@@ -9,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { BrainIcon, WrenchIcon, XIcon, EyeIcon, CheckIcon } from 'lucide-react'
 import { useChatSessionContext } from '@/context/chat-session'
+import { useAppContext } from '@/context/app'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { toDisplayModel, type DisplayModel } from '@/lib/model-features'
 
 interface ModelSelectorProps {
   isLoading?: boolean
@@ -18,15 +19,21 @@ interface ModelSelectorProps {
 export default function ModelSelector({ isLoading }: ModelSelectorProps) {
   const isMobile = useIsMobile()
   const { chatSessionConfig, setChatSessionConfig } = useChatSessionContext()
+  const { availableModels, defaultModel } = useAppContext()
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [modelSearchQuery, setModelSearchQuery] = useState('')
 
-  const filteredModels: LLMConfig[] = useMemo(
+  const selectedModelId = chatSessionConfig.selectedModel || defaultModel
+
+  const filteredModels: DisplayModel[] = useMemo(
     () =>
-      Object.values(LLM_CONFIGS).filter((config) =>
-        config.name.toLowerCase().includes(modelSearchQuery.toLowerCase())
-      ),
-    [modelSearchQuery]
+      availableModels
+        .filter((m) => m.harness === 'none')
+        .map(toDisplayModel)
+        .filter((model) =>
+          model.name.toLowerCase().includes(modelSearchQuery.toLowerCase())
+        ),
+    [availableModels, modelSearchQuery]
   )
 
   return (
@@ -38,15 +45,14 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
           className={`text-xs text-foreground/50 hover:text-foreground py-2 px-3 rounded-full h-auto ${isOpen ? 'bg-accent/50 text-accent-foreground' : ''} cursor-pointer`}
           onClick={() => setIsOpen(!isOpen)}
         >
-          {chatSessionConfig.selectedModel
-            ? LLM_CONFIGS[chatSessionConfig.selectedModel]?.name
-            : 'Unknown'}
+          {availableModels.find((m) => m.id === selectedModelId)?.label ||
+            'Select model'}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-84 p-0 mr-2">
         <div className="">
           <div className="p-2 border-b border-border">
-            {Object.keys(LLM_CONFIGS)?.length > 6 && !isMobile ? (
+            {availableModels.length > 6 && !isMobile ? (
               <div className="relative mb-2">
                 <Input
                   type="text"
@@ -90,7 +96,7 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                     setIsOpen(false)
                   }}
                   className={`w-full p-0 text-left text-sm rounded-md outline-none cursor-pointer ${
-                    model.id === chatSessionConfig.selectedModel
+                    model.id === selectedModelId
                       ? 'bg-primary/20'
                       : 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50'
                   }`}
@@ -98,7 +104,7 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                   <div className="flex items-center justify-between gap-2 p-2">
                     <div className="flex items-center gap-1">
                       <div className="size-3">
-                        {model.id === chatSessionConfig.selectedModel ? (
+                        {model.id === selectedModelId ? (
                           <CheckIcon className="size-3 stroke-foreground" />
                         ) : null}
                       </div>
@@ -107,6 +113,10 @@ export default function ModelSelector({ isLoading }: ModelSelectorProps) {
                         {model?.description ? (
                           <span className="text-[9px] text-zinc-500 dark:text-zinc-400 pl-2">
                             {model.description}
+                          </span>
+                        ) : model?.provider ? (
+                          <span className="text-[9px] text-zinc-500 dark:text-zinc-400 pl-2">
+                            {model.provider}
                           </span>
                         ) : null}
                       </div>

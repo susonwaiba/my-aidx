@@ -84,9 +84,9 @@ vi.mock('../env', () => ({
   env: {
     ANTHROPIC_API_KEY: 'test-key',
     OPENAI_API_KEY: 'test-key',
-    NEXT_PUBLIC_APP_KEY: 'test-key',
-    NEXT_PUBLIC_BASE_URL: 'http://localhost:3000',
-    NEXT_PUBLIC_API_BASE_URL: 'http://localhost:3000',
+    APP_PUBLIC_APP_KEY: 'test-key',
+    APP_PUBLIC_BASE_URL: 'http://localhost:3000',
+    APP_PUBLIC_API_BASE_URL: 'http://localhost:3000',
   },
 }))
 vi.mock('langchain', async () => {

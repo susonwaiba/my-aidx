@@ -10,7 +10,7 @@ import { AtFileAutocompleteTextarea } from '@/components/chat-ui/at-file-autocom
 import ModelSelector from '@/components/chat-ui/model-selector'
 import { useWebSocketContext } from '@/context/web-socket'
 import { useChatSessionContext } from '@/context/chat-session'
-import { LLM_DEFAULT_MODEL } from '@/lib/llmConfig'
+import { useAppContext } from '@/context/app'
 import { useChatSidebarContext } from '@/context/chat-sidebar'
 import ChatAddInput from '@/components/chat-ui/chat-add-input'
 import { ProjectType } from '@/lib/project-type'
@@ -22,6 +22,7 @@ export function ChatInput() {
   const { sendChatMessage, cancelGeneration } = useWebSocketContext()
   const { selectedProject, selectedChat } = useChatSidebarContext()
   const { isGenerating, chatSessionConfig } = useChatSessionContext()
+  const { defaultModel } = useAppContext()
   const [input, setInput] = useState('')
   const { files, handleFileChange, handleRemoveFile, clearFiles } =
     useFileAttachment()
@@ -31,7 +32,7 @@ export function ChatInput() {
       sendChatMessage({
         chatId: selectedChat?.id,
         message: input,
-        model: chatSessionConfig?.selectedModel || LLM_DEFAULT_MODEL,
+        model: chatSessionConfig?.selectedModel || defaultModel,
         projectId: selectedProject?.id,
         config: chatSessionConfig,
       })
@@ -82,15 +83,15 @@ export function ChatInput() {
 
       <PromptInputActions className="flex items-center justify-between gap-2 pt-2">
         <div className="flex items-center gap-1">
-          <ChatAddInput
-            isLoading={isGenerating}
-            onFileChange={handleFileChange}
-          />
           <ModeSelector isLoading={isGenerating} />
           <ModelSelector isLoading={isGenerating} />
           <ThinkingSelector />
         </div>
         <div className="flex items-center gap-2">
+          <ChatAddInput
+            isLoading={isGenerating}
+            onFileChange={handleFileChange}
+          />
           {isGenerating ? (
             <PromptInputAction delayDuration={1000} tooltip={'Stop generation'}>
               <Button

@@ -113,8 +113,12 @@ export function parseOpencodeRunStreamObject(
       if (part == null) {
         return null
       }
+      // Older OpenCode: `part.callID` (and `part.id` is the part id). v2.6+: the
+      // call id moved to `part.id` and the part id to `part.partID`.
       const callId =
-        readString(part, 'callID') ?? readString(part, 'callId')
+        readString(part, 'callID') ??
+        readString(part, 'callId') ??
+        readString(part, 'id')
       const toolName = readString(part, 'tool')
       const stateRaw = part.state
       if (!callId || !toolName || !isRecord(stateRaw)) {
@@ -160,6 +164,23 @@ export function parseOpencodeRunStreamObject(
         usage,
       }
       return [ev]
+    }
+    case 'error': {
+      // e.g. {"type":"error","sessionID":"","error":{"message":"Invalid model reference: …"}}
+      const err = isRecord(data.error) ? data.error : null
+      const message =
+        (err != null ? readString(err, 'message') : undefined) ??
+        readString(data, 'message') ??
+        'OpenCode reported an error'
+      return [
+        {
+          kind: 'result',
+          sessionId: sessionId || undefined,
+          resultText: `OpenCode error: ${message}`,
+          stopReason: 'error',
+          isError: true,
+        },
+      ]
     }
     default: {
       return []
